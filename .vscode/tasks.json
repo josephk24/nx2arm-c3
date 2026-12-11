@@ -1,0 +1,62 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "AppImage: build (with profiles)",
+      "type": "shell",
+      "command": ".venv/bin/python",
+      "args": [
+        "packaging/arm-linux/build_appimage_frozen.py",
+        "--with-profiles",
+        "--payload", "dist/nx2arm",
+        "--python", ".venv/bin/python"
+      ],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "AppImage: build (thin)",
+      "type": "shell",
+      "command": ".venv/bin/python",
+      "args": [
+        "packaging/arm-linux/build_appimage_frozen.py",
+        "--payload", "dist/nx2arm",
+        "--python", ".venv/bin/python"
+      ],
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "ARM Linux: setup dev env",
+      "type": "shell",
+      "command": "bash devtools/setup_dev_env.sh",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "ARM Linux: run launcher (debug script)",
+      "type": "shell",
+      "command": "bash devtools/run_launcher_debug.sh",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "Android: build APK (with payload)",
+      "type": "shell",
+      "command": "bash packaging/android-apk/build_apk.sh debug",
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "Android: build APK (no payload)",
+      "type": "shell",
+      "command": "bash packaging/android-apk/build_apk.sh debug --no-payload",
+      "group": "build",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    }
+  ]
+}

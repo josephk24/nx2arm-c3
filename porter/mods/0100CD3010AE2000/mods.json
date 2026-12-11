@@ -1,0 +1,56 @@
+[
+ {
+  "op": "cfg",
+  "file": "engine/config/nx.cfg",
+  "set": {
+   "sys_maxfps": "60",
+   "g_skipIntro": "1",
+   "sys_intromoviesduringinit": "0"
+  }
+ },
+ {
+  "op": "pak_attr",
+  "pak": "c3/scripts.pak",
+  "entry": "Scripts/Entities/actor/Parameters/Player_Params.xml",
+  "line_has": [
+   "impulseBone=\"Bip01 Spine2\"",
+   "requiresCloak=\"1\""
+  ],
+  "set_attr": {
+   "maxDist": "3.0",
+   "angleRange": "360"
+  }
+ },
+ {
+  "op": "gfx_delta",
+  "src_pak": "c3/libs.pak",
+  "src_entry": "Libs/UI/Buttons.gfx",
+  "pak": "patch/patch4.pak",
+  "entries": [
+   "Libs/UI/Buttons.gfx",
+   "Libs/UI/Buttons_Switch.gfx"
+  ],
+  "delta": "buttons.gfxdelta"
+ },
+ {
+  "op": "carry",
+  "pak": "patch/patch4.pak"
+ },
+ {
+  "op": "carry",
+  "pak": "c3/scripts.pak"
+ },
+ {
+  "op": "pack_replace",
+  "file": "mods/main.patched.bin",
+  "from": "398ee33f",
+  "to": "e4380e40",
+  "note": "20:9: every 16:9 float (1.7777778) becomes 2.2222222 (2400x1080)"
+ },
+ {
+  "op": "pack_copy",
+  "src": "fpslock.tsv",
+  "dst": "fpslock.tsv",
+  "note": "the game's own frame limits at 30 / 60 (FPSLocker's ALL_FPS entries), read by hle_fpslock.c through DM_FPS_LOCKS: the 40 and 60 profiles need it"
+ }
+]

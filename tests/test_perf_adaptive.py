@@ -1,0 +1,127 @@
+"""Exercise the Android adaptive controller's recovery using its actual C code."""
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import csrc  # noqa: E402
+
+
+SOURCE = Path(__file__).resolve().parents[1] / 'nxnative/dm/android/perf_android.c'
+
+
+class AdaptiveFrameRate(unittest.TestCase):
+    def test_downshift_veto_allows_median_recovery(self):
+        cc = shutil.which('cc') or shutil.which('clang')
+        if not cc:
+            self.skipTest('a C compiler is required')
+        src = SOURCE.read_text(encoding='utf-8')
+        controller = csrc.between(src, 'static const int64_t STEPS[]', '// hle_nvn.c, the first acquire')
+        hint, shown = controller.index('// The frame\'s work to the CPU hint'), controller.index('// The frames\' time on screen')
+        controller = controller[:hint] + controller[shown:]   # without hint_report: the Android hint API (H, g_hint), called only from dm_perf_frame
+        harness = r'''
+#include <assert.h>
+#include <stdint.h>
+#include <stdatomic.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#define LOG(...) do { if (0) printf(__VA_ARGS__); } while (0)
+#ifdef _WIN32  // MinGW (the Windows release runner) has no setenv; "NAME=" removes the variable
+static int setenv(const char *k, const char *v, int o) { char s[256]; (void)o; snprintf(s, sizeof s, "%s=%s", k, v); return _putenv(s); }
+static int unsetenv(const char *k) { char s[256]; snprintf(s, sizeof s, "%s=", k); return _putenv(s); }
+#endif
+''' + csrc.PACING_INCLUDE + controller + r'''
+static int64_t mixed_work(int i) { return i % 64 < 48 ? 15000000 : 27000000; }
+// The policy's cache is refreshed every 30th call (the presenting thread reads the environment that often, not every frame):
+// the test sets the environment and then lets the cache catch up.
+static void policy_refresh(void) { for (int i = 0; i < 30; i++) game_mode_sync(); }
+int main(int argc, char **argv) {
+    const char *mode = argc > 1 ? argv[1] : "";
+    int median = strcmp(mode, "median") == 0;
+    unsetenv("DM_FPS_PIN"); unsetenv("DM_ADAPTIVE_FPS");
+    if (median) setenv("DM_ADAPT_UP_PCT", "50", 1); else unsetenv("DM_ADAPT_UP_PCT");
+    game_mode_sync();   // presenting-frame policy initialization
+    assert(dm_present_period_adapt(16666667) == 16666667);
+    if (strcmp(mode, "pin") == 0) {
+        // DM_FPS_PIN holds one step (the drawer's frame rate step sets it while the game runs):
+        // work that would drop the rate leaves it where the pin puts it
+        setenv("DM_FPS_PIN", "40", 1);
+        policy_refresh();
+        g_step = 1; g_last_change = 0; g_last_up = 0; g_nwork = 64; g_nshown = 64; g_ok_frames = 0;
+        for (int i = 0; i < 64; i++) { g_work_hist[i] = 27000000; g_late[i] = i < 7; }
+        adapt_frame(27000000, 6000000000ll);
+        assert(g_step == 1);   // held at 40 fps, though the work says 30
+        // a step the host does not know lets the rate adapt again (the variable is read every 30th frame)
+        setenv("DM_FPS_PIN", "50", 1);
+        policy_refresh();
+        g_step = 1; g_last_change = 0; g_nwork = 64; g_nshown = 64;
+        for (int i = 0; i < 64; i++) { g_work_hist[i] = 27000000; g_late[i] = i < 7; }
+        for (int i = 0; i < 31; i++) adapt_frame(27000000, 6000000000ll);
+        assert(g_step == 2);   // 30 fps: the work decides again
+        // 0 releases the pin, and 60 holds the short step against the same work
+        setenv("DM_FPS_PIN", "0", 1);
+        policy_refresh();
+        g_step = 2; g_last_change = 0; g_nwork = 64; g_nshown = 64;
+        for (int i = 0; i < 64; i++) { g_work_hist[i] = 27000000; g_late[i] = i < 7; }
+        for (int i = 0; i < 31; i++) adapt_frame(27000000, 6000000000ll);
+        assert(g_step == 2);   // 30 fps: the pin released, the work keeps it there
+        setenv("DM_FPS_PIN", "60", 1);
+        policy_refresh();
+        g_step = 2; g_last_change = 0; g_nwork = 64; g_nshown = 64;
+        for (int i = 0; i < 64; i++) { g_work_hist[i] = 27000000; g_late[i] = i < 7; }
+        for (int i = 0; i < 31; i++) adapt_frame(27000000, 6000000000ll);
+        assert(g_step == 0);   // 60 fps: the pin pulled it back up
+        return 0;
+    }
+    g_step = 1; g_last_change = 1000000000ll; g_up_hold = 20000000000ll;
+    g_nwork = 64; g_nshown = 64;
+    for (int i = 0; i < 64; i++) g_work_hist[i] = mixed_work(i);
+    assert(work_pct(50) == 15000000 && work_pct(90) == 27000000);
+    adapt_frame(mixed_work(0), 2000000000ll);  // four-second settling hold
+    assert(g_step == 1 && g_ok_frames == 0);
+    for (int i = 1; i <= 121; i++) adapt_frame(mixed_work(i), 6000000000ll + i * 25000000ll);
+    assert(g_step == 1);  // the longer recovery hold still applies
+    assert(g_held_back == 121);
+    assert(g_ok_frames == (median ? 121 : 0));
+    adapt_frame(mixed_work(122), 21000000000ll);
+    assert(g_step == (median ? 0 : 1));  // default p90 policy stays at 40
+
+    g_step = 0; g_last_change = g_last_up = 21000000000ll;
+    g_nwork = 64; g_nshown = 64;
+    for (int i = 0; i < 64; i++) { g_work_hist[i] = 19000000; g_late[i] = i < 7; }
+    adapt_frame(19000000, 24000000000ll);
+    assert(g_step == 0);  // no early downshift within four seconds
+    adapt_frame(19000000, 26000000000ll);
+    assert(g_step == 1 && g_last_change == 26000000000ll);
+    assert(g_up_hold == 40000000000ll);  // a failed recovery doubles the hold
+    assert(g_nwork == 0 && g_nshown == 0 && g_ok_frames == 0);
+    dm_perf_framegen_rate(60);
+    assert(dm_present_period_adapt(16666667) == 33333334 && g_game_period == 33333334);
+    assert(dm_present_period_adapt(50000000) == 50000000);
+    dm_perf_framegen_rate(48);
+    assert(dm_present_period_adapt(16666667) == 41666667 && g_game_period == 41666667);
+    adapt_frame(15000000, 30000000000ll);
+    assert(g_nwork == 0 && g_step == 1);
+    dm_perf_framegen_rate(0);
+    assert(dm_present_period_adapt(16666667) == 25000000 && g_game_period == 16666667);
+    return 0;
+}
+'''
+        with tempfile.TemporaryDirectory(prefix='nx2a_adaptive_') as tmp:
+            c = Path(tmp) / 'check.c'
+            exe = Path(tmp) / 'check'
+            c.write_text(harness, encoding='utf-8'); csrc.pacing_files(tmp)   # perf_android.c asks dm_pacing.c
+            result = subprocess.run([cc, '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-I' + tmp, str(c), '-o', str(exe)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            for args in ([], ['median'], ['pin']):
+                with self.subTest(policy=args or 'default'):
+                    result = subprocess.run([str(exe), *args], capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

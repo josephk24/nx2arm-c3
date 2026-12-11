@@ -1,0 +1,61 @@
+# Toolchains and device tools, downloaded locally (NDK, .NET, adb, validation layer); tools/ also holds the APK signing key
+/tools/
+# Scratch work and probe outputs (some are made from game files)
+/work/
+/build/
+
+# Android build outputs
+/nxnative/dm/android/out/
+*.apk
+*.spv
+*.dmsv
+__pycache__/
+
+# Debug symbols: they embed the build machine's local paths and nothing else
+*.pdb
+
+# Keys: never committed
+*-signing-key.json
+*.keystore
+prod.keys
+title.keys
+/devtools/device.json
+
+# Game dumps: NSPs decompressed from NSZ, the ports made from them (APK, data pack, build folders); one folder per game, .gamedump/<game>/
+/.gamedump/
+
+# Python environment (python -m venv .venv)
+/.venv/
+
+# Local build output (the packaging chains' dist/)
+/dist/
+
+# The tools' local caches (the credits the checklist generator resolved, and the like)
+/.cache/
+
+# The phone app: the payload it ships (the rootfs, the build tools) and the Gradle build
+/packaging/android-apk/.cache/
+/android/build/
+/android/app/build/
+/android/.gradle/
+/android/.kotlin/
+/android/local.properties
+/android/.idea/
+/android/.agentbridge/
+android/gradle/gradle-daemon-jvm.properties
+
+
+# the model side (the training pipeline, the evaluation) moved to the private
+# repository zFitness/nx2-memory; .venv-train is the old training venv, kept
+# only until the new repository's own venv is in place
+/.venv-train/
+# the work dir: the fetched model (devtools/fetch_memory_model.py) and the
+# corpus the old pipeline left behind
+.memembed
+.memembed-m5
+/.memembed*/
+# The ARM64 Linux package (packaging/arm-linux/build_appimage.py): the pinned downloads it caches and its output
+/packaging/arm-linux/.cache/
+/packaging/arm-linux/dist/
+/packaging/arm-linux/dist-*/
+browse/

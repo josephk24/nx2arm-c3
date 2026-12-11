@@ -1,0 +1,311 @@
+# Per-game changes this fork applies on top of a fresh port, so that a new Port gives back the game exactly as it
+# was tuned and nothing has to be patched by hand afterwards.
+#
+#   porter/mods/<title ID>/
+#   ├── mods.json   # the operations on the extracted RomFS (below), applied right after the extraction
+#   ├── env.txt     # extra env.txt rows for the game's pack (KEY=VALUE; paths may use @PACK@ and @FILES@)
+#   └── <dir>/      # files a "pak_files" operation adds to or replaces in a .pak
+#
+# The folder carries only our own settings and files, never a copy of the game's: a text operation changes the
+# values of the game's own lines in place, a pak_files operation brings files we made. Every operation is
+# idempotent (a reused extraction is already changed, and changing it again changes nothing), and an operation
+# whose target is missing is reported and skipped: a mod never fails a port.
+#
+# Operations (mods.json is a list of them):
+#   {"op": "cfg", "file": "<RomFS path>", "set": {"cvar": "value", ...}}
+#       a CryEngine-style "name = value" config: an existing line is rewritten, a missing one appended
+#   {"op": "pak_attr", "pak": "<RomFS path>", "entry": "<path in the pak>", "line_has": ["...", ...],
+#    "set_attr": {"attr": "value", ...}}
+#       in every line of the entry that holds all of line_has, the XML attributes get the given values
+#   {"op": "pak_files", "pak": "<RomFS path>", "dir": "<folder beside mods.json>"}
+#       every file of the folder (relative path = path in the pak) is added to the pak or replaces its entry
+#   {"op": "gfx_delta", "src_pak": "<RomFS path>", "src_entry": "<path>", "pak": "<RomFS path>", "entries": [...],
+#    "delta": "<file beside mods.json>"}
+#       a Flash file (CFX/CWS, zlib) rebuilt from the game's own copy in src_pak and our changes (the delta: the
+#       ranges kept from the original and the bytes we added), written into pak under each name of entries. The
+#       delta checks the original it was made against (length + CRC) and the result: a mismatch changes nothing.
+#   {"op": "carry", "pak": "<RomFS path>"}
+#       the player's own changes to the pak survive a new Port: after every Port the pak's entries are recorded
+#       (<pak>.base.json, name -> CRC); before the next extraction every entry that differs from that record is
+#       saved in the build folder (c3carry/), and after the extraction the saved entries go back into the pak.
+#       So a pak copied in by hand once (e.g. from the original app) stays changed for good.
+import io
+import json
+import os
+import re
+import shutil
+import zipfile
+from pathlib import Path
+
+MODS = Path(__file__).resolve().parent / 'mods'
+
+
+def _say(msg):
+    print(f'game mods: {msg}', flush=True)
+
+
+def folder(tid):
+    d = MODS / str(tid).upper()
+    return d if d.is_dir() else None
+
+
+def _rewrite_pak(pak: Path, change):
+    """change(name, data) -> new bytes or None for each entry; extra entries from change.extra (name -> bytes).
+    The pak is written beside itself and swapped in only when something changed; the entries keep their order,
+    compression and times."""
+    with zipfile.ZipFile(pak) as z:
+        infos = z.infolist()
+        out_entries, changed = [], False
+        for i in infos:
+            data = _raw_read(pak, i)   # not z.read: CryEngine paks keep backslashes in the local names
+            new = change(i.filename, data)
+            if new is not None and new != data:
+                data, changed = new, True
+            out_entries.append((i, data))
+    names = {i.filename for i, _ in out_entries}
+    for name, data in getattr(change, 'extra', {}).items():
+        if name not in names:
+            zi = zipfile.ZipInfo(name, date_time=(2026, 1, 1, 0, 0, 0)); zi.compress_type = zipfile.ZIP_STORED
+            out_entries.append((zi, data)); changed = True
+    if not changed: return False
+    tmp = pak.with_name(pak.name + '.mod')
+    with zipfile.ZipFile(tmp, 'w') as z:
+        for i, data in out_entries:
+            zi = zipfile.ZipInfo(i.filename, date_time=i.date_time); zi.compress_type = i.compress_type
+            z.writestr(zi, data)
+    os.replace(tmp, pak)
+    return True
+
+
+def _raw_read(pak: Path, info):
+    """An entry's bytes from its local header on: CryEngine paks write the local names with backslashes, which
+    zipfile refuses to read ('File name in directory ... and header ... differ')."""
+    import struct, zlib
+    with open(pak, 'rb') as f:
+        f.seek(info.header_offset); h = f.read(30)
+        nl, el = struct.unpack('<HH', h[26:30]); f.seek(info.header_offset + 30 + nl + el)
+        d = f.read(info.compress_size)
+    return zlib.decompress(d, -15) if info.compress_type == zipfile.ZIP_DEFLATED else d
+
+
+def _put_entries(pak: Path, data: dict):
+    """Adds or replaces whole entries of a pak (name -> bytes)."""
+    lower = {k.lower(): k for k in data}
+    def change(name, old):
+        k = lower.get(name.lower())
+        return data[k] if k else None
+    with zipfile.ZipFile(pak) as z: seen = {lower[n.lower()] for n in z.namelist() if n.lower() in lower}
+    change.extra = {k: v for k, v in data.items() if k not in seen}
+    return _rewrite_pak(pak, change)
+
+
+def _gfx_delta(romfs, op, base):
+    import struct, zlib
+    src, pak, dfile = romfs / op['src_pak'], romfs / op['pak'], base / op['delta']
+    for f in (src, pak, dfile):
+        if not f.is_file(): return f'{f.name}: not found'
+    raw = dfile.read_bytes(); hl = struct.unpack('<I', raw[:4])[0]
+    head = json.loads(raw[4:4 + hl]); lit = zlib.decompress(raw[4 + hl:])
+    with zipfile.ZipFile(src) as z:
+        info = next((i for i in z.infolist() if i.filename.replace('\\', '/').lower() == op['src_entry'].lower()), None)
+    if info is None: return f'[RED] {op["src_entry"]}: not in {op["src_pak"]}'
+    orig = _raw_read(src, info); body = zlib.decompress(orig[8:])
+    if len(body) != head['base_len'] or zlib.crc32(body) != head['base_crc']:
+        return f'[RED] {op["src_entry"]}: not the version the delta was made from, left alone'
+    out = bytearray()
+    for kind, a, n in head['ops']: out += body[a:a + n] if kind == 'c' else lit[a:a + n]
+    if len(out) != head['out_len'] or zlib.crc32(out) != head['out_crc']: return f'[RED] {op["delta"]}: the rebuilt file does not check, left alone'
+    gfx = bytes.fromhex(head['header']) + struct.pack('<I', len(out) + 8) + zlib.compress(bytes(out), 9)
+    changed = _put_entries(pak, {e: gfx for e in op['entries']})
+    return f'{op["pak"]}: {", ".join(op["entries"])} ' + ('rebuilt' if changed else 'already there')
+
+
+def _cfg(romfs, op):
+    p = romfs / op['file']
+    if not p.is_file(): return f'{op["file"]}: not found'
+    text = p.read_bytes().decode('utf-8', errors='replace'); lines = text.splitlines(); done = set()
+    for n, line in enumerate(lines):
+        m = re.match(r'\s*([A-Za-z0-9_]+)\s*=', line)
+        if m and m.group(1) in op['set']:
+            lines[n] = f'{m.group(1)} = {op["set"][m.group(1)]}'; done.add(m.group(1))
+    missing = [k for k in op['set'] if k not in done]
+    if missing: lines += ['', '; ---- nx2arm-c3 ----'] + [f'{k} = {op["set"][k]}' for k in missing]
+    nl = '\r\n' if '\r\n' in text else '\n'   # the game's own line ends
+    new = nl.join(lines) + nl
+    if new != text: p.write_bytes(new.encode('utf-8'))
+    return f'{op["file"]}: {len(op["set"])} values'
+
+
+def _pak_attr(romfs, op):
+    pak = romfs / op['pak']
+    if not pak.is_file(): return f'{op["pak"]}: not found'
+    hits = [0]
+
+    def change(name, data):
+        if name != op['entry']: return None
+        text = data.decode('utf-8', errors='surrogateescape'); out = []
+        for line in text.split('\n'):
+            if all(h in line for h in op['line_has']):
+                hits[0] += 1
+                for a, v in op['set_attr'].items(): line = re.sub(rf'\b{re.escape(a)}="[^"]*"', f'{a}="{v}"', line)
+            out.append(line)
+        return '\n'.join(out).encode('utf-8', errors='surrogateescape')
+    changed = _rewrite_pak(pak, change)
+    return f'{op["pak"]}:{op["entry"]}: {hits[0]} lines' + (' changed' if changed else ' already set') if hits[0] else f'[RED] {op["pak"]}:{op["entry"]}: no matching line'
+
+
+def _pak_files(romfs, op, base):
+    pak, src = romfs / op['pak'], base / op['dir']
+    if not src.is_dir(): return f'{op["dir"]}: no files yet, skipped'
+    if not pak.is_file(): return f'{op["pak"]}: not found'
+    files = {f.relative_to(src).as_posix(): f.read_bytes() for f in sorted(src.rglob('*')) if f.is_file()}
+    lower = {k.lower(): k for k in files}
+
+    def change(name, data):
+        k = lower.get(name.lower())
+        return files[k] if k else None
+    seen = set()
+    with zipfile.ZipFile(pak) as z: seen = {lower[n.lower()] for n in z.namelist() if n.lower() in lower}
+    change.extra = {k: v for k, v in files.items() if k not in seen}
+    changed = _rewrite_pak(pak, change)
+    return f'{op["pak"]}: {len(files)} files' + (' written' if changed else ' already there')
+
+
+def apply_romfs(tid, romfs: Path):
+    """The RomFS operations of the game's mods.json, after the extraction. Never raises."""
+    d = folder(tid)
+    if not d or not (d / 'mods.json').is_file(): return
+    try: ops = json.loads((d / 'mods.json').read_text(encoding='utf-8'))
+    except Exception as e: _say(f'[RED] mods.json: {e}'); return
+    for op in ops:
+        try:
+            kind = op.get('op')
+            if kind == 'cfg': r = _cfg(romfs, op)
+            elif kind == 'pak_attr': r = _pak_attr(romfs, op)
+            elif kind == 'pak_files': r = _pak_files(romfs, op, d)
+            elif kind == 'gfx_delta': r = _gfx_delta(romfs, op, d)
+            elif kind in ('carry', 'pack_replace', 'pack_copy'): continue
+            else: r = f'[RED] unknown operation {kind!r}'
+        except Exception as e: r = f'[RED] {op.get("op")}: {e}'
+        _say(r)
+
+
+def env_rows(tid, pack: Path, files: Path | None = None):
+    """The extra env.txt rows of the game's pack, placeholders filled."""
+    d = folder(tid)
+    if not d or not (d / 'env.txt').is_file(): return []
+    files = files or pack.parent.parent
+    rows = []
+    for line in (d / 'env.txt').read_text(encoding='utf-8').splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line: continue
+        rows.append(line.replace('@PACK@', str(pack)).replace('@FILES@', str(files)))
+    return rows
+
+
+def _carry_ops(tid):
+    d = folder(tid)
+    if not d or not (d / 'mods.json').is_file(): return []
+    try: return [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') == 'carry']
+    except Exception: return []
+
+
+def carry_save(tid, work: Path):
+    """Before the extraction: the entries of each carried pak that differ from its record go to work/c3carry/. Never raises."""
+    for op in _carry_ops(tid):
+        for romfs in sorted(work.glob('extract/*/RomFS')):
+            pak = romfs / op['pak']; base = pak.with_name(pak.name + '.base.json')
+            if not (pak.is_file() and base.is_file()): continue
+            try:
+                rec = json.loads(base.read_text(encoding='utf-8')); out = work / 'c3carry' / op['pak']; n = 0
+                with zipfile.ZipFile(pak) as z:
+                    for i in z.infolist():
+                        if rec.get(i.filename) != i.CRC:
+                            f = out / i.filename; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(_raw_read(pak, i)); n += 1
+                _say(f'{op["pak"]}: {n} changed entries kept for the new extraction' if n else f'{op["pak"]}: no changes of yours to keep')
+            except Exception as e: _say(f'[RED] carry {op["pak"]}: {e}')
+
+
+def carry_restore(tid, work: Path, romfs: Path):
+    """After the extraction and the mods: record each carried pak, then put the kept entries back. Never raises."""
+    for op in _carry_ops(tid):
+        pak = romfs / op['pak']
+        if not pak.is_file(): continue
+        try:
+            with zipfile.ZipFile(pak) as z: rec = {i.filename: i.CRC for i in z.infolist()}
+            pak.with_name(pak.name + '.base.json').write_text(json.dumps(rec), encoding='utf-8')
+            r = _pak_files(romfs, {'pak': op['pak'], 'dir': op['pak']}, work / 'c3carry')
+            if (work / 'c3carry' / op['pak']).is_dir(): _say(f'kept changes: {r}')
+        except Exception as e: _say(f'[RED] carry {op["pak"]}: {e}')
+
+
+def pack_settings(tid, pack: Path):
+    """The game's gamepad (settings.txt beside mods.json) into a pack whose gamepad was never arranged by the
+    player (no ui= rows): a fresh Port starts with our layout, a player's own layout is never replaced."""
+    d = folder(tid)
+    if not d or not (d / 'settings.txt').is_file(): return
+    try:
+        cur = pack / 'settings.txt'
+        if cur.is_file() and any(l.startswith('ui=') for l in cur.read_text(encoding='utf-8', errors='replace').splitlines()): return
+        shutil.copyfile(d / 'settings.txt', cur); _say('settings.txt: our gamepad layout')
+    except Exception as e: _say(f'[RED] settings.txt: {e}')
+
+
+def pack_env(tid, pack: Path):
+    """Our env.txt rows into the pack's env.txt (a row of ours replaces the pack's row of the same name). They go in
+    after datapack.build, which checks its rows against nxnative/dm/settings.tsv, a list that does not name the
+    game's own switches."""
+    rows = env_rows(tid, pack)
+    if not rows: return
+    try:
+        env = pack / 'env.txt'; keys = {r.split('=', 1)[0] for r in rows}
+        old = env.read_text(encoding='utf-8').splitlines() if env.is_file() else []
+        keep = [l for l in old if l.split('=', 1)[0].strip() not in keys]
+        env.write_text('\n'.join(keep + rows) + '\n', encoding='utf-8')
+        _say(f'env.txt: {len(rows)} rows of ours')
+    except Exception as e: _say(f'[RED] env.txt: {e}')
+
+
+def profile(tid):
+    """Our game.tsv for a game with no profile in dm/games (the provisional profile the Port would otherwise guess), or None."""
+    d = folder(tid)
+    return d / 'game.tsv' if d and (d / 'game.tsv').is_file() else None
+
+
+def pack_apply(tid, pack: Path):
+    """The pack operations of mods.json, after the pack is built:
+    {"op": "pack_replace", "file": "<path in the pack>", "from": "<hex>", "to": "<hex>"} replaces every occurrence
+    (same length; e.g. the 16:9 float in the rewritten main). Never raises."""
+    d = folder(tid)
+    if not d or not (d / 'mods.json').is_file(): return
+    try: ops = [o for o in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if o.get('op') in ('pack_replace', 'pack_copy')]
+    except Exception as e: _say(f'[RED] mods.json: {e}'); return
+    for op in ops:
+        try:
+            if op['op'] == 'pack_copy':   # {"op": "pack_copy", "src": "<file beside mods.json>", "dst": "<path in the pack>"}
+                shutil.copyfile(d / op['src'], pack / op['dst']); _say(f'{op["dst"]}: copied into the pack'); continue
+            f = pack / op['file']; a, b = bytes.fromhex(op['from']), bytes.fromhex(op['to'])
+            if not f.is_file(): _say(f'{op["file"]}: not in the pack'); continue
+            if len(a) != len(b): _say(f'[RED] {op["file"]}: from and to differ in length'); continue
+            data = f.read_bytes(); n = data.count(a)
+            if n:
+                tmp = f.with_name(f.name + '.mod'); tmp.write_bytes(data.replace(a, b)); os.replace(tmp, f)   # a new file: the pack's copy may be a link to the build folder's
+            _say(f'{op["file"]}: {n} replaced' if n else f'{op["file"]}: already done ({data.count(b)} found)')
+        except Exception as e: _say(f'[RED] {op.get("file")}: {e}')
+
+
+def seed_captures(tid, work: Path, pack: Path | None = None):
+    """The shaders the game compiled at run time into the build folder's captured_shaders (shader_split.py reads it) before the shader
+    stage: those the APK carries (captured_shaders/ beside mods.json) and those the runtime saved in the game's pack
+    on this phone since the last Port (a phone port has no adb pull). So a re-Port takes them in by itself."""
+    d = folder(tid)
+    srcs = [p for p in ((d / 'captured_shaders') if d else None, (pack / 'captured_shaders') if pack else None) if p and p.is_dir()]
+    if not srcs: return
+    try:
+        dst = work / 'captured_shaders'; dst.mkdir(parents=True, exist_ok=True); n = 0
+        for src in srcs:
+            for f in src.glob('*.bin'):
+                t = dst / f.name
+                if not t.is_file(): shutil.copyfile(f, t); n += 1
+        _say(f'captured shaders: {n} new ({len(list(dst.glob("*.bin")))} in the build folder)')
+    except Exception as e: _say(f'[RED] captured shaders: {e}')

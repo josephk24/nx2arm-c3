@@ -1,0 +1,197 @@
+# Tema Crysis 2 (foglio dell utente): tasti rotondi colorati, lettera piccola, mirino rosso di sparo (decor di r). Generato da gen2.py
+alpha	0.9
+layout	tablet	1216	760	tablet.png	2	39
+sprite	tablet	a	-	idle	0	0	140	140	-35.00	-35.00
+sprite	tablet	a	-	held	142	0	140	140	-35.00	-35.00
+sprite	tablet	b	-	idle	284	0	140	140	-35.00	-35.00
+sprite	tablet	b	-	held	426	0	140	140	-35.00	-35.00
+sprite	tablet	x	-	idle	568	0	140	140	-35.00	-35.00
+sprite	tablet	x	-	held	710	0	140	140	-35.00	-35.00
+sprite	tablet	y	-	idle	852	0	140	140	-35.00	-35.00
+sprite	tablet	y	-	held	994	0	140	140	-35.00	-35.00
+sprite	tablet	l	-	idle	1136	0	144	144	-36.00	-36.00
+sprite	tablet	l	-	held	1282	0	144	144	-36.00	-36.00
+sprite	tablet	r	-	idle	1428	0	144	144	-36.00	-36.00
+sprite	tablet	r	-	held	1574	0	144	144	-36.00	-36.00
+sprite	tablet	zl	-	idle	1720	0	144	144	-36.00	-36.00
+sprite	tablet	zl	-	held	1866	0	144	144	-36.00	-36.00
+sprite	tablet	zr	-	idle	0	146	144	144	-36.00	-36.00
+sprite	tablet	zr	-	held	146	146	144	144	-36.00	-36.00
+sprite	tablet	ls	-	idle	292	146	108	108	-27.00	-27.00
+sprite	tablet	ls	-	held	402	146	108	108	-27.00	-27.00
+sprite	tablet	rs	-	idle	512	146	108	108	-27.00	-27.00
+sprite	tablet	rs	-	held	622	146	108	108	-27.00	-27.00
+sprite	tablet	minus	-	idle	732	146	100	100	-25.00	-25.00
+sprite	tablet	minus	-	held	834	146	100	100	-25.00	-25.00
+sprite	tablet	plus	-	idle	936	146	100	100	-25.00	-25.00
+sprite	tablet	plus	-	held	1038	146	100	100	-25.00	-25.00
+sprite	tablet	menu	-	idle	1140	146	92	92	-23.00	-23.00
+sprite	tablet	menu	-	held	1234	146	92	92	-23.00	-23.00
+sprite	tablet	dpad	up	idle	1328	146	111	111	-27.75	-71.09
+sprite	tablet	dpad	up	held	1441	146	111	111	-27.75	-71.09
+sprite	tablet	dpad	down	idle	1554	146	111	111	-27.75	15.59
+sprite	tablet	dpad	down	held	1667	146	111	111	-27.75	15.59
+sprite	tablet	dpad	left	idle	1780	146	111	111	-71.09	-27.75
+sprite	tablet	dpad	left	held	1893	146	111	111	-71.09	-27.75
+sprite	tablet	dpad	right	idle	0	292	111	111	15.59	-27.75
+sprite	tablet	dpad	right	held	113	292	111	111	15.59	-27.75
+sprite	tablet	stick_l	-	idle	226	292	372	372	-93.00	-93.00
+sprite	tablet	stick_l	-	held	600	292	372	372	-93.00	-93.00
+sprite	tablet	stick_l	-	knob	974	292	144	144	-36.00	-36.00
+sprite	tablet	stick_r	-	idle	1120	292	340	340	-85.00	-85.00
+sprite	tablet	stick_r	-	held	1462	292	340	340	-85.00	-85.00
+sprite	tablet	stick_r	-	knob	1804	292	132	132	-33.00	-33.00
+# patch-c3sep1: the d-pad's arrows as buttons of their own
+sprite	tablet	dpad_up	-	idle	1328	146	111	111	-27.75	-27.75
+sprite	tablet	dpad_up	-	held	1441	146	111	111	-27.75	-27.75
+sprite	tablet	dpad_down	-	idle	1554	146	111	111	-27.75	-27.75
+sprite	tablet	dpad_down	-	held	1667	146	111	111	-27.75	-27.75
+sprite	tablet	dpad_left	-	idle	1780	146	111	111	-27.75	-27.75
+sprite	tablet	dpad_left	-	held	1893	146	111	111	-27.75	-27.75
+sprite	tablet	dpad_right	-	idle	0	292	111	111	-27.75	-27.75
+sprite	tablet	dpad_right	-	held	113	292	111	111	-27.75	-27.75
+layout	phone	915	412	phone.png	3	34
+sprite	phone	a	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	a	-	idle	0	0	184	184	-30.67	-30.67
+sprite	phone	a	-	held	1080	1620	184	184	-30.67	-30.67
+sprite	phone	b	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	b	-	idle	372	0	184	184	-30.67	-30.67
+sprite	phone	b	-	held	1270	1620	184	184	-30.67	-30.67
+sprite	phone	x	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	x	-	idle	744	0	184	184	-30.67	-30.67
+sprite	phone	x	-	held	1460	1620	184	184	-30.67	-30.67
+sprite	phone	y	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	y	-	idle	1116	0	184	184	-30.67	-30.67
+sprite	phone	y	-	held	1650	1620	184	184	-30.67	-30.67
+sprite	phone	l	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	l	-	idle	1488	0	192	192	-32.00	-32.00
+sprite	phone	l	-	held	1840	1620	184	184	-30.67	-30.67
+sprite	phone	r	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	r	-	idle	0	194	192	192	-32.00	-32.00
+sprite	phone	r	-	held	500	1850	184	184	-30.67	-30.67
+sprite	phone	zl	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	zl	-	idle	388	194	192	192	-32.00	-32.00
+sprite	phone	zl	-	held	690	1850	184	184	-30.67	-30.67
+sprite	phone	zr	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	zr	-	idle	776	194	192	192	-32.00	-32.00
+sprite	phone	zr	-	held	880	1850	184	184	-30.67	-30.67
+sprite	phone	ls	-	idle	1164	194	136	136	-22.67	-22.67
+sprite	phone	ls	-	held	1302	194	136	136	-22.67	-22.67
+sprite	phone	rs	-	idle	1440	194	136	136	-22.67	-22.67
+sprite	phone	rs	-	held	1578	194	136	136	-22.67	-22.67
+sprite	phone	plus	-	idle	1716	194	124	124	-20.67	-20.67
+sprite	phone	plus	-	held	1842	194	124	124	-20.67	-20.67
+sprite	phone	minus	-	idle	0	388	124	124	-20.67	-20.67
+sprite	phone	minus	-	held	126	388	124	124	-20.67	-20.67
+sprite	phone	menu	-	idle	252	388	112	112	-18.67	-18.67
+sprite	phone	menu	-	held	366	388	112	112	-18.67	-18.67
+sprite	phone	dpad	up	idle	480	388	140	140	-23.33	-60.13
+sprite	phone	dpad	up	held	622	388	140	140	-23.33	-60.13
+sprite	phone	dpad	down	idle	764	388	140	140	-23.33	13.46
+sprite	phone	dpad	down	held	906	388	140	140	-23.33	13.46
+sprite	phone	dpad	left	idle	1048	388	140	140	-60.13	-23.33
+sprite	phone	dpad	left	held	1190	388	140	140	-60.13	-23.33
+sprite	phone	dpad	right	idle	1332	388	140	140	13.46	-23.33
+sprite	phone	dpad	right	held	1474	388	140	140	13.46	-23.33
+sprite	phone	stick_l	-	idle	0	530	484	484	-80.67	-80.67
+sprite	phone	stick_l	-	held	486	530	484	484	-80.67	-80.67
+sprite	phone	stick_l	-	run	0	1602	484	484	-80.67	-80.67
+sprite	phone	stick_l	-	knob	972	530	186	186	-31.00	-31.00
+sprite	phone	stick_r	-	idle	1160	530	424	424	-70.67	-70.67
+sprite	phone	stick_r	-	held	1586	530	424	424	-70.67	-70.67
+sprite	phone	stick_r	-	knob	0	1016	164	164	-27.33	-27.33
+# patch-c3use4: icone del tasto a scomparsa dal foglio icone (mano = USA, fucile = PRENDI), verdi senza cerchio, con la Y della skin
+sprite	phone	c3use	-	held	1716	320	184	184	-30.67	-30.67
+sprite	phone	c3take	-	held	1240	1440	184	184	-30.67	-30.67
+# patch-c3use6: AFFERRA (R3, azione "special"): il pugno del foglio icone, rosso, accanto a ZR
+sprite	phone	c3grab	-	held	972	904	184	184	-30.67	-30.67
+# patch-c3use8: AFFERRA una persona (Y, azione "use" su un Human): lo stesso pugno con la Y
+sprite	phone	c3graby	-	held	1158	956	184	184	-30.67	-30.67
+sprite	phone	c3hack	-	held	490	1602	184	184	-30.67	-30.67
+# patch-c3wm2: menu armi, il disegno del gruppo sui tasti nel colore del gruppo (mirino blu, canna / libbraggio arancione, sotto-canna verde, munizioni / frecce rosso)
+sprite	phone	c3g_mirino	-	idle	1346	958	184	184	-30.67	-30.67
+sprite	phone	c3g_canna	-	idle	1534	958	184	184	-30.67	-30.67
+sprite	phone	c3g_sotto	-	idle	1722	958	184	184	-30.67	-30.67
+sprite	phone	c3g_proiettile	-	idle	410	1018	184	184	-30.67	-30.67
+sprite	phone	c3g_freccia	-	idle	598	1018	184	184	-30.67	-30.67
+sprite	phone	c3g_libbraggio	-	idle	786	1018	184	184	-30.67	-30.67
+# patch-c3ctx4: tasti semplici per i pad dei menu (lettere bianche, frecce)
+sprite	phone	a	-	plain	0	1262	184	184	-30.67	-30.67
+sprite	phone	a	-	plainheld	186	1262	184	184	-30.67	-30.67
+sprite	phone	b	-	plain	372	1262	184	184	-30.67	-30.67
+sprite	phone	b	-	plainheld	558	1262	184	184	-30.67	-30.67
+sprite	phone	x	-	plain	744	1262	184	184	-30.67	-30.67
+sprite	phone	x	-	plainheld	930	1262	184	184	-30.67	-30.67
+sprite	phone	y	-	plain	1116	1262	184	184	-30.67	-30.67
+sprite	phone	y	-	plainheld	1302	1262	184	184	-30.67	-30.67
+sprite	phone	dpad	up	plain	0	1450	140	140	-23.33	-60.13
+sprite	phone	dpad	up	plainheld	142	1450	140	140	-23.33	-60.13
+sprite	phone	dpad	down	plain	284	1450	140	140	-23.33	13.46
+sprite	phone	dpad	down	plainheld	426	1450	140	140	-23.33	13.46
+sprite	phone	dpad	left	plain	568	1450	140	140	-60.13	-23.33
+sprite	phone	dpad	left	plainheld	710	1450	140	140	-60.13	-23.33
+sprite	phone	dpad	right	plain	852	1450	140	140	13.46	-23.33
+sprite	phone	dpad	right	plainheld	994	1450	140	140	13.46	-23.33
+# patch-c3act1: tasti azione GRANATA, NANOVISIONE, MENU ARMA
+sprite	phone	grenade	-	idle	890	1620	150	150	-25.00	-25.00
+sprite	phone	grenade	-	idle	1500	1262	150	150	-25.00	-25.00
+sprite	phone	grenade	-	held	1070	1850	150	150	-25.00	-25.00
+sprite	phone	nightvis	-	idle	890	1620	150	150	-25.00	-25.00
+sprite	phone	nightvis	-	idle	1652	1262	150	150	-25.00	-25.00
+sprite	phone	nightvis	-	held	1260	1850	150	150	-25.00	-25.00
+sprite	phone	weaponmenu	-	idle	890	1620	150	150	-25.00	-25.00
+sprite	phone	weaponmenu	-	idle	1804	1262	150	150	-25.00	-25.00
+sprite	phone	weaponmenu	-	held	1450	1850	150	150	-25.00	-25.00
+# patch-c3sep1: the d-pad's arrows as buttons of their own
+sprite	phone	dpad_up	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	dpad_up	-	idle	480	388	140	140	-23.33	-23.33
+sprite	phone	dpad_up	-	held	746	2092	184	184	-30.67	-30.67
+sprite	phone	dpad_up	-	held	622	388	140	140	-23.33	-23.33
+sprite	phone	dpad_up	-	plain	0	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_up	-	plainheld	142	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_down	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	dpad_down	-	idle	764	388	140	140	-23.33	-23.33
+sprite	phone	dpad_down	-	held	746	2092	184	184	-30.67	-30.67
+sprite	phone	dpad_down	-	held	906	388	140	140	-23.33	-23.33
+sprite	phone	dpad_down	-	plain	284	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_down	-	plainheld	426	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_left	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	dpad_left	-	idle	1048	388	140	140	-23.33	-23.33
+sprite	phone	dpad_left	-	held	746	2092	184	184	-30.67	-30.67
+sprite	phone	dpad_left	-	held	1190	388	140	140	-23.33	-23.33
+sprite	phone	dpad_left	-	plain	568	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_left	-	plainheld	710	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_right	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	dpad_right	-	idle	1332	388	140	140	-23.33	-23.33
+sprite	phone	dpad_right	-	held	746	2092	184	184	-30.67	-30.67
+sprite	phone	dpad_right	-	held	1474	388	140	140	-23.33	-23.33
+sprite	phone	dpad_right	-	plain	852	1450	140	140	-23.33	-23.33
+sprite	phone	dpad_right	-	plainheld	994	1450	140	140	-23.33	-23.33
+# patch-c3sep2: usa, the USA hand's place (editor only)
+sprite	phone	usa	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	usa	-	idle	1716	320	184	184	-30.67	-30.67
+sprite	phone	usa	-	held	746	2092	184	184	-30.67	-30.67
+sprite	phone	usa	-	held	1716	320	184	184	-30.67	-30.67
+# patch-c3wheel1: la ruota delle azioni (tasto ruota: tasto della skin + icona; c3w_fondo: il disco scuro della ruota aperta; c3w_sel: l'anello dell'azione scelta)
+sprite	phone	ruota	-	idle	700	1620	184	184	-30.67	-30.67
+sprite	phone	ruota	-	idle	604	2092	140	140	-23.33	-23.33
+sprite	phone	ruota	-	held	746	2092	184	184	-30.67	-30.67
+sprite	phone	ruota	-	held	604	2092	140	140	-23.33	-23.33
+sprite	phone	c3w_fondo	-	idle	0	2092	360	360	-60.00	-60.00
+sprite	phone	c3w_sel	-	idle	362	2092	240	240	-40.00	-40.00
+# patch-c3load1: Y nel pad dei filmati: triangolo (caricamento, inizia) e salta (filmato), versione semplice e premuta
+sprite	phone	c3play	-	plain	932	2092	184	184	-30.67	-30.67
+sprite	phone	c3play	-	plainheld	1118	2092	184	184	-30.67	-30.67
+sprite	phone	c3skip	-	plain	1304	2092	184	184	-30.67	-30.67
+sprite	phone	c3skip	-	plainheld	1490	2092	184	184	-30.67	-30.67
+# patch-c3load2: Y alla morte: riprova (freccia circolare)
+sprite	phone	c3retry	-	plain	1676	2092	184	184	-30.67	-30.67
+sprite	phone	c3retry	-	plainheld	1862	2092	184	184	-30.67	-30.67
+# patch-c3wmback1: nel menu armi il tasto MENU ARMA diventa una freccia indietro (chiude il menu), normale e premuto
+sprite	phone	c3back	-	idle	604	2280	150	150	-25.00	-25.00
+sprite	phone	c3back	-	held	756	2280	150	150	-25.00	-25.00
+# patch-c3zl1: ZL semplice (lettere bianche) per i pad dei menu, come A B X Y
+sprite	phone	zl	-	plain	908	2280	172	172	-28.67	-28.67
+sprite	phone	zl	-	plainheld	1082	2280	172	172	-28.67	-28.67
+# patch-c3press1: anello ciano intorno al tasto premuto
+sprite	phone	c3press	-	idle	1256	2280	172	172	-28.67	-28.67

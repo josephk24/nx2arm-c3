@@ -1,0 +1,54 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "AppImage: build (with profiles)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "packaging/arm-linux/build_appimage_frozen.py",
+      "args": [
+        "--with-profiles",
+        "--payload", "dist/nx2arm",
+        "--python", ".venv/bin/python"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "noDebug": true
+    },
+    {
+      "name": "AppImage: build (thin)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "packaging/arm-linux/build_appimage_frozen.py",
+      "args": [
+        "--payload", "dist/nx2arm",
+        "--python", ".venv/bin/python"
+      ],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "noDebug": true
+    },
+    {
+      "name": "ARM Linux: run launcher",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "launcher",
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "env": {
+        "NX2A_TOOLCHAIN": "${workspaceFolder}/dist/nx2arm/toolchain"
+      },
+      "console": "integratedTerminal",
+      "noDebug": true
+    },
+    {
+      "name": "Android: fetch toolchains (porter tools --download)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "porter",
+      "args": ["tools", "--download"],
+      "python": "${workspaceFolder}/.venv/bin/python",
+      "console": "integratedTerminal",
+      "noDebug": true
+    }
+  ]
+}

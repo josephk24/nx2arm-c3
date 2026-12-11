@@ -1,0 +1,68 @@
+{
+ "projectName": "nx2Arm",
+ "projectOwner": "zFitness",
+ "repoType": "github",
+ "repoHost": "https://github.com",
+ "files": [
+  "README.md",
+  "README.zh.md"
+ ],
+ "imageSize": 100,
+ "commit": false,
+ "commitConvention": "angular",
+ "contributorsPerLine": 7,
+ "contributors": [
+  {
+   "login": "shirai91",
+   "name": "Tung Pham",
+   "avatar_url": "https://avatars.githubusercontent.com/u/8848513?v=4",
+   "profile": "https://github.com/shirai91",
+   "contributions": [
+    "code",
+    "doc",
+    "test",
+    "review"
+   ]
+  },
+  {
+   "login": "zFitness",
+   "name": "zfitness",
+   "avatar_url": "https://avatars.githubusercontent.com/u/41500499?v=4",
+   "profile": "https://github.com/zFitness",
+   "contributions": [
+    "code",
+    "doc",
+    "test",
+    "review"
+   ]
+  },
+  {
+   "login": "15622162922",
+   "name": "15622162922",
+   "avatar_url": "https://avatars.githubusercontent.com/u/49612681?v=4",
+   "profile": "https://github.com/15622162922",
+   "contributions": [
+    "code"
+   ]
+  },
+  {
+   "login": "mijuu",
+   "name": "Raymond",
+   "avatar_url": "https://avatars.githubusercontent.com/u/3092175?v=4",
+   "profile": "https://github.com/mijuu",
+   "contributions": [
+    "code",
+    "test"
+   ]
+  },
+  {
+   "login": "MWadstein",
+   "name": "Mathew Wadstein",
+   "avatar_url": "https://avatars.githubusercontent.com/u/5479920?v=4",
+   "profile": "https://github.com/MWadstein",
+   "contributions": [
+    "code"
+   ]
+  }
+ ]
+}

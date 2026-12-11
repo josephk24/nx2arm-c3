@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Porting guide
+    url: https://github.com/zFitness/nx2androidX/blob/android/docs/PORTING_GUIDE.md
+    about: Port a game to Android — the whole flow, step by step, with no computer needed.
+  - name: Contributing guide
+    url: https://github.com/zFitness/nx2androidX/blob/android/CONTRIBUTING.md
+    about: The rules, the repository map, the tests and the commit messages.

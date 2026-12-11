@@ -1,0 +1,6 @@
+# Scritto a mano dalle voci ALL_FPS della config FPSLocker-Warehouse 0100CD3010AE2000 / 53EA0196A4AEB260 (masagrator e collaboratori); letto da hle_fpslock.c (DM_FPS_LOCKS)
+# nx2arm-c3: a 30 fps la voce 1 resta al valore del gioco (60): scritta a 30 il limitatore del gioco e quello dell'host si pestavano i piedi (27-28 fps invece di 30)
+# voce <TAB> tipo <TAB> offset in main <TAB> valore a 30 fps <TAB> a 60 fps <TAB> confronto (- = sempre)
+build	53ea0196a4aeb260900e812de7fb0121
+ALL_FPS entry 1	int32	0x34382d8	60	62	-
+ALL_FPS entry 2	float	0x3466bb0	0.022	0.011	-

@@ -1,0 +1,110 @@
+[
+  {
+    "group": "hot",
+    "title": "The build dies",
+    "items": [
+      {
+        "q": "The app disappears mid-build and the history says \"Interrupted\" - what do I do?",
+        "a": "A build runs the CPU flat out for many minutes - the shader stage is the heaviest. When the app disappears mid-build, the system killed it, for one of three reasons:\n\n· The battery manager clears \"abnormal power drain\" - a heavy app is force-stopped, on MIUI even in the foreground;\n· Not enough free memory - a build peaks at several GB, and games or video apps left in the background push it out;\n· Low battery - below a threshold the system throttles the CPU and clears backgrounds on its own, so builds die earlier and run slower.\n\nTo make a build succeed (in order):\n1. Clear the memory: swipe away games, video players and other heavy apps before you start;\n2. Keep the battery healthy: build plugged in, power-saver modes off, and do not start below 20%;\n3. Set nx2Arm's battery policy to \"No restrictions\" (MIUI: Battery → App smart battery; Huawei/Honor: App launch management → Manual; Samsung: out of the \"Sleeping apps\" list);\n4. In the phone manager / Security app: allow background runs and autostart;\n5. Lock the app's card in the recents screen;\n6. Keep the screen on and the app in front while it builds.\n\nIf it dies anyway, just start again: every finished stage is cached, it catches up in seconds."
+      }
+    ]
+  },
+  {
+    "group": "prepare",
+    "title": "Getting ready",
+    "items": [
+      {
+        "q": "What does porting a game need?",
+        "a": "Four things: prod.keys exported from your own console, your own game file, the app's porting environment (it unpacks itself on the first port, about 700 MB), and the game profile pack (optional - the games the app ships with do not need it). The setup asks where your keys are, the build page picks the game file, and the environment capsule in the top bar installs the profile pack."
+      },
+      {
+        "q": "Where do prod.keys and the game file come from?",
+        "a": "Export them from your own console. The app provides no download source for games or keys, and points to none - both can only come from your own console."
+      },
+      {
+        "q": "Where do the game files go on the phone?",
+        "a": "Put them in the phone's storage; a card plugged in works too. The app recognizes nsp, xci, nsz and xcz. The build page's \"Choose a game file\" is where you pick it, and a file you picked shows up in the library."
+      },
+      {
+        "q": "Where is the game profile pack, and how do I install it?",
+        "a": "It ships with the release: the environment capsule in the top bar → \"Game profiles\" → \"Update online\" downloads the pack (about 90 MB) from the release page. You can also download the zip yourself and import it from the same row."
+      },
+      {
+        "q": "Will re-porting take long?",
+        "a": "It does not start from scratch: a re-port reuses what the last one left behind (the game's workspace, for one), so it takes less time than the first port. How long depends on the game and on the phone."
+      }
+    ]
+  },
+  {
+    "group": "trouble",
+    "title": "When something goes wrong",
+    "items": [
+      {
+        "q": "A port stops with no error (exit 137)",
+        "a": "Android's child-process limit stopped the porter; the port itself did not fail. Fix it: the environment capsule in the top bar → \"Child-process limit\" → \"Fix\"."
+      },
+      {
+        "q": "The game stutters, flickers or shows a black screen",
+        "a": "Look in this order: Settings → Vulkan driver (try another one), the in-game menu (the ☰ button or the Back key) → the frame rate counter (frame rate, frame time, the driver in use); the menu also turns the upscaling off and changes the virtual gamepad's opacity and visibility. If none of that helps, read the log of that build (build details → \"Share the log\")."
+      },
+      {
+        "q": "How do I report a problem to the developers?",
+        "a": "Share the log of that build from the build details, then open an issue in the repository and paste the log into it. The GitHub card at the top of this page is the repository."
+      },
+      {
+        "q": "How do I hand an AI fix package to the assistant?",
+        "a": "Tap \"Choose AI fix package\" above the assistant conversation and pick somebody else's exported zip with the system file manager (Downloads, a USB drive or a cloud drive all work). The conversation then gets a pre-filled message; nothing starts until you send it. The assistant first tells you which game it is, which files changed and what version the fix was based on, then applies the fix and re-runs the port instead of diagnosing from scratch. To export your own fix: the game's page → Manage → \"Export AI fix package\" - the entry appears only when that game already has a case file. No game files or keys go into the package."
+      },
+      {
+        "q": "The port failed - how do I get the log out?",
+        "a": "Open that build from \"History\" on the build page; the details have \"Share the log\" - what comes out is that build's own output, ready to paste into an issue."
+      },
+      {
+        "q": "How do I get the game's runtime log out?",
+        "a": "Game details → \"Manage\" → \"Share the log\". A game that has not run yet says it has no runtime log yet."
+      },
+      {
+        "q": "The game crashes immediately on launch (the game screen never appears). What should I do?",
+        "a": "Check the following in order:\n\n1. Switch to a different Vulkan driver in Settings and try again;\n2. Review the log of that build (build details → \"Share log\") to confirm the port is complete;\n3. If the crashes began after importing save data, and every launch fails (typically around the title screen), the save data is most likely incompatible with this environment. Open the game's detail panel and run \"Manage → Delete the saves\", then start the game again. To keep that save for investigation, export it first."
+      },
+      {
+        "q": "What should I know before importing save data from another emulator or console?",
+        "a": "Save data is installed as-is; the app performs no content conversion. Saves exported by other emulators (Eden, yuzu, Ryujinx, etc.) or console tools may carry internal state this environment cannot read, and in some cases the game will crash on launch. It is recommended to:\n\n1. Export the current save data as a backup before importing;\n2. Confirm the save comes from the same game version as this port (including updates and DLC state);\n3. If the game crashes on every launch after importing, run \"Manage → Delete the saves\" and start over."
+      }
+    ]
+  },
+  {
+    "group": "other",
+    "title": "Other",
+    "items": [
+      {
+        "q": "How do I update the app?",
+        "a": "Settings → About → \"Check for updates\". It reads the release page of the repository; you can also download the APK from that page yourself."
+      },
+      {
+        "q": "Where are the saves, and how do I back them up?",
+        "a": "Every game in the library has a \"Saves\" section where you can export or import a save pack. The raw files sit in the app's own directory; \"How do I reach the app's own directory?\" says how to get in there."
+      },
+      {
+        "q": "How do I reach the app's own directory?",
+        "a": "Turn on Settings → About → \"File manager access\". The system then mounts the app's directory (the runtime, the saves, the logs) as one root: the file manager can go into it, and you can copy things out of it. Switch it off and that root is gone."
+      },
+      {
+        "q": "Can I remove the assistant's handle on the game screen?",
+        "a": "Yes. Settings → Assistant → \"In-game entry\", turn it off, and the next game starts without the handle on the left edge. The assistant is still around: the ball at the bottom right of the library and builds pages, and the full chat page."
+      },
+      {
+        "q": "How do I connect and set up a gamepad?",
+        "a": "Connect the controller with the phone's own Bluetooth settings: once it is on, the key hints fade in at the bottom of the library page. Whether a controller's face buttons go to the game by their position or by their label (some firmwares code the label into the key code) is set in the in-game menu (the ☰ button or the Back key) — the \"Face buttons\" row applies to every controller at once. Rebinding each key and per-controller calibration are gone: the host reads the controller's keys from its own table."
+      },
+      {
+        "q": "How do I export a game as a folder?",
+        "a": "Game details → \"Manage\" → \"Export this game as a folder\", then pick a folder to export into. The app writes that port into the folder (named after the game): the data pack and the game's plain files both go in. The export changes nothing in the app - the game keeps working. Writing to a card is slow, so do not pull the card out while it runs. The exported folder can be copied to someone else; another phone takes it in with the plus sign in the top bar → \"Import a data pack someone else exported\"."
+      },
+      {
+        "q": "What is coming next?",
+        "a": "On the list: screen resolution, mods, online play and upscaling. They are all still being worked on - please wait for a later release. Everything that works today is written down in the other entries on this page."
+      }
+    ]
+  }
+]

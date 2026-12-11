@@ -1,0 +1,171 @@
+package com.nx.android.feature.c3
+
+import java.io.File
+
+/**
+ * nx2arm-c3: the game's settings.txt (in its data pack), read and written by the start page's gear. The
+ * runtime reads the same file when the game starts, and the in-game menu writes it, so both stay in step.
+ * Every line the gear does not know (ui= rows, wheel=, fps_*) is kept as it is.
+ */
+class C3SettingsFile(private val file: File) {
+    private val lines = ArrayList<String>()
+
+    init { if (file.isFile) lines.addAll(file.readLines()) }
+
+    fun get(key: String): Int? = lines.firstOrNull { it.startsWith("$key=") }
+        ?.substringAfter('=')?.trim()?.toIntOrNull()
+
+    fun set(key: String, value: Int) {
+        val i = lines.indexOfFirst { it.startsWith("$key=") }
+        if (i >= 0) lines[i] = "$key=$value" else lines.add("$key=$value")
+        save()
+    }
+
+    private fun save() {
+        file.parentFile?.mkdirs()
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        tmp.writeText(lines.joinToString("\n", postfix = "\n"))
+        if (!tmp.renameTo(file)) { file.writeText(tmp.readText()); tmp.delete() }
+    }
+}
+
+/** One row of the gear: a value of settings.txt stepped through its choices on a tap. */
+data class C3Row(
+    val en: String, val itl: String,
+    val read: (C3SettingsFile) -> Int,          // the index of the current choice
+    val choices: List<Pair<String, String>>,    // (en, it) labels
+    val write: (C3SettingsFile, Int) -> Unit,   // stores the choice of that index
+)
+
+object C3Rows {
+    const val TITLE_ID = "0100CD3010AE2000"
+    private val OFF_ON = listOf("Off" to "No", "On" to "Sì")
+
+    private fun flag(en: String, it: String, key: String, def: Int) = C3Row(en, it,
+        { s -> if ((s.get(key) ?: def) != 0) 1 else 0 }, OFF_ON, { s, v -> s.set(key, v) })
+
+    private fun steps(en: String, it: String, key: String, def: Int, values: List<Int>, labels: List<Pair<String, String>>) =
+        C3Row(en, it, { s -> values.indexOf(s.get(key) ?: def).coerceAtLeast(0) }, labels, { s, v -> s.set(key, values[v]) })
+
+    // the Crysis switches: bits of c3sw= (front_android.c C3SW_*); absent = the runtime's default set
+    private const val C3SW_DEFAULT = 1 or (1 shl 2) or (1 shl 3) or (1 shl 4) or (1 shl 5) or (1 shl 6)
+    private fun mask(s: C3SettingsFile) = s.get("c3sw")?.takeIf { it >= 0 } ?: C3SW_DEFAULT
+    private fun bit(en: String, it: String, b: Int) = C3Row(en, it,
+        { s -> mask(s) shr b and 1 }, OFF_ON,
+        { s, v -> s.set("c3sw", (mask(s) and (1 shl b).inv()) or (v shl b)) })
+
+    private val useRow = C3Row("Use button", "Tasto usa",
+        { s -> val m = mask(s); if (m shr 6 and 1 == 0) 0 else if (m shr 8 and 1 == 1) 3 else if (m shr 7 and 1 == 1) 2 else 1 },
+        listOf("Pop-up" to "A comparsa", "Fixed (beta)" to "Fisso (beta)", "Circle (beta)" to "Cerchio (beta)", "Key (beta)" to "Tasto (beta)"),
+        { s, v -> val m = mask(s) and ((1 shl 6) or (1 shl 7) or (1 shl 8)).inv()
+            s.set("c3sw", m or ((if (v != 0) 1 else 0) shl 6) or ((if (v == 2) 1 else 0) shl 7) or ((if (v == 3) 1 else 0) shl 8)) })
+
+    private val pinRow = C3Row("Frame rate", "Frame rate",
+        { s -> when (s.get("fps_pin")) { 40 -> 1; 60 -> 2; else -> 0 } },
+        listOf("30" to "30", "40" to "40", "60" to "60"),
+        { s, v -> s.set("fps_pin", listOf(30, 40, 60)[v]); s.set("fps_target", if (v == 0) 30 else 60) })
+
+    private val TEST_ENV = listOf("DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP")
+
+    val tabs: List<Triple<String, String, List<C3Row>>> = listOf(
+        Triple("GAME", "GIOCO", listOf(
+            flag("FPS counter", "Contatore FPS", "fps", 0),
+            flag("Motion aim", "Mira col giroscopio", "motion", 0),
+            flag("Rumble", "Vibrazione", "rumble", 1),
+            flag("Touch feedback", "Feedback tattile", "hapt", 1),
+        )),
+        Triple("GRAPHICS", "GRAFICA", listOf(
+            pinRow,
+            flag("Super resolution", "Super risoluzione", "sr", 1),
+            flag("Docked mode", "Modalità dock", "docked", 0),
+            flag("GPU turbo", "GPU turbo", "gpu_turbo", 0),
+        )),
+        Triple("CRYSIS", "CRYSIS", listOf(
+            useRow,
+            bit("One hand for every action (beta)", "Una mano per ogni azione (beta)", 9),
+            bit("Auto armour", "Armatura automatica", 0),
+            bit("Aim toggle (ZL)", "Mira a interruttore (ZL)", 1),
+            bit("Bow: aim off after shot", "Arco: esci dalla mira dopo il tiro", 2),
+            C3Row("Slow motion in weapon menu", "Rallentatore nel menu armi",
+                { s -> listOf(0, 2, 3, 5, 10).indexOf(s.get("c3slowx") ?: 10).let { i -> if (i < 0) 4 else i } },
+                listOf("Off" to "No", "2x" to "2x", "3x" to "3x", "5x" to "5x", "10x" to "10x"),
+                { s, v -> s.set("c3slowx", listOf(0, 2, 3, 5, 10)[v]); s.set("c3sw", (mask(s) and (1 shl 3).inv()) or ((if (v > 0) 1 else 0) shl 3)) }),
+            bit("Action swipe wheel", "Ruota azioni a scorrimento", 4),
+            bit("Press outline", "Contorno alla pressione", 5),
+        )),
+    )
+}
+
+/**
+ * nx2arm-c3: the picture's shape. The port writes 20:9 into the rewritten main (every 16:9 float becomes
+ * 2.2222, porter/mods mods.json pack_replace); this puts 20:9, 16:9 or 16:10 at those same places. The places are
+ * found once on the port's own output and kept in mods/aspect.txt (a new port of the same game gives the same
+ * file, so they stay right); the loader reads the main at every start, so no rebuild is needed. 20:9 fills the
+ * screen, the other two are fitted (stretch=0) with bars at the sides.
+ */
+object C3Aspect {
+    val NAMES = listOf("20:9", "16:9", "16:10")
+    private val FLOATS = listOf(2.2222223f, 1.7777778f, 1.6f)
+
+    fun current(pack: File): Int = File(pack, "mods/aspect.txt").takeIf { it.isFile }
+        ?.readLines()?.firstOrNull { it.startsWith("cur=") }?.substringAfter('=')?.toIntOrNull()?.coerceIn(0, 2) ?: 0
+
+    /** Puts aspect [a] into the pack's main; returns an error text, or "" when done. */
+    fun apply(pack: File, a: Int): String {
+        val bin = File(pack, "mods/main.patched.bin")
+        if (!bin.isFile) return "mods/main.patched.bin missing: port the game first"
+        val rec = File(pack, "mods/aspect.txt")
+        var offsets: List<Long> = emptyList()
+        if (rec.isFile) {
+            val l = rec.readLines()
+            val size = l.firstOrNull { it.startsWith("size=") }?.substringAfter('=')?.toLongOrNull()
+            if (size == bin.length()) offsets = l.firstOrNull { it.startsWith("at=") }?.substringAfter('=')
+                ?.split(',')?.mapNotNull { it.trim().toLongOrNull() } ?: emptyList()
+        }
+        val data = bin.readBytes()
+        if (offsets.isEmpty()) {   // the port's own output: every 20:9 float is one of ours
+            val pat = le(FLOATS[0]); val found = ArrayList<Long>()
+            var i = 0
+            while (i <= data.size - 4) {
+                if (data[i] == pat[0] && data[i + 1] == pat[1] && data[i + 2] == pat[2] && data[i + 3] == pat[3]) { found.add(i.toLong()); i += 4 } else i++
+            }
+            if (found.isEmpty()) return "no 20:9 value in the main: port the game again"
+            offsets = found
+        }
+        val b = le(FLOATS[a])
+        for (o in offsets) for (k in 0..3) data[(o + k).toInt()] = b[k]
+        val tmp = File(bin.parentFile, bin.name + ".aspect")   // a new file: the pack's copy may be a link to the build folder's
+        tmp.writeBytes(data)
+        if (!tmp.renameTo(bin)) { tmp.delete(); return "could not replace the main" }
+        rec.writeText("cur=$a\nsize=${bin.length()}\nat=${offsets.joinToString(",")}\n")
+        C3SettingsFile(File(pack, "settings.txt")).run { set("stretch", if (a == 0) 1 else 0); set("aspect", a) }   // the runtime draws a 16:9 / 16:10 box (its targets are 16:10)
+        return ""
+    }
+
+    private fun le(f: Float): ByteArray { val v = java.lang.Float.floatToIntBits(f)
+        return byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte()) }
+}
+
+/** nx2arm-c3: the "?" of a gear row: what the option does, in a few words (EN, IT), by the row's English name. */
+object C3Help {
+    private val H = mapOf(
+        "Controls opacity" to ("How see-through the touch controls are." to "Quanto sono trasparenti i comandi touch."),
+        "FPS counter" to ("Shows FPS, chip and battery temperature and power use in a corner." to "Mostra in un angolo FPS, temperatura di chip e batteria e consumo."),
+        "Motion aim" to ("Aim by moving the phone (its gyroscope), also with a gamepad that has none." to "Miri muovendo il telefono (giroscopio), anche con un gamepad che non lo ha."),
+        "Rumble" to ("The game's vibration. Off also turns off the touch feedback." to "La vibrazione del gioco. Spenta, spegne anche il feedback tattile."),
+        "Touch feedback" to ("A short tap of vibration on each press of a touch button." to "Un piccolo colpo di vibrazione a ogni pressione di un tasto touch."),
+        "Menu language" to ("The language of these menus (the game keeps its own)." to "La lingua di questi menu (il gioco tiene la sua)."),
+        "Frame rate" to ("30 is steady; 40 and 60 are smoother but heat the phone more and can drop in heavy places." to "30 è stabile; 40 e 60 sono più fluidi ma scaldano di più e possono calare nelle zone pesanti."),
+        "Super resolution" to ("Sharpens the picture when it is enlarged to the screen. Costs little." to "Rende più nitida l'immagine ingrandita sullo schermo. Costa poco."),
+        "Docked mode" to ("The game believes it is on the TV dock: sometimes more detail, heavier. Next start." to "Il gioco crede di essere sulla base TV: a volte più dettagli, più pesante. Dal prossimo avvio."),
+        "GPU turbo" to ("Keeps the graphics chip at full speed: fewer drops, more heat and battery." to "Tiene il chip grafico al massimo: meno cali, più calore e batteria."),
+        "Use button" to ("How the Use button shows up: only when there is something to use, or always (the three beta ones)." to "Come appare il tasto Usa: solo quando c'è qualcosa da usare, o sempre (i tre in beta)."),
+        "Auto armour" to ("Turns the armour on by itself when you take hits (touch only)." to "Accende da sola l'armatura quando vieni colpito (solo touch)."),
+        "Aim toggle (ZL)" to ("A tap on aim keeps aiming until the next tap, instead of holding (touch only)." to "Un tocco su mira resta in mira fino al tocco dopo, invece di tenere premuto (solo touch)."),
+        "Bow: aim off after shot" to ("After a bow shot the aim is let go by itself (touch only)." to "Dopo un tiro con l'arco la mira si toglie da sola (solo touch)."),
+        "Slow motion in weapon menu" to ("Slows the game while the weapon menu is open: 2x to 10x slower (touch only)." to "Rallenta il gioco mentre il menu armi è aperto: da 2 a 10 volte (solo touch)."),
+        "Action swipe wheel" to ("Swipe on the wheel button to pick an action without opening it." to "Scorri sul tasto ruota per scegliere un'azione senza aprirla."),
+        "Press outline" to ("A cyan outline round a button while you press it." to "Un contorno ciano attorno al tasto mentre lo premi."),
+    )
+    fun of(en: String, ital: Boolean): String? = H[en]?.let { (e, i) -> if (ital) i else e }
+}
