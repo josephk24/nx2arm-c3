@@ -46,7 +46,6 @@ class PatchActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var packField: EditText
-    private lateinit var askField: EditText
     private val prefs by lazy { getSharedPreferences("c3patch", MODE_PRIVATE) }
     private val root by lazy { File(applicationInfo.dataDir) }
 
@@ -60,10 +59,6 @@ class PatchActivity : Activity() {
         col.addView(packField)
         col.addView(button("Applica patch (scegli zip)") { pickZip() })
         col.addView(button("Invia log a Claude") { bg { sendLogs() } })
-        col.addView(TextView(this).apply { text = "Chiedi a Claude una modifica:"; setPadding(0, pad, 0, 0) })
-        askField = EditText(this).apply { hint = "Cosa vuoi cambiare? (es. il contorno ciano e' troppo grande)"; minLines = 2 }
-        col.addView(askField)
-        col.addView(button("Chiedi a Claude (richiesta + log)") { val q = askField.text.toString().trim(); bg { sendLogs(q) } })
         col.addView(button("Apri nx2Arm C3") { startActivity(Intent(this, MainActivity::class.java)); finish() })
         status = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 12f; setPadding(0, pad, 0, 0) }
         col.addView(status)
@@ -88,7 +83,6 @@ class PatchActivity : Activity() {
             when (act) {
                 "pick" -> pickZip()
                 "send" -> bg { sendLogs() }
-                "ask" -> { val q = i.getStringExtra(EXTRA_TEXT).orEmpty().trim(); askField.setText(q); bg { sendLogs(q) } }
             }
             return
         }
@@ -248,7 +242,6 @@ class PatchActivity : Activity() {
         // straight to the Claude app when it is installed (the request as the message's text, the zip attached); the share sheet otherwise
         val claude = Intent(s).setPackage("com.anthropic.claude")
         ui.post {
-            if (request.isNotEmpty()) askField.setText("")
             try { startActivity(claude) } catch (e: Exception) { startActivity(Intent.createChooser(s, "Invia log")) }
         }
     }
