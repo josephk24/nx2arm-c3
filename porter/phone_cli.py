@@ -75,6 +75,8 @@ def _parser():
                          'free anyway; this caps it): slower, but a phone with little memory free survives the build')
     po.add_argument('--jobs', type=int, default=os.cpu_count() or 8)
     po.add_argument('--progress', default='auto', choices=('auto', 'bar', 'lines', 'json', 'off'), help='json: one JSON event per line, for the GUI')
+    sk = sub.add_parser('c3-kill', help="Crysis 3: the silent kill's distance and angle, written into the extracted RomFS")
+    sk.add_argument('romfs'); sk.add_argument('--dist', default='3.0'); sk.add_argument('--angle', default='360'); sk.add_argument('--game', default='0100CD3010AE2000')
     rt = sub.add_parser('rebuild-runtime', help='rebuild a pack runtime without the original game files')
     rt.add_argument('pack')
     rt.add_argument('--jobs', type=int, default=os.cpu_count() or 8)
@@ -314,6 +316,12 @@ def cmd_port(a):
     return _with_progress(a.progress, lambda: pipeline.emit_result(PhonePort(opts).run()))
 
 
+def cmd_c3_kill(a):
+    from porter import game_mods
+    line = game_mods.set_silent_kill(a.game, a.romfs, a.dist, a.angle); print(line, flush=True)
+    return 1 if line.startswith('[RED]') else 0
+
+
 def cmd_rebuild_runtime(a):
     from porter import config_store
     from porter.runtime_update import CONFIG_APPLIED, rebuild
@@ -491,7 +499,7 @@ def main(argv):
     if hasattr(sys.stdout, 'reconfigure'): sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # game names and progress bars on a Windows console
     _clean_staged_tree()
     a = _parser().parse_args(argv)
-    return {'doctor': cmd_doctor, 'profiles': cmd_profiles, 'inspect': cmd_inspect, 'port': cmd_port, 'rebuild-runtime': cmd_rebuild_runtime, 'install': cmd_install, 'devices': cmd_devices, 'tools': cmd_tools, 'config': cmd_config, 'saves': cmd_saves, 'driver': cmd_driver, 'host': cmd_driver, 'export-apk': cmd_export_apk}[a.cmd](a)
+    return {'doctor': cmd_doctor, 'profiles': cmd_profiles, 'inspect': cmd_inspect, 'port': cmd_port, 'rebuild-runtime': cmd_rebuild_runtime, 'c3-kill': cmd_c3_kill, 'install': cmd_install, 'devices': cmd_devices, 'tools': cmd_tools, 'config': cmd_config, 'saves': cmd_saves, 'driver': cmd_driver, 'host': cmd_driver, 'export-apk': cmd_export_apk}[a.cmd](a)
 
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))

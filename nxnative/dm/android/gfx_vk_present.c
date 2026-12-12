@@ -1509,9 +1509,9 @@ static void ov_c3_use_theme(VkCommandBuffer cb, const ov_theme *t, const ov_tspr
         float tt = (float)(ms - g_c3_gt0), q = tt < 250.f ? 1.f - tt / 250.f : 0.f, pop = 1.f + 0.6f * q * q;
         float ph = 0.5f + 0.5f * cosf(fmodf(tt, 500.f) / 500.f * 6.2831853f);
         const ov_tsprite *gsp = gs == 2 && c3s[3] ? c3s[3] : c3s[2]; float gk = 1.f;
-        static int r3i = -1; if (r3i < 0) { const char *e = getenv("DM_C3_GRAB_R3ICON"); r3i = e && atoi(e) ? 1 : 0; }   // (patch-c3grab3) the R3 icon only if asked
+        static int r3i = -1; if (r3i < 0) { const char *e = getenv("DM_C3_GRAB_R3ICON"); r3i = !(e && !atoi(e)); }   // (patch-c3grab3) the R3 icon; nx2arm-c3: on unless DM_C3_GRAB_R3ICON=0, so a pack whose env lacks the row still shows it
         ov_tsprite knife;
-        if (dm_c3_sw && dm_c3_sw(C3SW_HAND) && c3s[0]) gsp = c3s[0];   // nx2arm-c3 (beta): one hand for every action
+        if (dm_c3_sw && dm_c3_sw(C3SW_HAND) && c3s[0] && !(gs == 1 && r3i)) gsp = c3s[0];   // nx2arm-c3 (beta): one hand for every action, except the silent kill: its prompt shows the R3 button's own knife (the icon the player presses)
         else if (gs == 1 && r3i) {   // (patch-c3grab4) R3 "special" (silent kill): only the knife of the R3 button's icon (its bottom right: 42 x 42 texels from 76, 64 of the
             int ri = -1; for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && L[i].btn == DM_BTN_RS) { ri = i; break; }   // 136 x 136 icon), as big as the pop-up's picture
             for (int j = 0; ri >= 0 && j < t->n; j++) if (t->sp[j].ctl == ri && t->sp[j].state == OVT_IDLE && t->sp[j].w >= 120) {

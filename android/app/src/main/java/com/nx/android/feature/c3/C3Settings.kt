@@ -1,6 +1,9 @@
 package com.nx.android.feature.c3
 
 import java.io.File
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 /**
  * nx2arm-c3: the game's settings.txt (in its data pack), read and written by the start page's gear. The
@@ -8,6 +11,7 @@ import java.io.File
  * Every line the gear does not know (ui= rows, wheel=, fps_*) is kept as it is.
  */
 class C3SettingsFile(private val file: File) {
+    val path: File get() = file
     private val lines = ArrayList<String>()
 
     init { if (file.isFile) lines.addAll(file.readLines()) }
@@ -92,6 +96,14 @@ object C3Rows {
                 { s, v -> s.set("c3slowx", listOf(0, 2, 3, 5, 10)[v]); s.set("c3sw", (mask(s) and (1 shl 3).inv()) or ((if (v > 0) 1 else 0) shl 3)) }),
             bit("Action swipe wheel", "Ruota azioni a scorrimento", 4),
             bit("Press outline", "Contorno alla pressione", 5),
+            C3Row("Silent kill: distance", "Uccisione silenziosa: distanza",
+                { s -> if (s.get("c3kd") == 2) 0 else 1 },
+                listOf("2 m" to "2 m", "3 m" to "3 m"),
+                { s, v -> s.set("c3kd", if (v == 0) 2 else 3); C3Kill.apply(s) }),
+            C3Row("Silent kill: angle", "Uccisione silenziosa: angolo",
+                { s -> listOf(180, 240, 360).indexOf(s.get("c3ka") ?: 360).let { i -> if (i < 0) 2 else i } },
+                listOf("180" to "180", "240" to "240", "360" to "360"),
+                { s, v -> s.set("c3ka", listOf(180, 240, 360)[v]); C3Kill.apply(s) }),
         )),
     )
 }
@@ -146,6 +158,68 @@ object C3Aspect {
         return byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte()) }
 }
 
+/**
+ * nx2arm-c3: the silent kill (the cloaked stealth kill) distance and angle. They live in one line of
+ * Scripts/Entities/actor/Parameters/Player_Params.xml inside the game's scripts.pak (maxDist, angleRange). The
+ * pak is rewritten here with its entries in the same order and compression; the new values take effect at the next
+ * game start. Default 3 m / 360 (the game's own cloaked values are 2 m / 140). The pak is the user's own copy
+ * in the build folder; scripts.pak.bak beside it stays untouched.
+ */
+object C3Kill {
+    private const val ENTRY = "Scripts/Entities/actor/Parameters/Player_Params.xml"
+
+    /** Finds the pak from the pack's settings.txt (files/ports/<game>-data/settings.txt -> files/work/<id>_build/...). */
+    private fun findPak(settings: File): File? {
+        val files = settings.absoluteFile.parentFile?.parentFile?.parentFile ?: return null
+        val extract = File(files, "work/${C3Rows.TITLE_ID}_build/extract")
+        return extract.listFiles()?.map { File(it, "RomFS/c3/scripts.pak") }?.firstOrNull { it.isFile }
+    }
+
+    /** Puts the chosen values into the pak; returns an error text, or "" when done (or nothing to do yet). */
+    fun apply(s: C3SettingsFile, settings: File = s.path): String {
+        val dist = if (s.get("c3kd") == 2) "2.0" else "3.0"
+        val angle = (s.get("c3ka") ?: 360).toString()
+        val pak = findPak(settings) ?: return ""   // not ported yet: the port applies the default
+        return try { edit(pak, dist, angle) } catch (e: Exception) { "silent kill: " + (e.message ?: e.javaClass.simpleName) }
+    }
+
+    private fun setAttr(line: String, name: String, value: String): String =
+        Regex("""\b$name="[^"]*"""").replace(line, "$name=\"$value\"")
+
+    private fun edit(pak: File, dist: String, angle: String): String {
+        val tmp = File(pak.parentFile, pak.name + ".c3kill")
+        var done = false; var same = false
+        ZipFile(pak).use { zf ->
+            ZipOutputStream(tmp.outputStream().buffered()).use { out ->
+                val en = zf.entries()
+                while (en.hasMoreElements()) {
+                    val e = en.nextElement()
+                    var data = zf.getInputStream(e).use { it.readBytes() }
+                    if (e.name.replace('\\', '/') == ENTRY && !done) {
+                        val text = String(data, Charsets.ISO_8859_1)   // one byte per char: the rest of the file is untouched
+                        val lines = text.split("\n").toMutableList()
+                        val i = lines.indexOfFirst { it.contains("impulseBone=\"Bip01 Spine2\"") && it.contains("requiresCloak=\"1\"") }
+                        if (i < 0) { tmp.delete(); return "silent kill: line not found in Player_Params.xml" }
+                        val n = setAttr(setAttr(lines[i], "maxDist", dist), "angleRange", angle)
+                        if (n == lines[i]) same = true
+                        lines[i] = n
+                        data = lines.joinToString("\n").toByteArray(Charsets.ISO_8859_1)
+                        done = true
+                    }
+                    val ne = ZipEntry(e.name)
+                    ne.method = ZipEntry.DEFLATED
+                    if (e.time != -1L) ne.time = e.time
+                    out.putNextEntry(ne); out.write(data); out.closeEntry()
+                }
+            }
+        }
+        if (!done) { tmp.delete(); return "silent kill: Player_Params.xml not found" }
+        if (same) { tmp.delete(); return "" }
+        if (!tmp.renameTo(pak)) { tmp.delete(); return "silent kill: could not replace scripts.pak" }
+        return ""
+    }
+}
+
 /** nx2arm-c3: the "?" of a gear row: what the option does, in a few words (EN, IT), by the row's English name. */
 object C3Help {
     private val H = mapOf(
@@ -165,6 +239,8 @@ object C3Help {
         "Bow: aim off after shot" to ("After a bow shot the aim is let go by itself (touch only)." to "Dopo un tiro con l'arco la mira si toglie da sola (solo touch)."),
         "Slow motion in weapon menu" to ("Slows the game while the weapon menu is open: 2x to 10x slower (touch only)." to "Rallenta il gioco mentre il menu armi è aperto: da 2 a 10 volte (solo touch)."),
         "Action swipe wheel" to ("Swipe on the wheel button to pick an action without opening it." to "Scorri sul tasto ruota per scegliere un'azione senza aprirla."),
+        "Silent kill: distance" to ("How close you must be to silently kill a guard while cloaked. Next game start." to "A che distanza puoi uccidere in silenzio una guardia col mantello. Dal prossimo avvio."),
+        "Silent kill: angle" to ("From how wide an angle around the guard the silent kill works (360 = any side). Next game start." to "Da quanto largo è l'angolo attorno alla guardia per l'uccisione silenziosa (360 = ogni lato). Dal prossimo avvio."),
         "Press outline" to ("A cyan outline round a button while you press it." to "Un contorno ciano attorno al tasto mentre lo premi."),
     )
     fun of(en: String, ital: Boolean): String? = H[en]?.let { (e, i) -> if (ital) i else e }

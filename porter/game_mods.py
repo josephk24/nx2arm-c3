@@ -154,6 +154,19 @@ def _pak_attr(romfs, op):
     return f'{op["pak"]}:{op["entry"]}: {hits[0]} lines' + (' changed' if changed else ' already set') if hits[0] else f'[RED] {op["pak"]}:{op["entry"]}: no matching line'
 
 
+def set_silent_kill(tid, romfs: Path, dist: str, angle: str):
+    """The silent kill's distance (metres) and angle (degrees) of the game's mods.json 'pak_attr' operation,
+    written again with the player's choice into the extracted RomFS. Returns the report line; never raises."""
+    d = folder(tid)
+    if not d or not (d / 'mods.json').is_file(): return '[RED] silent kill: no mods.json'
+    try:
+        ops = [o for o in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if o.get('op') == 'pak_attr' and 'maxDist' in o.get('set_attr', {})]
+        if not ops: return '[RED] silent kill: no matching operation in mods.json'
+        op = dict(ops[0]); op['set_attr'] = {'maxDist': str(dist), 'angleRange': str(angle)}
+        return _pak_attr(Path(romfs), op)
+    except Exception as e: return f'[RED] silent kill: {e}'
+
+
 def _pak_files(romfs, op, base):
     pak, src = romfs / op['pak'], base / op['dir']
     if not src.is_dir(): return f'{op["dir"]}: no files yet, skipped'
