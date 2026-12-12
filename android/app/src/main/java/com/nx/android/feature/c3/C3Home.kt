@@ -118,7 +118,6 @@ fun C3Home(
 
     var gearOpen by remember { mutableStateOf(false) }
     var driverPick by remember { mutableStateOf(false) }
-    var askOpen by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
 
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
@@ -272,7 +271,7 @@ fun C3Home(
 
         if (gearOpen) {
             BackHandler { gearOpen = false }
-            C3Gear(ital, packDir, onAdvanced = { gearOpen = false; onAdvanced() }) { gearOpen = false }
+            C3Gear(ital, packDir) { gearOpen = false }
         }
     }
     }
@@ -311,26 +310,11 @@ fun C3Home(
             dismissButton = { TextButton(onClick = { pendingImport = null }) { Text(t("Cancel", "Annulla")) } },
         )
     }
-
-    if (askOpen) {
-        var text by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { askOpen = false },
-            title = { Text(t("Ask Claude", "Chiedi a Claude")) },
-            text = {
-                Column {
-                    Text(t("Write what you want changed. The log goes with ital.", "Scrivi cosa vuoi cambiare. Il log va insieme."), color = DIM, fontSize = 12.sp)
-                    OutlinedTextField(text, { v -> text = v }, Modifier.fillMaxWidth().padding(top = 8.dp), minLines = 3)
-                }
-            },
-            confirmButton = { TextButton(onClick = { askOpen = false; patch("ask", text) }, enabled = text.isNotBlank()) { Text(t("Send", "Invia")) } },
-            dismissButton = { TextButton(onClick = { askOpen = false }) { Text(t("Cancel", "Annulla")) } },
-        )
-    }
 }
 
 /** The gear: the in-game menu's four tabs, on the same settings.txt; a tap steps a row to its next value. */
 @Composable
-private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClose: () -> Unit) {
+private fun C3Gear(ital: Boolean, packDir: File?, onClose: () -> Unit) {
     fun t(en: String, itText: String) = if (ital) itText else en
     var tab by remember { mutableIntStateOf(0) }
     var ver by remember { mutableIntStateOf(0) }
@@ -392,9 +376,6 @@ private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClos
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f).height(46.dp).border(1.5.dp, Color(0xFFFF4D4D)).clickable(onClick = onAdvanced), contentAlignment = Alignment.Center) {
-                    Text(t("ADVANCED (nx2Arm)", "AVANZATE (nx2Arm)"), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-                }
                 Box(Modifier.weight(1f).height(46.dp).background(CYAN).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Text(t("CLOSE", "CHIUDI"), color = BG, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 }
