@@ -102,8 +102,8 @@ static void copy_b2t(const p_copy_b2t *c, int to_texture) {
     {   // nx2arm-c3 (menu flashes, DM_C3_B2TLOG=1): every buffer → texture copy with the present it falls in, its image, region and a sample of the source
         // (3 x 64 bytes at the start, a third, two thirds: how many are not zero and a hash), to see on the flash's frame whether the video's planes were
         // skipped, went to another image, or came from a buffer already black
-        static int on = -1, lines; if (on < 0) { const char *e = getenv("DM_C3_B2TLOG"); on = e && atoi(e) > 0; }
-        if (on && to_texture && lines < 6000 && span) { lines++;
+        static int on = -1, lines; if (on < 0) { const char *e = getenv("DM_C3_B2TLOG"); on = e ? atoi(e) : 0; if (on == 1) on = 6000; }   // the value: how many lines (1 = 6000)
+        if (on > 0 && to_texture && lines < on && span) { lines++;
             void vk_ubd_read(uint64_t a, uint64_t n, uint8_t *dst); uint64_t vk_present_count(void);
             uint8_t smp[192]; uint64_t piece = span < 64 ? span : 64, q = span / 3; uint32_t nz = 0, hs = 2166136261u, got = 0;
             for (int k = 0; k < 3; k++) { uint64_t at = (uint64_t)k * q; if (at + piece > span) at = span - piece; vk_ubd_read(c->src + at, piece, smp + got); got += (uint32_t)piece; }
