@@ -559,6 +559,7 @@ static inline int ov_c3_use_box(const ov_ctl *L, float W, float H, float o[3]) {
 uint32_t dm_c3_ctx_mask(void); uint32_t dm_c3_hint_asked(void);
 static inline int ov_c3_ctx_shows(const ov_ctl *c, uint32_t cm) {
     if (cm == ~0u) return 1;
+    { static int plain = -1; if (plain < 0) { const char *pe = getenv("DM_C3_MENU_PLAIN"); plain = pe && atoi(pe) > 0; } if (plain) return 1; }   // (patch-c3plain2) the menus' pads show every control (their places: the factory's, or the player's own)
     if (ov_c3_arrow(c)) return 0;   // (patch-c3sep2) the arrows: the game's pad only
     if (c->kind == OV_BUTTON) return (c->btn & cm) != 0;
     if (c->kind == OV_DPAD) return (cm & (DM_BTN_LEFT | DM_BTN_UP | DM_BTN_RIGHT | DM_BTN_DOWN)) != 0;

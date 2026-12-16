@@ -979,14 +979,15 @@ uint32_t dm_c3_ctx_mask(void) {
     static int prev_run = 0; static int64_t run_since;
     if (run && !prev_run) run_since = now;
     prev_run = run;
-    if (g_c3x_film && run && now - run_since > 500000000 && now - g_c3x_film_t > 300000000) g_c3x_film = 0;   // the HUD back for half a second: the film is over
+    static int64_t film_hold = -1; if (film_hold < 0) { const char *e = getenv("DM_C3_FILM_HOLD_MS"); film_hold = (int64_t)(e && atoi(e) >= 0 ? atoi(e) : 0) * 1000000; }   // nx2arm-c3: an in-engine film keeps the HUD running, so the menus' pad stays this long after its skip request
+    if (g_c3x_film && run && now - run_since > 500000000 && now - g_c3x_film_t > 300000000 && !(g_c3x_fkind == 2 && now - g_c3x_film_t < film_hold)) g_c3x_film = 0;   // the HUD back for half a second: the film is over
     if (g_c3x_death && !run) g_c3x_death = 0;   // the reload after a death
     if (g_c3x_legend && !g_c3x_leg_hud && run && now - run_since > 300000000) c3_ctx_menus_gone("the game's HUD runs again");   // (patch-c3ctx5)
     // (patch-c3ctx2) before the in-game HUD's first update (title screen, main menu, the first loading) the pad is the menu's too, once the gates are in
     int ctx = g_c3x_weapon ? C3X_WEAPON : g_c3x_legend ? C3X_LEGEND : g_c3x_film ? C3X_FILM : g_c3x_death ? C3X_DEATH : (!run && (g_c3v_on >= 0 || g_c3h_base)) ? C3X_PAUSE : C3X_GAME;
     enum { BA = 1u << 0, BB = 1u << 1, BY = 1u << 3, BPLUS = 1u << 10, BMINUS = 1u << 11, DP = 0xfu << 12 };   // the DM_BTN_* bits (dm_input.h): A B X Y LS RS L R ZL ZR + - left up right down
     uint32_t m = ctx == C3X_PAUSE ? DP | BA | BB | (g_c3v_on >= 0 ? (1u << 8) : 0)   /* (patch-c3pause1, revisione 5) the pause with the map: ZL (Riduci visuale) instead of +; (c3pause2) not on the title / main menu, before the game's HUD ran */
-               : ctx == C3X_LEGEND ? DP | g_c3x_keys | BPLUS | BMINUS
+               : ctx == C3X_LEGEND ? DP | g_c3x_keys | BPLUS | (g_c3x_leg_hud ? BMINUS : 0)   /* nx2arm-c3: the - (back arrow) only in the suit's menu (opened over the running HUD) */
                : ctx == C3X_WEAPON ? (g_c3x_keys & ~c3_wm_hidden_keys() & ~DP) | BMINUS | (1u << 18) | (1u << 24)   /* (patch-c3act1: MENU ARMA, to close it; c3wm1: not the groups this weapon has not;
                                                                                                  patch-c3sep1: no d-pad, the left stick instead, 1 << 24 = DM_C3_SHOW_STICK_L) */
                : ctx == C3X_FILM && g_c3x_fkind == 1 ? BY   /* (patch-c3load1, revisione 2b) a loading screen: only Y (start), no + */
@@ -1016,7 +1017,7 @@ void dm_c3_ctx_freeze(int on) {
 // the layout set of the context (front_android.c g_cset): 0 the game's, 1 menus (pause, title, legend menus), 2 the weapon menu, 3 films / loading / death
 int dm_c3_ctx_set(void) {
     (void)dm_c3_ctx_mask(); int c = g_c3x_ctx;
-    return c == C3X_GAME ? 0 : c == C3X_WEAPON ? 2 : c == C3X_FILM || c == C3X_DEATH ? 3 : 1;
+    return c == C3X_GAME ? 0 : c == C3X_WEAPON ? 2 : c == C3X_LEGEND && g_c3x_leg_hud ? 3 : 1;   // nx2arm-c3: films / loading / death use the menus' pad (1); set 3 is the suit's menu (a legend menu opened over the running HUD)
 }
 // (patch-c3icon1) the prompt's button icon for the actions that have their own touch button: night vision (Up held), the weapon menu (− held), the
 // grenade. The key function above returns the frame of the "Button" clip of Libs/UI/Buttons.gfx (1..21: A, B, ... d-pad); RomFS/patch/patch5.pak
@@ -1034,6 +1035,7 @@ static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = 
 // plain pads show letters there). DM_C3_ICON: 0 off, 1 all (default), 2 only NANOVISIONE / MENU ARMA / GRANATA
 int dm_c3_touch_ui(void) __attribute__((weak));   // front_android.c (patch-c3icon5): 0 = a controller is in use
 static int c3_icon_for(const char *act, const char *key) {
+    if (dm_c3_ctx_set() != 0) return 0;   // (patch-c3lettere2) in the menus (pause, suit, weapon, films) the game's own letters; our icons only on the game's pad
     if (dm_c3_touch_ui && !dm_c3_touch_ui()) return 0;   // a controller: its letters, as on the Switch
     if (!strcmp(act, "nanosuit_toggleVision")) return 27;
     if (!strcmp(act, "menu_open_customizeweapon")) return 28;
@@ -1043,7 +1045,8 @@ static int c3_icon_for(const char *act, const char *key) {
     { int g = c3_wm_grp_of(act); if (g) { static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_ICONS"); if (en) return 48 + g; } }   // (patch-c3wm2) the weapon menu's groups: their colour (49 scope 50 barrel 51 bottom 52 ammo), the same for every weapon (the menu asks for its icons before PushData names the weapon: wm1's drawings were one weapon late)
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
     if (!strcmp(act, "use")) return 46;          // the USA pop-up's hand
-    if (dm_c3_sw && dm_c3_sw(9) && (strstr(act, "ickup") || !strcmp(act, "special"))) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
+    if (dm_c3_sw && dm_c3_sw(9) && strstr(act, "ickup")) return 46;   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
+    if (0) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
     if (!strcmp(act, "visor_hacking") || (!strncmp(act, "minigame_", 9) && !strcmp(key, "nx_y"))) return 48;   // (patch-c3pop2 / c3pop3) the VIOLA pop-up's padlock
     static const char *const keys[16] = {"nx_a", "nx_b", "nx_x", "nx_y", "nx_l", "nx_r", "nx_zl", "nx_zr", "nx_l3", "nx_r3", "nx_start", "nx_select", "nx_up", "nx_down", "nx_left", "nx_right"};
@@ -1150,6 +1153,11 @@ int dm_c3_grab_state(void) {
     int64_t now = now_ns();
     (void)linger;   // (patch-c3use10) R3 "special" has no pop-up any more: the player's own R3 lights (it is the same button, corpo a corpo / uccisione silenziosa)
     if (g_c3v_on > 0 && now - g_c3v_t < 500000000 && g_c3h_lasty == 1 && g_c3v_human) return 2;   // (patch-c3use8) Y "use" on a person: shown as long as its prompt
+    {   // (c3silenzio1) R3 "special" (silent kill / kick) asked for: the pop-up by ZR again, with the R3 button's knife (gfx_vk_present.c draws it for 1); a swipe over it does it. DM_C3_SILENT_POP=0: the lit R3 button as before
+        static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = !(e && !strcmp(e, "0")); }
+        uint32_t dm_c3_touch_btn(void); int64_t t = g_c3h_t[5];
+        if (on && g_c3h_lasty == 3 && t && now - t < 4000000000LL && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) return 1;
+    }
     return 0;
 }
 void dm_c3_grab_off(float *dx, float *dy) {
@@ -1238,6 +1246,7 @@ static void c3_rel_obs(const uint64_t *regs) {
 // event, after asking the client actor (gEnv->pGame vt+0x70 -> IGameFramework vt+0x258 GetClientActor -> IActor vt+0xd8 GetHealthAsRoundedPercentage)
 // and finding it changed: w0 = the new health in percent, x20 = the player, [x19 + 0xb0] the old value (still)
 static _Atomic int g_c3_hp = -1; static _Atomic int64_t g_c3_hp_t;
+int dm_c3_hp(void) { return atomic_load(&g_c3_hp); }   // (patch-c3hud1) the player's health in percent, -1 not known yet
 static void c3_hp_obs(const uint64_t *regs) {
     int hp = (int)(uint32_t)regs[0], was = regs[19] >= 0x10000 ? *(const int *)(regs[19] + 0xb0) : -1;
     atomic_store(&g_c3_hp, hp); atomic_store(&g_c3_hp_t, (int64_t)now_ns());
@@ -1267,6 +1276,45 @@ static void c3_hev_obs(const uint64_t *regs) {
 static volatile int g_c3_hudbow = -1;
 int dm_c3_bow_now(void);
 int dm_c3_bow_now(void) { return g_c3_hudbow; }
+// (patch-c3ammo1, diagnostic) main+0x19e9100: CHUD_Ammo's update (x0 = this). It caches what it shows in the object: shorts at +0x14c +0x14e +0x150 +0x152 (the clip and ammo counts?),
+// the weapon's entity id at +0x138, the fire mode at +0x148, flags at +0x156 / +0x15c / +0x15d / +0x163 / +0x164. Logged as [c3ammo] each time one of them changes (DM_C3_AMMOLOG=0 off).
+static _Atomic int g_c3_am[4]; static _Atomic int64_t g_c3_am_t;   // (patch-c3ammo2) clip, clip size, reserve (arrows for the bow), weapon id; when last seen
+int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon) {   // 1 when the HUD's ammo element updated in the last 2 s
+    if ((int64_t)now_ns() - atomic_load(&g_c3_am_t) > 2000000000ll) return 0;
+    *clip = atomic_load(&g_c3_am[0]); *size = atomic_load(&g_c3_am[1]); *reserve = atomic_load(&g_c3_am[2]); *weapon = atomic_load(&g_c3_am[3]); return 1;
+}
+// (patch-c3ammo3, diagnostic) the ammo element's whole object (first 0x200 bytes) compared word by word: each word that changed is logged as [c3amw] (offset, value,
+// and the text it points to if it looks like one), to find where the arrow's type (its name) is kept. Not the per-frame flag words +0x150..+0x167. DM_C3_AMMODUMP=0 off.
+static void c3_ammo_dump(const uint8_t *o) {
+    static uint64_t prev[64]; static int init, n, on = -1; if (on < 0) { const char *d = getenv("DM_C3_AMMODUMP"); on = !(d && !atoi(d)); } if (!on) return;
+    for (int i = 0; i < 64; i++) {
+        uint64_t v = *(const uint64_t *)(o + 8 * i); if (i >= 0x150 / 8 && i < 0x168 / 8) { prev[i] = v; continue; }
+        if (init && v != prev[i] && n++ < 1500) {
+            const char *t = "";   // (no pointer is followed: a value that only looks like an address crashed the game)
+            LOG("[c3amw] +%#x: %#llx -> %#llx (%d / %d)", 8 * i, (unsigned long long)prev[i], (unsigned long long)v, (int)(int32_t)v, (int)(int32_t)(v >> 32)); (void)t;
+        }
+        prev[i] = v;
+    }
+    init = 1;
+}
+static char g_c3_am_nm[2][48]; static _Atomic int g_c3_am_ni;   // (patch-c3ammo5) the "<ammo>_<mode>" text the element keeps inline at +0x68 (length at +0x50): a double buffer
+void dm_c3_ammo_name(char *out, int n) { int i = atomic_load(&g_c3_am_ni); snprintf(out, (size_t)n, "%s", g_c3_am_nm[i]); }
+static void c3_ammo_obs(const uint64_t *regs) {
+    static int on = -1, n; static int64_t last[16]; if (on < 0) { const char *d = getenv("DM_C3_AMMOLOG"); on = d && atoi(d) > 0; }
+    uint64_t t = regs[0]; if (t < 0x10000 || (t & 7)) return;
+    const uint8_t *o = (const uint8_t *)t;
+    { static _Atomic int init; (void)init; atomic_store(&g_c3_am[0], *(const int16_t *)(o + 0x14e)); atomic_store(&g_c3_am[1], *(const int16_t *)(o + 0x14c)); atomic_store(&g_c3_am[2], *(const int16_t *)(o + 0x152)); atomic_store(&g_c3_am[3], (int)*(const uint32_t *)(o + 0x138)); atomic_store(&g_c3_am_t, (int64_t)now_ns()); }
+    { uint64_t len = *(const uint64_t *)(o + 0x50), cap = *(const uint64_t *)(o + 0x58);   // inline text only (a longer one lives on the heap: left alone)
+      if (len > 0 && len < 0x30 && cap == 0x3f) { int w = atomic_load(&g_c3_am_ni) ^ 1; int j = 0; for (; j < (int)len && o[0x68 + j] >= 0x20 && o[0x68 + j] < 0x7f; j++) g_c3_am_nm[w][j] = (char)o[0x68 + j]; g_c3_am_nm[w][j] = 0; atomic_store(&g_c3_am_ni, w); } }
+    c3_ammo_dump(o);
+    int64_t v[12] = { *(const int16_t *)(o + 0x14c), *(const int16_t *)(o + 0x14e), *(const int16_t *)(o + 0x150), *(const int16_t *)(o + 0x152), *(const uint16_t *)(o + 0x156),
+                      *(const uint32_t *)(o + 0x138), *(const int32_t *)(o + 0x148), o[0x15c], o[0x15d], o[0x163], o[0x164], (int64_t)(*(const uint64_t *)(o + 0x68) ^ *(const uint64_t *)(o + 0x70) * 31 ^ *(const uint64_t *)(o + 0x78) * 131 ^ *(const uint64_t *)(o + 0x80) * 1031) };
+    if (!on) return;
+    int ch = 0; for (int i = 0; i < 12; i++) if (v[i] != last[i]) ch = 1;
+    if (!ch) return; for (int i = 0; i < 12; i++) last[i] = v[i];
+    char nm[41]; { int j = 0; for (; j < 40 && o[0x68 + j] >= 0x20 && o[0x68 + j] < 0x7f; j++) nm[j] = (char)o[0x68 + j]; nm[j] = 0; }   // the text kept inline in the object: "<ammo>_<mode>"
+    if (n++ < 3000) LOG("[c3ammo] name '%s' this %#llx a14c %d a14e %d a150 %d a152 %d flags156 %#x weapon %#x mode148 %d b15c %d b15d %d b163 %d b164 %d", nm, (unsigned long long)t, (int)v[0], (int)v[1], (int)v[2], (int)v[3], (unsigned)v[4], (unsigned)v[5], (int)v[6], (int)v[7], (int)v[8], (int)v[9], (int)v[10]);
+}
 static void c3_aev_obs(const uint64_t *regs) {
     { uint64_t e = regs[1]; if (e >= 0x10000 && !(e & 3) && *(const int *)e == 76) { int b = *(const int *)(e + 4) == 0; if (b != g_c3_hudbow) { g_c3_hudbow = b; static int n; if (n++ < 200) LOG("[c3bow] weapon in hand: %s", b ? "the bow" : "a gun"); } } }
     static int on = -1; if (on < 0) { const char *d = getenv("DM_C3_AEV"); on = d && atoi(d); } if (!on) return;   // (patch-c3ing3: off unless DM_C3_AEV=1)
@@ -1334,6 +1382,8 @@ static void c3_hint_install(module_t *m) {
     static const uint32_t w_hev[4] = {0xa9bc5ff8, 0xa90157f6, 0xa9024ff4, 0xa9037bfd};   // (patch-c3hp2) the HUD event handler's prologue (stp x24,x23 / x22,x21 / x20,x19 / x29,x30)
     { static const uint32_t w_aev[4] = {0xd10443ff, 0xa90c67fc, 0xa90d5ff8, 0xa90e57f6};   // (patch-c3hudlog1) sub sp,#0x110; stp x28,x25; stp x24,x23; stp x22,x21
       c3_gate(m, 0x19e9eb0, w_aev, OBS_C3_AEV, c3_aev_obs, "HUD ammo element's events (diagnostic for our own HUD; DM_C3_AEV=0 off)"); }
+    { static const uint32_t w_amm[4] = {0xd10483ff, 0xfd0063e8, 0xf90067fc, 0xa90d67fa};   // (patch-c3ammo1) sub sp,#0x120; str d8; str x28; stp x26,x25
+      c3_gate(m, 0x19e9100, w_amm, OBS_C3_AMMO, c3_ammo_obs, "HUD ammo element update (diagnostic: ammo counts; DM_C3_AMMOLOG=0 off)"); }
     if (c3aa_enabled() || (getenv("DM_C3_HEV") && atoi(getenv("DM_C3_HEV")))) c3_gate(m, 0x1a029e0, w_hev, OBS_C3_HEV, c3_hev_obs, "HUD event handler (the suit's mode; DM_C3_HEV=1: every event)");   // (patch-c3aa1)
 }
 static void c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, void (*fn)(const uint64_t *), const char *what) {

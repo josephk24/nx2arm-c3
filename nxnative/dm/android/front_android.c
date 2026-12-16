@@ -176,7 +176,7 @@ static _Atomic int g_set_labels = -1;   // a controller's face buttons by their 
 // g_cust is the set in use (g_cset: loader.c dm_c3_ctx_set, kept while nx2Arm's menu is open). A context's control with no place of its own takes the game's
 static _Atomic int g_custs[4][2][2][DM_AOV_N][CUST_K], g_cust_ver, g_edit, g_cset;
 #define g_cust (g_custs[atomic_load(&g_cset)])
-static const char *const CSET_NAMES[4] = {"", "menu", "arma", "film"};
+static const char *const CSET_NAMES[4] = {"", "menu", "arma", "armat"};
 static const char *const LAYOUT_NAMES[2] = {"tablet", "phone"};
 static int ctl_named(const char *n) { for (int i = 0; i < OV_N; i++) if (!strcmp(OV_LAYOUTS[0][i].name, n)) return i; return -1; }
 // patch-c3wsel1/wsel2 (NxBridge, Crysis 3): the wheel's icons are the player's choice, in 6 fixed places (clockwise from the top; a place can stay empty).
@@ -297,6 +297,14 @@ static void settings_load(void) {
             FILE *a = fopen(src, "rb"); if (a) { static char buf[16384]; size_t n = fread(buf, 1, sizeof buf, a); fclose(a); if (n > 0 && n < sizeof buf) { FILE *b = fopen(dst, "wb"); if (b) { fwrite(buf, 1, n, b); fclose(b); } } } }
     }
     if (f) fclose(f);
+    {   // nx2arm-c3: the suit menu's pad (set 3, ui@armat=) starts as a copy of the menus' pad (set 1) with the - shown, until it has lines of its own
+        int own = 0, mi = ctl_named("minus");
+        for (int l = 0; l < 2 && !own; l++) for (int i = 0; i < OV_N && !own; i++) for (int k = 0; k < CUST_K; k++) if (atomic_load(&g_custs[3][0][l][i][k])) { own = 1; break; }
+        if (!own) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) {
+            for (int k = 0; k < CUST_K; k++) atomic_store(&g_custs[3][0][l][i][k], atomic_load(&g_custs[1][0][l][i][k]));
+            if (i == mi) atomic_store(&g_custs[3][0][l][i][3], 0);
+        }
+    }
     if (!seen_wheel) whl_default();   // (patch-c3wsel1)
     // A touch-only game's profile (DM_TOUCH): until the player sets Show gamepad themselves, the game starts with the gamepad hidden, so with dm_overlay_visible() == 2
     // every touch goes to the game's touch screen and only the menu button answers. The player's own switch is saved and wins on the next start.
@@ -672,7 +680,11 @@ int dm_overlay_hidden(int layout, int ctl) {
             || dm_overlay_gone(layout, ctl)   // (patch-c3wsel1 / c3gone1) in the wheel, or gone: not on the game's pad
             || (ov_c3_hub_on() && OV_LAYOUTS[layout][ctl].kind == OV_BUTTON && (OV_LAYOUTS[layout][ctl].btn == DM_BTN_PLUS || (atomic_load(&g_cset) == 0 && OV_LAYOUTS[layout][ctl].btn == DM_BTN_MINUS))));   // (patch-c3hub2: + in every pad, − on the game's)   // (patch-c3hub1) + and − are in the gear's row on the game's pad
 }
-int dm_overlay_off(int layout, int ctl) { return !atomic_load(&g_edit) && dm_overlay_hidden(layout, ctl); }
+int dm_overlay_off(int layout, int ctl) {
+    if (!atomic_load(&g_edit)) return dm_overlay_hidden(layout, ctl);
+    // nx2arm-c3: in a menu's editor a control the player hid is not drawn nor touchable (like the ones gone from the game's pad); the one just hidden stays chosen, so Show still undoes it
+    return atomic_load(&g_cset) != 0 && layout >= 0 && layout <= 1 && ctl >= 0 && ctl < OV_N && atomic_load(&g_cust[1][layout][ctl][3]);
+}
 float dm_overlay_opacity(void) { return atomic_load(&g_set_opacity) / 100.0f; }
 static void cust_place(int set, int l, int i, float x, float y) { atomic_store(&g_cust[set][l][i][0], 1 + (int)lroundf(x * 10000)); atomic_store(&g_cust[set][l][i][1], 1 + (int)lroundf(y * 10000)); }
 static int64_t c3_macro_pressed(uint64_t bit);   // (patch-c3act1, below)
@@ -1690,6 +1702,7 @@ static _Atomic int64_t g_tl_last;   // when a finger last moved the view
 static pthread_mutex_t g_tl_mu = PTHREAD_MUTEX_INITIALIZER;
 static double g_tl_pend[2];   // rev still to turn: [0] about the screen's x axis (look up / down), [1] about the vertical (look left / right)
 static double g_tl_k = 0.0004, g_tl_tau = 0.008, g_tl_maxrev = 8;
+static double g_tl_sy = 1;   // (patch-c3yaw2) DM_TLOOK_SENS_Y: the vertical look's own factor on top of DM_TLOOK_SENS (1 = same as the horizontal)
 static void tl_take(double dt, double *wx, double *wy) {   // the turn for a sample of dt s, as angular velocities (rev/s); 0 when nothing is left
     *wx = *wy = 0; if (dt <= 0) return;
     pthread_mutex_lock(&g_tl_mu);
@@ -1743,6 +1756,7 @@ static int tl_on(void) {
         e = getenv("DM_TLOOK_INVX"); g_tl_invx = e && atoi(e) ? 1 : 0;
         e = getenv("DM_TLOOK_INVY"); g_tl_invy = e && atoi(e) ? 1 : 0;
         g_tl_k = 0.0004 * g_tl_sens;   // (patch-c3look1)
+        e = getenv("DM_TLOOK_SENS_Y"); if (e && atof(e) > 0) g_tl_sy = atof(e);
         e = getenv("DM_TLOOK_SMOOTH_MS"); if (e && atof(e) >= 0) g_tl_tau = atof(e) / 1000;
         e = getenv("DM_TLOOK_MAXREV"); if (e && atof(e) > 0) g_tl_maxrev = atof(e);
         if (g_tl_on) { pthread_t t; if (!pthread_create(&t, NULL, tl_feed_thread, NULL)) pthread_detach(t); }
@@ -1757,6 +1771,25 @@ static void tl_add(int id, float x, float y, float *ax, float *ay) {   // this p
 }
 // patch-c3run10 (NxBridge, trucchi per Crysis): DM_C3_ZL_TOGGLE=1 la mira (ZL) e' un interruttore (un tocco entra, un tocco esce; la corsa la toglie);
 // DM_C3_DTAP_JUMP=1 un doppio tocco veloce nella zona libera della visuale (meta' destra, fuori dai tasti) tiene premuto B (salto) finche' il secondo tocco resta giu'
+// nx2arm-c3 (test, DM_C3_JCSWIPE=0 turns it off): on the game's pad the jump button (B) also crouches: a swipe down crouches (A held while the finger stays), a touch held
+// DM_C3_JC_MS (default 100) is the jump held as before, a tap shorter than that is a short jump press. 0 = undecided, 1 = jump, 2 = crouch
+static int8_t g_jc[32];
+// nx2arm-c3 (test, DM_C3_ZLSWIPE=0 turns it off): on the game's pad the aim button (ZL) also does the wheel's actions: a swipe up/right/down/left picks the wheel's
+// place in that direction (as the wheel does) and does it; a touch held DM_C3_JC_MS is the aim held as before, a shorter tap a short aim press. 0 undecided, 1 aim, 2 swiped
+static int8_t g_zs[32];
+// nx2arm-c3 (c3zr1, DM_C3_ZRSWIPE=0 off): firing (ZR) on the game's pad: the finger pushed up from where it went down turns the aim on, a signal grows above the button
+// (dm_c3_zr: progress 0..1); at 1 the aim is on (the switch mode: latched on; else ZL held while the finger stays)
+static int8_t g_zr_on[32]; static _Atomic int g_zr_prog;
+static int c3_zrswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ZRSWIPE"); v = e && !strcmp(e, "1"); } return v; }   // (c3swipe3) off unless DM_C3_ZRSWIPE=1: the finger firing already moves up to look
+int dm_c3_zr(int *pct) { *pct = atomic_load(&g_zr_prog); return *pct > 20; }
+// nx2arm-c3 (c3popswipe1, DM_C3_POPSWIPE=0 off): a finger already down (the view's) that slides over the pop-up hand does its action at once
+static int8_t g_ps[32];
+static int c3_popswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_POPSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
+static int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
+static _Atomic int64_t g_zl_t0; static _Atomic int g_zl_sel = -1;   // the finger on the aim button: since when, and the place it swiped to (-1 none); gfx_vk_present.c draws the hints (dm_c3_zl)
+int dm_c3_zl(int *sel) { int64_t t = atomic_load(&g_zl_t0); *sel = atomic_load(&g_zl_sel); return t && (*sel >= 0 || mono_ns() - t >= 120000000LL); }
+static int c3_zlswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ZLSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
+static int c3_jcswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_JCSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 static int g_c3_zltog = -1, g_c3_dtap = -1, g_jump_id = -1; static int64_t g_dt_down[32], g_tap_up_t; static float g_tap_x, g_tap_y;
 static int c3_opt(int *v, const char *name) { if (*v < 0) { const char *e = getenv(name); *v = e && atoi(e) ? 1 : 0; if (*v) LOG("[c3] %s on", name); } return *v; }
 // patch-c3hint6 (NxBridge): when the game asks to HOLD a button (raccogli un'arma, salta il filmato) a tap holds it for DM_C3_HOLD_MS (default 1500):
@@ -1944,8 +1977,9 @@ static int c3_hub_live(void) { return ov_c3_hub_on() && dm_overlay_visible() == 
 int dm_c3_hub_items(int *out) {
     uint32_t m = dm_c3_ctx_mask(); int n = 0;
     uint32_t dm_c3_hint_mask(void);
+    out[n++] = 2;   // (c3hub4) nx2Arm first, on the left
     if (m == ~0u) { out[n++] = 0; out[n++] = 1; } else if ((m & DM_BTN_PLUS) || (dm_c3_hint_mask() & DM_BTN_PLUS)) out[n++] = 0;   // (patch-c3pause1: or the game asks for + there)
-    out[n++] = 2; return n;
+    return n;
 }
 int dm_c3_hub(int *item) {   // 0: the button is nx2Arm's menu button; 1: the gear, its row shut; 2: its row open (*item: the icon a finger is on, -1 none)
     *item = atomic_load(&g_hub_item); if (!c3_hub_live()) { atomic_store(&g_hub_open, 0); return 0; }   // (left the game's pad: the row goes)
@@ -1980,7 +2014,8 @@ static int c3_hub_tap(void) {   // the gear tapped: 1 = the hub's (its row opene
     atomic_store(&g_hub_open, o); return 1;
 }
 static int g_back_id = -1, g_back_moved; static float g_back_gx, g_back_gy, g_back_x0, g_back_y0;   // nx2arm-c3: the finger on the back key of the menus' pads: a tap = B, a drag moves the key
-static int c3_back_on(void) { uint32_t m = dm_c3_ctx_mask(); return m != ~0u && (m & DM_BTN_B) && !(m & DM_BTN_MINUS) && (m & (1u << 8)); }   // (not where the pad has its own back key: the weapon and suit menus close with -)
+static int c3_back_env(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_BACK"); v = e && atoi(e) > 0; } return v; }   // (patch-c3senzafreccia1) the menus' own back key: off (B is on the menu pads), DM_C3_BACK=1 brings it back
+static int c3_back_on(void) { uint32_t m = dm_c3_ctx_mask(); return c3_back_env() && m != ~0u && (m & DM_BTN_B) && !(m & DM_BTN_MINUS) && (m & (1u << 8)); }   // (not where the pad has its own back key: the weapon and suit menus close with -)
 static int g_use_id = -1; static uint64_t g_use_btn;   // (patch-c3use1) the finger on a pop-up button (USA / PRENDI: Y; AFFERRA: R3, patch-c3use6) and its button
 static uint64_t c3_pop_hit(float x, float y, float W, float H) {
     int dm_c3_use_state(void), dm_c3_grab_state(void); float u[3];
@@ -1989,6 +2024,11 @@ static uint64_t c3_pop_hit(float x, float y, float W, float H) {
     static float grab_hit = -1; if (grab_hit < 0) { const char *e = getenv("DM_C3_GRAB_HIT"); grab_hit = e && atof(e) > 0 ? (float)atof(e) : 1.45f;
         e = getenv("DM_C3_GRAB_SCALE"); grab_hit *= e && atof(e) > 0 ? (float)atof(e) : 1.35f; }   // (patch-c3grab1) the touch area grows with the icon   // (patch-c3skin4) AFFERRA: a wider touch area (the user missed it)
     if (gs && ov_c3_pop_box(OV_CTLS, W, H, 1, u) && hypotf(x - u[0], y - u[1]) < u[2] * grab_hit) return gs == 2 ? DM_BTN_Y : DM_BTN_RS;
+    return 0;
+}
+static uint64_t c3_grab_hit(float x, float y, float W, float H) {   // (c3swipe6) only the grab (Y on a person) and the silent kill / kick (R3): not the USA / PRENDI hand
+    int dm_c3_grab_state(void); float u[3]; int gs = dm_c3_grab_state();
+    if (gs && ov_c3_pop_box(OV_CTLS, W, H, 1, u) && hypotf(x - u[0], y - u[1]) < u[2] * 1.45f * 1.35f) return gs == 2 ? DM_BTN_Y : DM_BTN_RS;
     return 0;
 }
 static void touch_event(const struct dm_front_input *in) {
@@ -2010,6 +2050,7 @@ static void touch_event(const struct dm_front_input *in) {
         g_ptr_ctl[id] = c + 1;
         g_ptr_origin[id][0] = in->p[i].x; g_ptr_origin[id][1] = in->p[i].y;
         g_dt_down[id] = mono_ns();   // (patch-c3run10: doppio tocco = salto)
+        g_jc[id] = 0; g_zs[id] = 0; g_zr_on[id] = 0; g_ps[id] = 0;
         if (c < 0 && id != g_use_id && !hub && tl_on() && in->p[i].x > W * 0.5f && c3_opt(&g_c3_dtap, "DM_C3_DTAP_JUMP") && g_dt_down[id] - g_tap_up_t < 300000000 &&
             hypotf(in->p[i].x - g_tap_x, in->p[i].y - g_tap_y) < H * 0.12f) { g_jump_id = id; g_tap_up_t = 0; }
         if (c >= 0 && OV_CTLS[c].kind == OV_MENU) { atomic_store(&g_menu_t, mono_ns()); dm_haptics_android_tap(); menu_grab(id, &OV_CTLS[c], in->p[i].x, in->p[i].y, W, H); }
@@ -2026,6 +2067,10 @@ static void touch_event(const struct dm_front_input *in) {
         float x = in->p[i].x, y = in->p[i].y;
         int c = g_ptr_ctl[id] - 1;
         if (lifted) {
+            if (c >= 0 && c3_jcswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_B && g_jc[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) c3_pulse((uint32_t)DM_BTN_B, 90);   // a short tap: a jump press
+            if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZR) atomic_store(&g_zr_prog, 0);
+            if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL) { atomic_store(&g_zl_t0, 0); atomic_store(&g_zl_sel, -1); }
+            if (c >= 0 && c3_zlswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL && g_zs[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) { if (dm_c3_sw(C3SW_ZL)) g_zl_latched = !g_zl_latched; else c3_pulse((uint32_t)DM_BTN_ZL, 90); }   // a short tap: an aim press (in the switch mode: the switch flips)
             if (c >= 0 && OV_CTLS[c].kind == OV_MENU) {   // a tap opens the menu; a drag leaves the button where it is
                 atomic_store(&g_menu_t, 0);
                 if (id == g_drag.id && g_drag.moved) { settings_save(); float mx = 0, my = 0, ms; dm_overlay_custom(dm_overlay_layout(), c, &mx, &my, &ms); LOG("[overlay] menu button moved to %.3f, %.3f", mx, my); }
@@ -2050,13 +2095,45 @@ static void touch_event(const struct dm_front_input *in) {
         if (id == g_jump_id) btn |= DM_BTN_B;   // (patch-c3run10: il secondo tocco tiene premuto il salto)
         // patch-c3run5 (NxBridge): con DM_TLOOK il dito della visuale (meta' destra, fuori dai tasti) gira solo la visuale e non tocca anche lo schermo del gioco
         if (tlo && ((c < 0 && x > W * 0.5f) || (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && (OV_CTLS[c].btn & (DM_BTN_R | DM_BTN_ZR))))) tl_add(id, x, y, &tlx, &tly);
+        if ((c < 0 || OV_CTLS[c].kind == OV_STICK_L || OV_CTLS[c].kind == OV_STICK_R) && c3_popswipe() && !g_ps[id] && atomic_load(&g_cset) == 0) {   // slid over the hand (c3swipe5: also a finger the floating stick took)
+            uint64_t pb = c3_grab_hit(x, y, W, H);
+            if (!pb) {   // (c3swipe7) the silent kill / kick has no hand now: its R3 button lights; a finger sliding over the lit R3 button does it
+                uint32_t dm_c3_hint_mask(void);
+                if (dm_c3_hint_mask() & DM_BTN_RS) for (int q = 0; q < OV_N; q++) if (OV_CTLS[q].kind == OV_BUTTON && OV_CTLS[q].btn == DM_BTN_RS && !ov_off(&OV_CTLS[q])) {
+                    float bb[4]; ov_box(&OV_CTLS[q], W, H, bb); if (hypotf(x - bb[0], y - bb[1]) < bb[2] * 1.3f) pb = DM_BTN_RS; break; }
+            }
+            if (pb) { int dm_c3_use_state(void); g_ps[id] = 1; dm_haptics_android_tap(); if (c3_pop_hold_ms() && dm_c3_use_state() != 3) c3_pulse((uint32_t)pb, c3_pop_hold_ms()); else c3_pulse((uint32_t)pb, 120); LOG("[c3pop] swipe over the hand"); }
+        }
         if (c < 0) { if (n < 16 && !(tlo && x > W * 0.5f)) { t[n].id = (uint32_t)id & 15; t[n].x = (x / W - pic[0]) / pic[2]; t[n].y = (y / H - pic[1]) / pic[3]; n++; } continue; }   // relative to the game's picture
         const ov_ctl *k = &OV_CTLS[c];
         if (k->kind == OV_MENU) { if (id == g_drag.id) menu_drag(k, x, y, W, H); continue; }
         if (k->kind == OV_BUTTON && k->btn == DM_C3_BTN_WHEEL) { c3_wheel_touch(id, x, y, H, 0, 0); continue; }   // (patch-c3wheel1) not the game's button
         float b[4]; ov_box(k, W, H, b);
         float dx = (x - b[0]) / b[2], dy = (y - b[1]) / b[2], m = sqrtf(dx * dx + dy * dy);   // in the control's half widths (a stick's or the d-pad's radius)
-        if (k->kind == OV_BUTTON) btn |= ov_button_bits(OV_CTLS, k, x, y, W, H);
+        if (k->kind == OV_BUTTON && k->btn == DM_BTN_ZR && c3_zrswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: fire button: pushed up = aim on
+            btn |= DM_BTN_ZR;
+            float up = (g_ptr_origin[id][1] - y) / b[2], pr = fminf(fmaxf((up - 0.4f) / 0.9f, 0.f), 1.f);
+            atomic_store(&g_zr_prog, g_zr_on[id] ? 100 : (int)(pr * 99));
+            if (!g_zr_on[id] && pr >= 1.f) { g_zr_on[id] = 1; atomic_store(&g_zr_prog, 100); dm_haptics_android_tap(); if (dm_c3_sw(C3SW_ZL)) g_zl_latched = 1; LOG("[c3zr] pushed up: aim on"); }
+            if (g_zr_on[id] && !dm_c3_sw(C3SW_ZL)) btn |= DM_BTN_ZL;
+        } else if (k->kind == OV_BUTTON && k->btn == DM_BTN_ZL && c3_zlswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: aim button: swipe = the wheel's action in that direction
+            if (!atomic_load(&g_zl_t0)) { atomic_store(&g_zl_t0, g_dt_down[id]); atomic_store(&g_zl_sel, -1); }
+            static unsigned zlms = 0; if (!zlms) { const char *e = getenv("DM_C3_JC_MS"); zlms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 100; }
+            if (g_zs[id] == 0) {
+                float sx = x - g_ptr_origin[id][0], sy = y - g_ptr_origin[id][1];
+                if (hypotf(sx, sy) / b[2] > 0.9f) {
+                    int items[OV_C3_WHEEL_N], ni = dm_c3_wheel_items(items); int s = c3_wheel_pick(sx, sy, 0.9f * b[2], -1, ni);
+                    g_zs[id] = 2;
+                    atomic_store(&g_zl_sel, s >= 0 && s < ni && items[s] >= 0 ? s : -1);
+                    if (s >= 0 && s < ni && items[s] >= 0 && dm_c3_ctx_mask() == ~0u) { c3_wheel_buzz(); static int zn; if (zn++ < 200) LOG("[c3zl] swipe -> place %d", s); if (g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] swipe: aim off"); } c3_wheel_do(items[s]); }
+                } else if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000) g_zs[id] = 1;
+            }
+            if (g_zs[id] == 1) btn |= DM_BTN_ZL;
+        } else         if (k->kind == OV_BUTTON && k->btn == DM_BTN_B && c3_jcswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: jump button: swipe down = crouch
+            static unsigned jcms = 0; if (!jcms) { const char *e = getenv("DM_C3_JC_MS"); jcms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 100; }
+            if (g_jc[id] == 0) { if ((y - g_ptr_origin[id][1]) / b[2] > 0.5f) g_jc[id] = 2; else if (mono_ns() - g_dt_down[id] >= (int64_t)jcms * 1000000) g_jc[id] = 1; }
+            if (g_jc[id] == 1) btn |= DM_BTN_B; else if (g_jc[id] == 2) btn |= DM_BTN_A;
+        } else if (k->kind == OV_BUTTON) btn |= ov_button_bits(OV_CTLS, k, x, y, W, H);
         else if (k->kind == OV_DPAD) {
             if (m > 0.25f) { float a = atan2f(dy, dx); int s = (int)lroundf(a / (3.14159265f / 4)) & 7;   // 8 directions, 0 = right, clockwise (y grows downward)
                 static const uint64_t dir[8] = {DM_BTN_RIGHT, DM_BTN_RIGHT | DM_BTN_DOWN, DM_BTN_DOWN, DM_BTN_DOWN | DM_BTN_LEFT, DM_BTN_LEFT, DM_BTN_LEFT | DM_BTN_UP, DM_BTN_UP, DM_BTN_UP | DM_BTN_RIGHT};
@@ -2079,18 +2156,26 @@ static void touch_event(const struct dm_front_input *in) {
     if (!held[0]) g_run = 0;
     atomic_store(&g_c3_run, g_run);   // (patch-c3skin3)
     (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL)) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
-        static int raw_prev, latched; int raw = (btn & DM_BTN_ZL) != 0;
-        if (raw && !raw_prev) latched = !latched;
-        raw_prev = raw; if (g_run) latched = 0;
+        static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0;
+        if (raw && !raw_prev) g_zl_latched = !g_zl_latched;
+        raw_prev = raw; if (g_run) g_zl_latched = 0;
+        {   // (patch-c3zoom1) the aim switch goes off when the weapon changes or a reload finishes (the game drops the zoom itself; with the switch held it came back). DM_C3_ZL_RELOADOFF=0: not
+            static int pwp = -1, pcl = -1, off = -1; int cl, sz, rs, wp; int dm_c3_ammo(int *, int *, int *, int *) __attribute__((weak));
+            if (off < 0) { const char *e = getenv("DM_C3_ZL_RELOADOFF"); off = !(e && !atoi(e)); }
+            if (off && dm_c3_ammo && dm_c3_ammo(&cl, &sz, &rs, &wp)) {
+                if (g_zl_latched && pwp >= 0 && ((wp != pwp) || (sz > 0 && pcl >= 0 && cl > pcl))) { g_zl_latched = 0; LOG("[c3zl] aim off: %s", wp != pwp ? "weapon changed" : "reload done"); }
+                pwp = wp; pcl = cl;
+            }
+        }
         {   // (patch-c3bow1/bow2) the bow: the arrow shot (ZR let go while aiming) takes the aim off too, 0.2 s later, from a thread (no touch may come after the
             // release: bow1 waited for the next one and never did it). DM_C3_BOW_AIMOFF=0: not
             static int zr_prev; int zr = (btn & DM_BTN_ZR) != 0; int dm_c3_bow_now(void) __attribute__((weak));
             static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_BOW_AIMOFF"); on = !(e && !atoi(e)); }
-            if (atomic_exchange(&g_bow_unlatch, 0)) latched = 0;
-            if (zr_prev && !zr && latched && on && dm_c3_sw(C3SW_BOW) && dm_c3_bow_now && dm_c3_bow_now() == 1) { pthread_t t; if (!pthread_create(&t, NULL, c3_bow_aimoff, NULL)) pthread_detach(t); }
+            if (atomic_exchange(&g_bow_unlatch, 0)) g_zl_latched = 0;
+            if (zr_prev && !zr && g_zl_latched && on && dm_c3_sw(C3SW_BOW) && dm_c3_bow_now && dm_c3_bow_now() == 1) { pthread_t t; if (!pthread_create(&t, NULL, c3_bow_aimoff, NULL)) pthread_detach(t); }
             zr_prev = zr;
         }
-        btn = (btn & ~(uint64_t)DM_BTN_ZL) | (latched ? (uint64_t)DM_BTN_ZL : 0); }
+        btn = (btn & ~(uint64_t)DM_BTN_ZL) | (g_zl_latched ? (uint64_t)DM_BTN_ZL : 0); }
     {   // (patch-c3act1) the action buttons are not the game's: out of btn, played on their touch
         static uint64_t prev_mac; uint64_t mac = btn & DM_C3_MACROS, md = mac & ~prev_mac; prev_mac = mac; btn &= ~(uint64_t)(DM_C3_MACROS | DM_C3_BTN_USE);
         static uint64_t prev_minus; uint64_t mi = btn & DM_BTN_MINUS, mdown = mi & ~prev_minus; prev_minus = mi;
@@ -2115,7 +2200,7 @@ static void touch_event(const struct dm_front_input *in) {
     for (int s = 0; s < 2; s++) for (int a = 0; a < 2; a++) atomic_store(&g_stick_at[s][a], at[s][0] < 0 ? 0 : 1 + (int)lroundf(at[s][a] * 10000));
     for (int s = 0; s < 2; s++) if (!held[s]) atomic_store(&g_stick_t[s], 0); else if (!atomic_load(&g_stick_t[s])) atomic_store(&g_stick_t[s], now);
     if (tlo && (tlx != 0 || tly != 0)) {   // (patch-c3look1) the angle the movement is worth, g_tl_k rev a pixel; screen frame: x right, y to the top edge, so a finger down = look down
-        double ax = (g_tl_invy ? -1.0 : 1.0) * tly * g_tl_k, ay = (g_tl_invx ? 1.0 : -1.0) * tlx * g_tl_k;
+        double ax = (g_tl_invy ? -1.0 : 1.0) * tly * g_tl_k * g_tl_sy, ay = (g_tl_invx ? 1.0 : -1.0) * tlx * g_tl_k;
         pthread_mutex_lock(&g_tl_mu); g_tl_pend[0] += ax; g_tl_pend[1] += ay; pthread_mutex_unlock(&g_tl_mu);
         atomic_store(&g_tl_last, mono_ns());
         { static int64_t lg_t; static int lg_n; int64_t nw = mono_ns();   // a line every half second while a finger moves, 80 at most: the finger's speed and what the sensor gets
@@ -2324,6 +2409,17 @@ static void motion_feed(const ASensorEvent *e, const double acc[3]) {   // a gyr
         switch (g_rot) { case 1: v[0] = -y; v[1] = x; break; case 2: v[0] = -x; v[1] = -y; break; case 3: v[0] = y; v[1] = -x; break; default: break; } }
     float fa[3], fg[3];
     for (int i = 0; i < 3; i++) { fg[i] = (float)(g[i] / (2 * M_PI)); fa[i] = (float)(-a[i] / ASENSOR_STANDARD_GRAVITY); }
+    {   // (patch-c3yaw1) DM_C3_YAWFIX (default 1, 0 = off): the real gyroscope's turn about gravity (the view's yaw) is put whole on the screen's vertical axis (y), so a tilted phone
+        // does not split it between y and z (a game that reads one axis lost cos(tilt) of it). fa = the acceleration in G (screen frame), its direction is gravity's.
+        static int yf = -1; if (yf < 0) { const char *v = getenv("DM_C3_YAWFIX"); yf = v ? atoi(v) != 0 : 1; }
+        double n = sqrt((double)fa[0] * fa[0] + (double)fa[1] * fa[1] + (double)fa[2] * fa[2]);
+        if (yf && n > 0.6 && n < 1.6 && fabs(fa[1] / n) > 0.3) {   // phone not flat: gravity has a real y share
+            double u0 = fa[0] / n, u1 = fa[1] / n, u2 = fa[2] / n, yaw = fg[0] * u0 + fg[1] * u1 + fg[2] * u2;
+            double sy = u1 < 0 ? -1.0 : 1.0;
+            fg[0] -= (float)(yaw * u0); fg[1] -= (float)(yaw * u1); fg[2] -= (float)(yaw * u2);   // what is left: the turns about the other axes
+            fg[1] += (float)(yaw * sy);
+        }
+    }
     if (g_tl_on > 0) {
         // (patch-c3look1) the step is the sensor's own (its timestamps, as mo_set integrates them), so the share taken turns exactly that much
         static int64_t prev; double dt = prev && e->timestamp > prev ? (double)(e->timestamp - prev) / 1e9 : 0; if (dt > 0.05) dt = 0.05; prev = e->timestamp;
