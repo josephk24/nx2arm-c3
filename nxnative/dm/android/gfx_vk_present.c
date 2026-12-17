@@ -1318,6 +1318,11 @@ int dm_c3_ctx_set(void) __attribute__((weak));   // (loader.c: 2 = the weapon cu
 static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L);   // (c3wmhex1)
 static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float lw, float a);   // (c3giro1, below)
 static int ov_c3_own(const ov_ctl *c);   // (c3giro1, below)
+// (c3giro4) the explosives key (the d-pad's Left: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (half JAW, half detonator, coloured) is queued here
+// and drawn once the procedural texture is bound again (ov_c3_expl_icons). DM_C3_EXPL_ICON=0: the theme's own icon
+static float g_xq[8][4]; static int g_xn;
+static int ov_c3_isexpl(const ov_ctl *c) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_EXPL_ICON"); on = !(e && !strcmp(e, "0")); } return on && c->kind == OV_BUTTON && c->btn == DM_BTN_LEFT; }
+static void ov_c3_expl_q(float x, float y, float d, float a) { if (g_xn < 8) { g_xq[g_xn][0] = x; g_xq[g_xn][1] = y; g_xq[g_xn][2] = d; g_xq[g_xn][3] = a; g_xn++; } }
 static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off) A/B/X/Y in the weapon customisation menu (set 2): coloured hexagons
     static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
     int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
@@ -1400,8 +1405,11 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
         if (ov_c3_wmhex_key(c)) {   // nx2arm-c3 (c3wmhex2): the weapon customisation menu's A/B/X/Y: the hexagon and its letter are drawn under (overlay pass); nothing of the theme's here
             continue;   // (c3wmhex3) the letter is drawn with the hexagon
         }
+        int xp = ov_c3_isexpl(c), xf[8] = {0};   // (c3giro4) the explosives key: the first layer of each look only (the key cap), the icon queued
+        if (xp) { for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { ov_c3_expl_q(b[0], b[1], t->sp[j].w / t->scale * kc, alpha_c); break; } }
         for (int j = 0; j < t->n; j++) {
             const ov_tsprite *s = &t->sp[j]; if (s->ctl != i || s->state == OVT_DECOR) continue;
+            if (xp && s->state >= 0 && s->state < 8) { if (xf[s->state]++) continue; }
             if (cap < 0 && s->state == OVT_IDLE) cap = j;
             if (s->state == OVT_KNOB) { ov_tsp(cb, t, s, b[0] + kx, b[1] + ky, kc, alpha_c); continue; }
             int pon = c->kind == OV_DPAD ? s->dir >= 0 && dm_overlay_pressed(i, OV_DPAD_BITS[s->dir]) != 0 : dm_overlay_pressed(i, 0) != 0;
@@ -1670,7 +1678,9 @@ static void ov_c3_wheel_look(VkCommandBuffer cb, const ov_theme *t, int ctl, int
     int cap = -1, hs = 0; for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == ctl) { if (cap < 0 && t->sp[j].state == OVT_IDLE) cap = j; if (t->sp[j].state == OVT_HELD) hs = 1; }
     if (cap < 0 || t->sp[cap].w <= 0) return;
     float kk = d * t->scale / t->sp[cap].w; int want = held && hs ? OVT_HELD : OVT_IDLE, first = 1;
+    int xp = ov_c3_isexpl(&OV_LAYOUTS[t->layout][ctl]); if (xp) ov_c3_expl_q(x, y, d, alpha);   // (c3giro4) its icon drawn later
     for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == ctl && t->sp[j].state == want) {
+        if (xp && !first) continue;
         if (icon_only && first) { first = 0; continue; }   // (the first layer is the key cap)
         first = 0; ov_tsp(cb, t, &t->sp[j], x, y, kk, alpha);
     }
@@ -2070,6 +2080,20 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
     }
     if (tbound) vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL);   // the rest is the procedural texture's
     if (menu < 0) ov_c3_swipe_arrows(cb);   // (c3freccia1)
+    {   // (c3giro4) the explosives key's icons: half JAW (amber, top left), half detonator (red, bottom right), a diagonal between
+        for (int q = 0; q < g_xn; q++) {
+            float x = g_xq[q][0], y = g_xq[q][1], u = g_xq[q][2] * 0.5f, a = g_xq[q][3], lw = fmaxf(2.f, u * 0.11f);
+            ov_c3_line(cb, SP_GREY, x - u * 0.62f, y + u * 0.62f, x + u * 0.62f, y - u * 0.62f, fmaxf(1.f, lw * 0.4f), a * 0.5f);
+            ov_c3_line(cb, SP_AMBER, x - u * 0.62f, y - u * 0.02f, x - u * 0.02f, y - u * 0.62f, lw * 2.0f, a);   // the JAW's tube
+            ov_c3_line(cb, SP_AMBER, x - u * 0.40f, y - u * 0.10f, x - u * 0.30f, y + u * 0.02f, lw, a);   // its grip
+            ov_c3_line(cb, SP_AMBER, x - u * 0.22f, y - u * 0.44f, x - u * 0.30f, y - u * 0.52f, lw, a);   // its sight
+            float x0 = x + u * 0.10f, y0 = y + u * 0.12f, x1 = x + u * 0.56f, y1 = y + u * 0.62f;   // the detonator: a box, its button, its antenna
+            ov_c3_line(cb, SP_RED, x0, y0, x1, y0, lw, a); ov_c3_line(cb, SP_RED, x1, y0, x1, y1, lw, a); ov_c3_line(cb, SP_RED, x1, y1, x0, y1, lw, a); ov_c3_line(cb, SP_RED, x0, y1, x0, y0, lw, a);
+            ov_block(cb, SP_RED, (x0 + x1) / 2 - u * 0.08f, (y0 + y1) / 2 - u * 0.06f, (x0 + x1) / 2 + u * 0.08f, (y0 + y1) / 2 + u * 0.10f, a);
+            ov_c3_line(cb, SP_RED, x1 - u * 0.08f, y0, x1 - u * 0.08f, y0 - u * 0.24f, lw, a); ov_block(cb, SP_RED, x1 - u * 0.14f, y0 - u * 0.32f, x1 - u * 0.02f, y0 - u * 0.20f, a);
+        }
+        g_xn = 0;
+    }
     if (menu < 0) ov_c3_hud(cb);   // (patch-c3hud1)
     if (menu < 0) ov_c3_press_glows(cb);   // nx2arm-c3: the pressed keys' cyan outlines (the procedural texture bound again)
     if (menu < 0) { ov_c3_wheel_name(cb); ov_c3_hub_names(cb); }   // (patch-c3wheel1 / c3hub1)
