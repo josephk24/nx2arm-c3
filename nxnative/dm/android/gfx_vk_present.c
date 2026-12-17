@@ -1683,18 +1683,18 @@ static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) 
     for (int k = 0; k < 2 * N; k++) {
         float x = k < N ? cx - gap - half + k * step : cx + gap + (k - N) * step;
         int lit = (float)k < frac * 2 * N;
-        if (lit) { ov_block(cb, c, x, yc - th / 2, x + tw, yc + th / 2, 0.95f); if (c == SP_WHITE) ov_block(cb, SP_ACCENT, x, yc - th / 2, x + tw, yc + th / 2, 0.14f); }
+        (void)c; if (lit) ov_block(cb, SP_WHITE, x, yc - th / 2, x + tw, yc + th / 2, 0.95f);   // (c3hudbar2) always white, as the brackets
         else { float t = (2 * N - frac * 2 * N) > 0 ? ((float)k - frac * 2 * N) / (2 * N - frac * 2 * N) : 1.f; ov_block(cb, SP_WHITE, x, yc - th / 2, x + tw, yc + th / 2, 0.50f - 0.32f * t); }
     }
     for (int sd = -1; sd <= 1; sd += 2) {   // the brackets: a chevron with short ends, pointing outward (like the loading title's)
         float xp = cx + sd * (gap + half + H * 0.022f), bh = H * 0.067f, dx = H * 0.016f, lw = H * 0.0085f, xe = xp - sd * dx;   // xp: the point, xe: the ends
-        for (int i = 0; i <= 24; i++) {
-            float t = (float)i / 24, y = yc - bh / 2 + t * bh, x = t < 0.5f ? xe + (xp - xe) * (t / 0.5f) : xp + (xe - xp) * ((t - 0.5f) / 0.5f);
-            if (t < 0.12f || t > 0.88f) x = xe;   // the short straight ends
-            ov_block(cb, SP_WHITE, x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2, 0.92f);
+        // (c3hudbar2) smooth strokes: a path of overlapping soft discs (antialiased edges) instead of square blocks
+        float px[6] = {xe - sd * dx * 0.6f, xe, xe, xp, xe, xe}, py[6] = {yc - bh / 2, yc - bh / 2, yc - bh * 0.38f, yc, yc + bh * 0.38f, yc + bh / 2};
+        float qx[7], qy[7]; for (int j = 0; j < 6; j++) { qx[j] = px[j]; qy[j] = py[j]; } qx[6] = xe - sd * dx * 0.6f; qy[6] = yc + bh / 2;
+        for (int j = 0; j < 6; j++) {
+            float ddx = qx[j + 1] - qx[j], ddy = qy[j + 1] - qy[j], len = sqrtf(ddx * ddx + ddy * ddy); int n = (int)(len / (lw * 0.25f)) + 1;
+            for (int i = 0; i <= n; i++) { float t = (float)i / n; ov_sprite(cb, SP_DISC, qx[j] + ddx * t, qy[j] + ddy * t, lw * 0.5f, 0.55f); }
         }
-        ov_block(cb, SP_WHITE, fminf(xe, xe - sd * dx * 0.6f), yc - bh / 2 - lw / 2, fmaxf(xe, xe - sd * dx * 0.6f), yc - bh / 2 + lw / 2, 0.92f);
-        ov_block(cb, SP_WHITE, fminf(xe, xe - sd * dx * 0.6f), yc + bh / 2 - lw / 2, fmaxf(xe, xe - sd * dx * 0.6f), yc + bh / 2 + lw / 2, 0.92f);
     }
 }
 static void ov_c3_hud(VkCommandBuffer cb) {
