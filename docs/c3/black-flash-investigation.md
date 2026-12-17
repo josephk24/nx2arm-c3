@@ -26,3 +26,13 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   Known issue: the game's HUD can flash for fractions of a second in menus while this is active.
 - `DM_C3_HUD_FLAT` straight white bars beside the gear; `DM_C3_HUD_HP=1` shows the health bar (off by default).
 - `DM_C3_B2TLOG` is a diagnostic present log; leave it off, it writes thousands of lines.
+
+## Main menu after leaving a level (2026-12-15, logs 193509 / 193952, videos 305357 / 305358)
+- Single dark frames every 0.2-1 s. Two independent kinds: the background video goes black (only the rain-on-glass layer left), or the glass layer goes missing.
+- `[c3b2t]`: both menu videos (Y 1280x720 + U/V 640x360 each, ~25 frames/s) get their copies; the copied source is not zero (2 zero samples in 1680); no clear on the video images; one image per plane.
+- The menu presents at 60/s with a constant 50-51 draws, also on dark frames. `DM_VK_MT_REPLAY=0` still flashes.
+- Next: log which texture the video quad samples on each present (bind of the 6 video images), to see whether a dark frame samples another texture.
+
+## Return points for the HUD work (2026-12-17)
+- Before the HUD changes of 17/12: patch-c3hudright1 (the phone's state at 09:00, same files as this branch's first commit).
+- Each later patch (hudcol1, hudbar1-4, edbasso1, tab1, mappa1-3) is one commit on this branch.
