@@ -19,6 +19,8 @@ DM_AUDREN_TRACE	str		debug	live	hle_audren.c	logs the first 200 renderer updates
 DM_BOOTPROF	str		debug	?	nvn_mtl.m main.c	
 DM_C3_DRVTEST	bool	0	debug	start	gfx_vk_c3_drv.c	with DM_C3_FADELOG=1 and a Turnip driver of the app's own: the menu goes through the driver's modes by itself (TU_DEBUG_FILE: gmem, sysmem, nolrz, ...) and the log counts the dark presents of each
 DM_C3_FADELOG	int	0	debug	start	gfx_vk_c3_fade.inc	1 = the whole run, n > 1 = only the first n presents with the menus' videos: in screens of up to 96 draws (menus), a present darker than the ones beside it is logged with what stands out in it: constants, vertices, indices, textures, state, and whether the GPU read them as the game wrote them (it waits for the GPU at each such present)
+DM_C3_LOADFAST	bool	1	debug	live	c3_load.c	Crysis 3 Remastered: frames are paced at 60 while a level loads, then at the profile's rate again; 0 = the profile's rate all the time
+DM_C3_LOADLOG	bool	0	debug	live	c3_load.c	Crysis 3 Remastered: a [c3load] line a second of a loading screen (frames, files read, busiest threads) and the guest threads' waits at 8 and 20 s
 DM_CRASH_TOMBSTONE	str		debug	?	crash.c	
 DM_CTL	str		app	?	hle_hid.c	the control file of a development build (ctl.txt: key presses, env lines, shots); release builds ignore it
 DM_DBG	str		debug	?	main.c	
