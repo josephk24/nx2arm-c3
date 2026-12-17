@@ -12,7 +12,7 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   only a fade value differs. So the cause is GPU-side.
 
 ## Ruled out
-- Sync problems, feedback loops (FBFIX), dynamic resolution, textures, UBO data.
+- Sync problems, feedback loops (FBFIX), dynamic resolution, textures, UBO data, DM_VK_MT_REPLAY, present interval (frame pacing).
 - UBWC / sysmem: `TU_DEBUG=noubwc`, `sysmem`, and both together gave inconsistent results (one clean run was luck).
 - Driver: 8 different drivers all flash.
 
@@ -41,3 +41,4 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
 - `[c3vid]`: both menu videos' Y planes (and U/V) are sampled on EVERY present, dark ones included. So the video is drawn, from its own images, whose copied data is not zero.
 - With the earlier note (dark frame: CPU data identical except a fade value), the fade value is the lead: it comes from the game, so the darkening is decided CPU-side, likely from frame timing (video/fade driven by time).
 - Test: patch-c3ritmo1 (no DM_PRESENT_INTERVAL=display: presents follow the game's own interval), DM_C3_FLASHLOG=1 for the gaps.
+- Result (10:26): still flashing with the game's own present interval. Frame pacing (DM_PRESENT_INTERVAL) is ruled out; it had been tried before too: do not repeat.
