@@ -1282,13 +1282,14 @@ static volatile int g_c3_hudbow = -1;
 int dm_c3_bow_now(void);
 int dm_c3_bow_now(void) { return g_c3_hudbow; }
 // (c3det1) the item in hand from the same event (+4), and the detonator's: DM_C3_DET_ID=<id>[,<id>...] (hex or decimal, as [c3item] logs them; unset: not known, nothing changes)
-static volatile int g_c3_item = -1;
+static volatile int g_c3_item = -1, g_c3_c4;   // (c3det2) g_c3_c4: the HUD's ammo element shows the C4 (c3_ammo_obs)
 static int c3_det_id(int it) {
     static int n = -1, ids[8]; if (n < 0) { n = 0; const char *e = getenv("DM_C3_DET_ID"); while (e && *e && n < 8) { char *q; long v = strtol(e, &q, 0); if (q == e) break; ids[n++] = (int)v; e = *q == ',' ? q + 1 : q; } }
     for (int k = 0; k < n; k++) if (ids[k] == it) return 1; return 0;
 }
+static _Atomic int64_t g_c3_am_t;   // (below: when the ammo element last updated)
 int dm_c3_det_now(void);
-int dm_c3_det_now(void) { return g_c3_item >= 0 && c3_det_id(g_c3_item); }
+int dm_c3_det_now(void) { return (g_c3_c4 && (int64_t)now_ns() - atomic_load(&g_c3_am_t) < 2000000000ll) || (g_c3_item >= 0 && c3_det_id(g_c3_item)); }
 // (patch-c3ammo1, diagnostic) main+0x19e9100: CHUD_Ammo's update (x0 = this). It caches what it shows in the object: shorts at +0x14c +0x14e +0x150 +0x152 (the clip and ammo counts?),
 // the weapon's entity id at +0x138, the fire mode at +0x148, flags at +0x156 / +0x15c / +0x15d / +0x163 / +0x164. Logged as [c3ammo] each time one of them changes (DM_C3_AMMOLOG=0 off).
 static _Atomic int g_c3_am[4]; static _Atomic int64_t g_c3_am_t;   // (patch-c3ammo2) clip, clip size, reserve (arrows for the bow), weapon id; when last seen
@@ -1319,6 +1320,8 @@ static void c3_ammo_obs(const uint64_t *regs) {
     { static _Atomic int init; (void)init; atomic_store(&g_c3_am[0], *(const int16_t *)(o + 0x14e)); atomic_store(&g_c3_am[1], *(const int16_t *)(o + 0x14c)); atomic_store(&g_c3_am[2], *(const int16_t *)(o + 0x152)); atomic_store(&g_c3_am[3], (int)*(const uint32_t *)(o + 0x138)); atomic_store(&g_c3_am_t, (int64_t)now_ns()); }
     { uint64_t len = *(const uint64_t *)(o + 0x50), cap = *(const uint64_t *)(o + 0x58);   // inline text only (a longer one lives on the heap: left alone)
       if (len > 0 && len < 0x30 && cap == 0x3f) { int w = atomic_load(&g_c3_am_ni) ^ 1; int j = 0; for (; j < (int)len && o[0x68 + j] >= 0x20 && o[0x68 + j] < 0x7f; j++) g_c3_am_nm[w][j] = (char)o[0x68 + j]; g_c3_am_nm[w][j] = 0; atomic_store(&g_c3_am_ni, w); } }
+    { int c4 = *(const uint64_t *)(o + 0xe0) == 2 && o[0xf8] == 'C' && o[0xf9] == '4';   // (c3det2) the weapon's name, inline at +0xf8 (its length at +0xe0): "C4" = the charges and their detonator (log 214918)
+      if (c4 != g_c3_c4) { g_c3_c4 = c4; static int nc; if (nc++ < 200) LOG("[c3det] %s", c4 ? "the C4 in hand: the aim button fires the charges" : "the C4 put away"); } }
     c3_ammo_dump(o);
     int64_t v[12] = { *(const int16_t *)(o + 0x14c), *(const int16_t *)(o + 0x14e), *(const int16_t *)(o + 0x150), *(const int16_t *)(o + 0x152), *(const uint16_t *)(o + 0x156),
                       *(const uint32_t *)(o + 0x138), *(const int32_t *)(o + 0x148), o[0x15c], o[0x15d], o[0x163], o[0x164], (int64_t)(*(const uint64_t *)(o + 0x68) ^ *(const uint64_t *)(o + 0x70) * 31 ^ *(const uint64_t *)(o + 0x78) * 131 ^ *(const uint64_t *)(o + 0x80) * 1031) };
