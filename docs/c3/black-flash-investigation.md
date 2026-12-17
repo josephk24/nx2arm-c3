@@ -42,3 +42,12 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
 - With the earlier note (dark frame: CPU data identical except a fade value), the fade value is the lead: it comes from the game, so the darkening is decided CPU-side, likely from frame timing (video/fade driven by time).
 - Test: patch-c3ritmo1 (no DM_PRESENT_INTERVAL=display: presents follow the game's own interval), DM_C3_FLASHLOG=1 for the gaps.
 - Result (10:26): still flashing with the game's own present interval. Frame pacing (DM_PRESENT_INTERVAL) is ruled out; it had been tried before too: do not repeat.
+
+## 2026-12-17, next test: `[c3fade]` (patch-c3fade1)
+- Why: the fade value was only seen by hand, and the earlier "CPU data identical" was never tied to a measured dark frame. `DM_C3_FADELOG=1` (`gfx_vk_c3_fade.inc`) measures every
+  present of a screen of up to 96 draws and, for a present darker than the ones beside it, lists only what stands out: constants (shader, register, byte, before>dark>after),
+  first vertices, textures, pipeline state, constants rewritten after the replay, and when the video planes were copied.
+- patch-c3fade1 is the same code with `C3_FADELOG_DEFAULT` 1, so env.txt stays as it is. Way back: patch-c3fade1-indietro (the four files as of commit bb9c12b).
+- How to read it: a word marked `!` on the video's draw = the value to hold constant next. "changed after the replay" only in the dark frame = a race on the constants.
+  "nothing stands out" = the data is the same and the cause is on the GPU side. No flash found while the video shows some = the read-back hides them or the picture is dark later.
+- Checked: syntax against the Vulkan headers, the comparison on made-up frames. NOT run on the phone yet.

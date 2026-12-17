@@ -2602,9 +2602,11 @@ static void shot(vkimg_t *im, uint64_t n) {
 // nx2arm-c3 (black flashes): the frame the game hands over, read back (as shot() does) and measured: the light of a 48x27 grid of its pixels and of 3x3 zones,
 // so a black frame shows whether the game's own picture is black (and where) or the picture is fine and the black comes after. DM_C3_BLACKCHK=0: off.
 // A line [c3black] for a frame much darker than the ones before it (and the two after it), a line [c3luma] every 150 frames
+int c3_fade_want(void); void c3_fade_present(uint64_t n, double light); static double g_c3_light = -1;   // DM_C3_FADELOG (gfx_vk_c3_fade.inc)
 static void c3_black_check(vkimg_t *im, uint64_t n) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_BLACKCHK"); on = e && atoi(e) > 0; }   // (off unless DM_C3_BLACKCHK=1: it waits for the GPU every frame)
-    if (!on || im->samples != 1 || im->d != 1) return;
+    g_c3_light = -1;
+    if ((!on && !c3_fade_want()) || im->samples != 1 || im->d != 1) return;
     if (im->fmt != VK_FORMAT_R8G8B8A8_UNORM && im->fmt != VK_FORMAT_R8G8B8A8_SRGB && im->fmt != VK_FORMAT_B8G8R8A8_UNORM && im->fmt != VK_FORMAT_B8G8R8A8_SRGB && im->fmt != VK_FORMAT_A2B10G10R10_UNORM_PACK32) {
         static int said; if (!said++) VKLOG("[c3black] the presented image's format %d is not read (8-bit RGBA only)", im->fmt); return; }
     void mtl_sub_begin(void); uint64_t mtl_sub_commit(void); int mtl_wait(uint64_t, uint64_t);
@@ -2623,7 +2625,7 @@ static void c3_black_check(vkimg_t *im, uint64_t n) {
         all += l; cnt++; if (l < 6) dark++;
         int k = (gy * 3 / 27) * 3 + gx * 3 / 48; z[k] += l; zn[k]++;
     }
-    all /= cnt; for (int k = 0; k < 9; k++) z[k] /= zn[k] ? zn[k] : 1;
+    all /= cnt; g_c3_light = all; for (int k = 0; k < 9; k++) z[k] /= zn[k] ? zn[k] : 1;
     static double hist[4]; static uint64_t hn; static int lines;
     double before = hn >= 3 ? (hist[(hn - 1) % 4] + hist[(hn - 2) % 4] + hist[(hn - 3) % 4]) / 3 : all;
     if (hn >= 3 && before > 12 && all < before * 0.35 && lines < 1200) { lines++;
@@ -2931,7 +2933,7 @@ uint64_t mtl_present(const tex_t *t, double period, const int crop[4]) {
     if (im->layout != VK_IMAGE_LAYOUT_GENERAL) { undrawn++; return present_enqueue(NULL, NULL, n, period, ready_ns); }   // never drawn into: nothing to show yet
     shown++; atomic_fetch_add(&g_fps_frames, 1); fg_note();
     if (shot_wanted(n)) shot(im, n);
-    c3_black_check(im, n);   // nx2arm-c3
+    c3_black_check(im, n); c3_fade_present(n, g_c3_light);   // nx2arm-c3
     { void vk_pass_dump_poll(uint64_t done); uint64_t vk_fence_done(void); vk_pass_dump_poll(vk_fence_done()); void vk_pass_frame(void); vk_pass_frame(); void vk_tex_sweep(void); vk_tex_sweep(); }
     if (n % 1800 == 0) {   // every ~30 s: the pipeline cache to disk on a thread of its own (an Android app can be killed without any exit path)
         void vk_pipeline_cache_save(void); pthread_t th; pthread_attr_t a; pthread_attr_init(&a); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);

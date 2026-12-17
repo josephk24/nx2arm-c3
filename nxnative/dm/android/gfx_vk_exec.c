@@ -26,6 +26,7 @@ int prog_key(const prog_t *p, unsigned st, uint8_t key[8]);
 #include "gfx_vk_exec_formats.inc"   // formats and enums: NVN to Vulkan
 #include "gfx_vk_exec_pipelines.inc"   // programs and pipelines: creation, the prewarm record, the per-thread build note for crash dumps
 #include "gfx_vk_exec_descriptors.inc"   // descriptors: sets, the descriptor hash, texture and sampler handles
+#include "gfx_vk_c3_fade.inc"   // nx2arm-c3: what a dark frame was drawn with (DM_C3_FADELOG)
 #include "gfx_vk_exec_draws.inc"   // draws: vertex input, index and indirect draws, the BC stand-in draw
 #include "gfx_vk_exec_xfb.inc"   // transform feedback and the geometry-shader split
 #include "gfx_vk_exec_copies.inc"   // copies and clears
