@@ -1857,6 +1857,24 @@ static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) 
         ov_block(cb, SP_MINT, x, yc - th / 2, x + step - hl, yc + th / 2, lit ? 0.60f : 0.15f);   // (c3hudbar4) see-through, as the theme icons
     }
 }
+static float ov_c3_seg(VkCommandBuffer cb, int sp, float x, float y, float h, const char *t, int draw) {   // (c3giro8) digits as a segment display (thin lines), top left at (x, y), h tall; returns the width
+    static const uint8_t SG[10] = {0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f};   // a b c d e f g
+    float w = h * 0.40f, gap = h * 0.10f, lw = fmaxf(1.5f, h * 0.075f), m = lw * 0.9f, hy = h / 2, cx = x;
+    for (const char *q = t; *q; q++) {
+        if (*q >= '0' && *q <= '9') { if (draw) { uint8_t g = SG[*q - '0'];
+                if (g & 1) ov_c3_line(cb, sp, cx + m, y, cx + w - m, y, lw, 1.f);
+                if (g & 2) ov_c3_line(cb, sp, cx + w, y + m, cx + w, y + hy - m, lw, 1.f);
+                if (g & 4) ov_c3_line(cb, sp, cx + w, y + hy + m, cx + w, y + h - m, lw, 1.f);
+                if (g & 8) ov_c3_line(cb, sp, cx + m, y + h, cx + w - m, y + h, lw, 1.f);
+                if (g & 16) ov_c3_line(cb, sp, cx, y + hy + m, cx, y + h - m, lw, 1.f);
+                if (g & 32) ov_c3_line(cb, sp, cx, y + m, cx, y + hy - m, lw, 1.f);
+                if (g & 64) ov_c3_line(cb, sp, cx + m, y + hy, cx + w - m, y + hy, lw, 1.f); }
+            cx += w + gap; }
+        else if (*q == '/') { if (draw) ov_c3_line(cb, SP_GREY, cx + gap, y + h, cx + gap + w * 0.6f, y, lw, 1.f); cx += w * 0.6f + 3 * gap; }
+        else cx += w * 0.5f;
+    }
+    return cx - x - gap;
+}
 static void ov_c3_hud(VkCommandBuffer cb) {
     static int on = -1; static float py = 0.015f;
     if (on < 0) { const char *e = getenv("DM_C3_HUD"); on = !(e && !strcmp(e, "0")); e = getenv("DM_C3_HUD_Y"); if (e && atof(e) > 0) py = (float)atof(e); }
@@ -1879,15 +1897,27 @@ static void ov_c3_hud(VkCommandBuffer cb) {
         static int am = -1; if (am < 0) { const char *e = getenv("DM_C3_HUD_AMMO"); am = !(e && !atoi(e)); }
         int cl, sz, rs, wp;
         if (am && g_ov.gl && dm_c3_ammo && dm_c3_ammo(&cl, &sz, &rs, &wp)) {
+            static int seg = -1; if (seg < 0) { const char *e = getenv("DM_C3_HUD_SEG"); seg = !(e && !atoi(e)); }   // (c3giro8) segment digits; DM_C3_HUD_SEG=0: the counter's font and bullets as before
+            char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
+            int nb = ov_c3_ammo_bullets(nm), low = (sz > 0 && cl * 4 <= sz) || rs <= 0;
+            if (seg) {
+                char a[16], b2[24]; float h = H * 0.036f, ty = ytip + H * 0.010f;
+                if (sz > 0) { snprintf(a, sizeof a, "%d", cl); snprintf(b2, sizeof b2, " / %d", rs); } else { a[0] = 0; snprintf(b2, sizeof b2, "%d", rs); }
+                float wa = ov_c3_seg(cb, 0, 0, 0, h, a, 0), wb = ov_c3_seg(cb, 0, 0, 0, h, b2, 0), x = cx - (wa + wb) / 2;
+                if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
+                ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
+                float by = ty + h + H * 0.012f, lw = fmaxf(1.5f, h * 0.07f);
+                for (int k = 0; k < nb; k++) { float bx = cx + (k - (nb - 1) / 2.f) * H * 0.014f; ov_c3_line(cb, SP_MINT, bx, by, bx, by + H * 0.016f, lw, 1.f); }
+            } else {
             char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
             float kk = H * 0.034f / (float)g_ov.gl, w = ov_fps_len(t, kk), x = cx - w / 2, ty = ytip + H * 0.012f;
-            int set = (sz > 0 && cl * 4 <= sz) || rs <= 0 ? 1 : 0;
+            int set = low ? 1 : 0;
             ov_fps_text(cb, 2, t, x, ty, kk); ov_fps_text(cb, set, t, x, ty, kk);
-            char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
-            float by = ty + (float)g_ov.gl * kk + H * 0.012f; int nb = ov_c3_ammo_bullets(nm);
+            float by = ty + (float)g_ov.gl * kk + H * 0.012f;
             for (int b = 0; b < nb; b++) {   // a bullet: a body and a tip
                 float bw = H * 0.0075f, bx = cx + (b - (nb - 1) / 2.f) * H * 0.022f;
                 ov_c3_glow(cb, SP_WHITE, bx - bw, by + H * 0.008f, bx + bw, by + H * 0.030f, 0.85f, H * 0.0015f); ov_c3_glow(cb, SP_WHITE, bx - bw * 0.55f, by, bx + bw * 0.55f, by + H * 0.008f, 0.85f, H * 0.0015f);
+            }
             }
             int ac = ov_c3_ammo_col(nm);
             if (ac >= 0) {   // the bow: the arrow's kind as a ring round the crosshair
