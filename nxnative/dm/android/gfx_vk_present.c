@@ -1537,6 +1537,26 @@ static float ov_c3_keyR(const ov_theme *t, int i, const ov_ctl *c, float W, floa
 static void ov_c3_poly(VkCommandBuffer cb, int sp, float x, float y, float R, const float *p, int n, float lw, float a) {   // a polyline of n points (in key radii)
     for (int k = 1; k < n; k++) ov_c3_line(cb, sp, x + p[2 * k - 2] * R, y + p[2 * k - 1] * R, x + p[2 * k] * R, y + p[2 * k + 1] * R, lw, a);
 }
+static int ov_c3_ammo_col(const char *nm);   // (below)
+static void ov_c3_fillpoly(VkCommandBuffer cb, int sp, const float *p, int n, float a) {   // (c3giro7) a filled polygon (screen points), in thin rows of blocks
+    float y0 = 1e9f, y1 = -1e9f; for (int k = 0; k < n; k++) { y0 = fminf(y0, p[2 * k + 1]); y1 = fmaxf(y1, p[2 * k + 1]); }
+    float h = fmaxf(1.f, (y1 - y0) / 48.f);
+    for (float y = y0; y < y1; y += h) {
+        float yc = y + h / 2, xs[16]; int m = 0;
+        for (int k = 0; k < n && m < 16; k++) { float ax = p[2 * k], ay = p[2 * k + 1], bx = p[2 * ((k + 1) % n)], by = p[2 * ((k + 1) % n) + 1];
+            if ((ay <= yc && by > yc) || (by <= yc && ay > yc)) xs[m++] = ax + (yc - ay) / (by - ay) * (bx - ax); }
+        for (int u = 1; u < m; u++) for (int v = u; v > 0 && xs[v - 1] > xs[v]; v--) { float t = xs[v]; xs[v] = xs[v - 1]; xs[v - 1] = t; }
+        for (int u = 0; u + 1 < m; u += 2) ov_block(cb, sp, xs[u], y, xs[u + 1], y + h + 0.5f, a);
+    }
+}
+static void ov_c3_arrowhead(VkCommandBuffer cb, int sp, float x, float y, float R, float a) {   // (c3giro7) the weapon menu's arrow: a head pointing up left, two fainter copies trailing
+    static const float hp[22] = {0, -26, 6, -19, 10, -8, 10, 8, 4, 4, 2, 14, -2, 14, -4, 4, -10, 8, -10, -8, -6, -19};
+    static const float off[3][3] = {{-9, 20, 0.3f}, {9, 10, 0.45f}, {0, 0, 1.f}};
+    float sc = R * 0.88f / 38.f, cs = 0.70710678f, sn = -0.70710678f;   // rotated 45 degrees: the tip up left, as the menu's
+    for (int c = 0; c < 3; c++) { float q[22];
+        for (int k = 0; k < 11; k++) { float lx = hp[2 * k] + off[c][0], ly = hp[2 * k + 1] + off[c][1]; q[2 * k] = x + (lx * cs - ly * sn) * sc; q[2 * k + 1] = y + (lx * sn + ly * cs) * sc; }
+        ov_c3_fillpoly(cb, sp, q, 11, a * off[c][2]); }
+}
 static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
     if (!t) return; g_c3_drawedit = edit; if (edit) return;
     const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height, op = dm_overlay_opacity();
@@ -1563,16 +1583,13 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
         } else if (c->btn == DM_BTN_ZR) {   // the fire: a ring in the arrow's colour and its sign; a gun: white with a bullet
             char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
             int ar = strstr(nm, "Arrow") != NULL, ex = strstr(nm, "ExplosiveArrow") || strstr(nm, "Thermite"), el = strstr(nm, "ElectricArrow") != NULL, ab = strstr(nm, "AirBurstArrow") != NULL;
-            int col = !ar ? SP_WHITE : ex ? SP_AMBER : el ? SP_BLUE : ab ? SP_VIOLET : SP_GREEN;   // (c3giro6) the normal arrow green, as the crosshair's arcs
+            int col = !ar ? SP_WHITE : ov_c3_ammo_col(nm); (void)ex; (void)el; (void)ab;   // (c3giro7) the crosshair arcs' colour
             float rr = R * 0.92f * (pr ? 1.06f : 1.f), d = fmaxf(1.5f, R * 0.045f), lw = fmaxf(2.f, R * 0.09f);
             for (int k = 0; k < 48; k++) { float an = (float)k * 6.2831853f / 48.f; ov_block(cb, SP_WHITE, b[0] + rr * cosf(an) - d, b[1] + rr * sinf(an) - d, b[0] + rr * cosf(an) + d, b[1] + rr * sinf(an) + d, a); }
             if (!ar) {   // a bullet: the case and the tip
                 float bw = R * 0.13f; ov_block(cb, col, b[0] - bw, b[1] - R * 0.08f, b[0] + bw, b[1] + R * 0.42f, a);
                 ov_block(cb, col, b[0] - bw * 0.7f, b[1] - R * 0.28f, b[0] + bw * 0.7f, b[1] - R * 0.12f, a); ov_block(cb, col, b[0] - bw * 0.35f, b[1] - R * 0.40f, b[0] + bw * 0.35f, b[1] - R * 0.28f, a);
-            } else {   // (c3giro5) the bow: an arrowhead in the arrow's colour (normal green, explosive amber, electric blue, air burst violet)
-                static const float h1[] = {-.34f, .20f, 0, -.34f, .34f, .20f}, h2[] = {-.34f, .20f, 0, .02f, .34f, .20f}, sh[] = {0, .02f, 0, .48f};
-                ov_c3_poly(cb, col, b[0], b[1], R, h1, 3, lw * 1.2f, a); ov_c3_poly(cb, col, b[0], b[1], R, h2, 3, lw * 1.2f, a); ov_c3_poly(cb, col, b[0], b[1], R, sh, 2, lw, a);
-            }
+            } else ov_c3_arrowhead(cb, col, b[0], b[1], R, a);   // (c3giro7) the weapon menu's arrow, in the arrow's colour
         }
     }
 }
