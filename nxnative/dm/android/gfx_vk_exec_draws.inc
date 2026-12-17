@@ -406,7 +406,7 @@ static int prepare_draw(int prim, int indexed) {
         if (!(dbg_draw() & 2) && b < 17) { int fresh = bc_fresh(); if (fresh || g_bc.vb[b] != buf || g_bc.vo[b] != off) { vkCmdBindVertexBuffers(cb, b, 1, &buf, &off); g_bc.vb[b] = buf; g_bc.vo[b] = off; } }
     }
     (void)indexed;
-    if (c3f_on()) c3f_note(k.key[0], k.raster_discard ? 0 : k.key[1], fnv(1469598103934665603ull, &k, sizeof k));   // nx2arm-c3: DM_C3_FADELOG
+    if (c3f_on()) { c3f_note(k.key[0], k.raster_discard ? 0 : k.key[1], fnv(1469598103934665603ull, &k, sizeof k)); c3f_bound((uint64_t)p, sets, nsets, dall, ndofs); }   // nx2arm-c3: DM_C3_FADELOG
     return 1;
 }
 // quads without an index buffer: one buffer of 0 1 2 0 2 3, 4 5 6 4 6 7, ... for up to QUAD_MAX quads (more are drawn as the first QUAD_MAX)

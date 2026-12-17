@@ -152,8 +152,10 @@ static void driver_row(void) {
 }
 
 static void zc_coherent_init(void);   // gfx_vk_zc_coherent.inc
+void c3_drv_init(void) __attribute__((weak));   // gfx_vk_c3_drv.c
 void vk_init(void) {
     static int done; if (done) return; done = 1;
+    if (c3_drv_init) c3_drv_init();   // nx2arm-c3 (DM_C3_DRVTEST): before the driver is loaded
     // DM_VK_DRIVER=<library>: a Vulkan driver the APK carries (Mesa's Turnip for Adreno; porter --vulkan-driver), loaded through libadrenotools (BSD-2-Clause), which the
     // APK carries beside it with its hook libraries: a second copy of the system's loader in a linker namespace of its own, whose driver is this library. The loader keeps
     // making the surface and the swapchain, which Turnip on Android has none of (the platform loader makes them over VK_ANDROID_native_buffer). TOTKDroid, a port of Tears
@@ -2015,6 +2017,7 @@ static uint64_t gpu_ticks(void) { uint64_t g = guest_ns(); if (!g) { struct time
 // GPU time per NVN frame (the sum of its submissions' timestamp spans), for the timing line's GPU column: the frame a submission belongs to is the one being replayed
 static uint64_t g_cur_frame, g_frame_gpu[64], g_frame_gpu_of[64];
 void mtl_set_frame(uint64_t f) { __atomic_store_n(&g_cur_frame, f, __ATOMIC_RELAXED); }
+uint64_t vk_cur_frame(void) { return __atomic_load_n(&g_cur_frame, __ATOMIC_RELAXED); }   // nx2arm-c3: gfx_vk_c3_fade.inc
 double mtl_gpu_ms(uint64_t f) { return g_frame_gpu_of[f % 64] == f + 1 ? g_frame_gpu[f % 64] / 1e6 : -1; }
 double vk_gpu_ms_recent(void) {   // the latest finished frame's GPU time among the last 8 (-1: none known)
     uint64_t f = __atomic_load_n(&g_cur_frame, __ATOMIC_RELAXED);

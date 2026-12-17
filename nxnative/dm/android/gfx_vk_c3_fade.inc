@@ -14,8 +14,8 @@
 enum { C3F_DRAWS = 96, C3F_RING = 6, C3F_RNG = 8, C3F_WORDS = 64, C3F_TEX = 8, C3F_DYN = 28, C3F_EVENTS = 40, C3F_PEND = C3F_DRAWS * C3F_RNG, C3F_VTX = 6, C3F_IDX = 7 };
 typedef struct { int st, reg; uint64_t addr; uint32_t nw, late, bad, bk, bg; const void *g; uint64_t ep; uint32_t w[C3F_WORDS]; } c3f_rng;   // st: 0 / 1 the vertex / fragment stage's constants, C3F_VTX, C3F_IDX; g: the GPU's copy, made in submission ep; bk, bg: the first other word, and what the GPU read
 typedef struct { int st, slot, id, samp; unsigned w, h; } c3f_tex;
-typedef struct { uint64_t vs, fs, state; int occ, nr, nt, pass; float vp[4]; uint32_t x[C3F_DYN]; c3f_rng r[C3F_RNG]; c3f_tex t[C3F_TEX]; } c3f_draw;
-typedef struct { uint64_t n; double light; int nd; c3f_draw *d; } c3f_frame;
+typedef struct { uint64_t vs, fs, state; int occ, nr, nt, pass, video; float vp[4]; uint32_t x[C3F_DYN], pipe, set[2], ndofs, dofs[8]; c3f_rng r[C3F_RNG]; c3f_tex t[C3F_TEX]; } c3f_draw;   // video: it samples a menu video's three planes; pipe, set, dofs: what was bound in Vulkan (c3f_bound)
+typedef struct { uint64_t n, gf; double light; int nd, passes; c3f_draw *d; } c3f_frame;   // gf: the frame's number for its GPU time (mtl_gpu_ms)
 static const struct { const char *name; int flt; } C3F_DYN_NAME[C3F_DYN] = {{"scissor x", 0}, {"scissor y", 0}, {"scissor w", 0}, {"scissor h", 0}, {"stencil ref front", 0}, {"stencil ref back", 0},
     {"stencil mask front", 0}, {"stencil mask back", 0}, {"stencil write mask front", 0}, {"stencil write mask back", 0}, {"blend constant r", 1}, {"blend constant g", 1}, {"blend constant b", 1},
     {"blend constant a", 1}, {"depth near", 1}, {"depth far", 1}, {"depth bias units", 1}, {"depth bias factor", 1}, {"depth bias clamp", 1}, {"pass width", 0}, {"pass height", 0}, {"primitive restart", 0},
@@ -23,12 +23,13 @@ static const struct { const char *name; int flt; } C3F_DYN_NAME[C3F_DYN] = {{"sc
 void vk_ubd_read(uint64_t a, uint64_t n, uint8_t *dst);   // gfx_vk_core.c
 static c3f_frame g_c3f[C3F_RING]; static int g_c3f_at, g_c3f_events, g_c3f_big;   // big: the last present had too many draws; only counted until a screen of few comes back
 static c3f_rng *g_c3f_pend[C3F_PEND]; static c3f_draw *g_c3f_last; static uint64_t g_c3f_ranges, g_c3f_bad, g_c3f_late; static int g_c3f_badlines;
+static int c3t_busy(void);   // gfx_vk_c3_drvtest.inc
 static int c3f_on(void) {
     static int on = -1;
     if (on < 0) { const char *e = getenv("DM_C3_FADELOG"); on = e ? atoi(e) > 0 : C3_FADELOG_DEFAULT;
         for (int i = 0; on && i < C3F_RING; i++) if (!(g_c3f[i].d = calloc(C3F_DRAWS, sizeof(c3f_draw)))) on = 0;
         if (on) VKLOG("[c3fade] on: flashes are looked for in screens of up to %d draws", C3F_DRAWS); }
-    return on && g_c3f_events < C3F_EVENTS;
+    return on && (g_c3f_events < C3F_EVENTS || c3t_busy());
 }
 static c3f_rng *c3f_take(c3f_draw *d, int st, int reg, uint64_t a, uint64_t size) {   // the CPU's bytes now (the replay), the GPU's when the pass ends
     uint32_t by = size > C3F_WORDS * 4 ? C3F_WORDS * 4 : (uint32_t)size & ~3u; if (d->nr >= C3F_RNG || !by || !a) return NULL;
@@ -41,7 +42,7 @@ static void c3f_note(uint64_t vs, uint64_t fs, uint64_t state) {   // a draw abo
     g_c3f_last = NULL; if (!c3f_on()) return;
     c3f_frame *f = &g_c3f[g_c3f_at]; if (f->nd >= C3F_DRAWS) { f->nd = C3F_DRAWS + 1; return; }   // too many: not such a screen
     if (g_c3f_big) { f->nd++; return; }
-    c3f_draw *d = &f->d[f->nd]; d->vs = vs; d->fs = fs; d->state = state; d->occ = d->nr = d->nt = 0; d->pass = g_sub_pass - 1; memcpy(d->vp, S.vp[0], sizeof d->vp); memset(d->x, 0, sizeof d->x);
+    c3f_draw *d = &f->d[f->nd]; d->vs = vs; d->fs = fs; d->state = state; d->occ = d->nr = d->nt = d->video = 0; d->pipe = d->set[0] = d->set[1] = d->ndofs = 0; d->pass = g_sub_pass - 1; memcpy(d->vp, S.vp[0], sizeof d->vp); memset(d->x, 0, sizeof d->x);
     for (int i = 0; i < f->nd; i++) d->occ += f->d[i].vs == vs && f->d[i].fs == fs;
     f->nd++; g_c3f_last = d;
     VkRect2D sc = scissor_rect(); int32_t x[14] = {sc.offset.x, sc.offset.y, (int32_t)sc.extent.width, (int32_t)sc.extent.height, S.sref[0], S.sref[1], S.smask[0], S.smask[1], S.swmask[0], S.swmask[1]};
@@ -54,7 +55,13 @@ static void c3f_note(uint64_t vs, uint64_t fs, uint64_t state) {   // a draw abo
                 uint64_t h = vk_tex_slot_handle(S.tex[st], S.img[st], (unsigned)b->reg); int tid = (int)(h & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL;
                 c3f_tex *o = &d->t[d->nt++]; *o = (c3f_tex){st, b->reg, tid, (int)(h >> 20 & 0xfff), 0, 0};
                 if (tid && vk_tex_by_id(tid, &v, &t) && t) { o->w = (unsigned)t->d.width; o->h = (unsigned)t->d.height; }
+                d->video += (o->w == 1280 && o->h == 720) || (o->w == 640 && o->h == 360);
             } } }
+    d->video = d->video >= 3;
+}
+static void c3f_bound(uint64_t pipe, const VkDescriptorSet *sets, int nsets, const uint32_t *dofs, uint32_t ndofs) {   // the draw just noted: its pipeline, sets and dynamic offsets
+    c3f_draw *d = g_c3f_last; if (!d) return;
+    d->pipe = (uint32_t)pipe; for (int i = 0; i < 2 && i < nsets; i++) d->set[i] = (uint32_t)(uint64_t)sets[i]; d->ndofs = ndofs < 8 ? ndofs : 8; memcpy(d->dofs, dofs, d->ndofs * sizeof *dofs);
 }
 static void c3f_geom(uint32_t count, uint32_t inst, int32_t first, uint64_t ibuf, uint32_t isz) {   // the draw just noted: its indices and the vertices they name (the first ones)
     c3f_draw *d = g_c3f_last; g_c3f_last = NULL; if (!d) return;
@@ -113,9 +120,8 @@ static void c3f_report(const c3f_frame *a, const c3f_frame *x, const c3f_frame *
     VKLOG("[c3fade] flash %d: presents %llu>%llu>%llu, light %.1f>%.1f>%.1f, draws %d>%d>%d", g_c3f_events, (unsigned long long)a->n, (unsigned long long)x->n, (unsigned long long)c->n, a->light, x->light, c->light, a->nd, x->nd, c->nd);
     for (int i = 0; i < a->nd; i++) if (!c3f_same(x, &a->d[i])) { odd++; VKLOG("[c3fade]   draw %d vs %016llx fs %016llx of the frame before is MISSING", i, (unsigned long long)a->d[i].vs, (unsigned long long)a->d[i].fs); }
     for (int i = 0; i < x->nd; i++) {
-        const c3f_draw *d = &x->d[i], *p = c3f_same(a, d), *q = c3f_same(c, d); char who[96]; int video = 0;
-        for (int j = 0; j < d->nt; j++) video |= (d->t[j].w == 1280 && d->t[j].h == 720) || (d->t[j].w == 640 && d->t[j].h == 360);
-        snprintf(who, sizeof who, "%sdraw %d vs %016llx fs %016llx", video ? "VIDEO " : "", i, (unsigned long long)d->vs, (unsigned long long)d->fs);
+        const c3f_draw *d = &x->d[i], *p = c3f_same(a, d), *q = c3f_same(c, d); char who[96];
+        snprintf(who, sizeof who, "%sdraw %d vs %016llx fs %016llx", d->video ? "VIDEO " : "", i, (unsigned long long)d->vs, (unsigned long long)d->fs);
         for (int j = 0; j < d->nr; j++) { const c3f_rng *r = &d->r[j];
             if (r->bad) { odd++; VKLOG("[c3fade]   %s: %s: the GPU READ OTHER BYTES than the game wrote (%u words of %u, from +%u)", who, c3f_what(r, nm, sizeof nm), r->bad, r->nw, r->bk * 4); }
             if (r->late) { odd++; VKLOG("[c3fade]   %s: %s: written again before the GPU was done (%u words)", who, c3f_what(r, nm, sizeof nm), r->late); } }
@@ -133,9 +139,12 @@ static void c3f_report(const c3f_frame *a, const c3f_frame *x, const c3f_frame *
     }
     if (!odd) VKLOG("[c3fade]   nothing stands out in the dark frame: the same constants (first 48 bytes), vertices, indices, textures and state, and the GPU read them as written");
 }
+#include "gfx_vk_c3_drvtest.inc"   // DM_C3_DRVTEST: the driver's modes compared on the menu
+uint64_t vk_cur_frame(void) __attribute__((weak));   // gfx_vk_core.c
 void c3_fade_present(uint64_t n, double light) {   // the present's end, its picture measured (light < 0: not read)
     if (!c3f_on()) return;
     c3f_frame *f = &g_c3f[g_c3f_at]; int ok = !g_c3f_big && f->nd > 0 && f->nd <= C3F_DRAWS; f->n = ok ? n : 0; f->light = ok ? light : -1;
+    static uint64_t passes; f->passes = (int)(g_vkst.passes - passes); passes = g_vkst.passes; f->gf = vk_cur_frame ? vk_cur_frame() : 0;
     uint32_t now[C3F_WORDS];
     if (f->light >= 0) for (int i = 0; i < f->nd; i++) for (int j = 0; j < f->d[i].nr; j++) { c3f_rng *r = &f->d[i].r[j];
         vkpool_t *p = vk_pool_of(r->addr, 1); if (!p || r->addr + r->nw * 4u > p->hi) continue;
@@ -143,7 +152,8 @@ void c3_fade_present(uint64_t n, double light) {   // the present's end, its pic
     // judged two presents later: x dark, a before it, c the first light one after
     const c3f_frame *c2 = f, *c1 = &g_c3f[(g_c3f_at + C3F_RING - 1) % C3F_RING], *x = &g_c3f[(g_c3f_at + C3F_RING - 2) % C3F_RING], *a = &g_c3f[(g_c3f_at + C3F_RING - 3) % C3F_RING];
     if (n > 3 && a->n == n - 3 && x->n == n - 2 && c1->n == n - 1 && a->light > 8 && x->light >= 0 && c1->light >= 0 && c2->light >= 0) {
-        double lim = x->light / 0.95; if (a->light > lim && (c1->light > lim || c2->light > lim)) c3f_report(a, x, c1->light > lim ? c1 : c2); }
+        double lim = x->light / 0.95; if (a->light > lim && (c1->light > lim || c2->light > lim) && !g_c3t.turn && g_c3f_events < C3F_EVENTS) c3f_report(a, x, c1->light > lim ? c1 : c2); }
+    c3t_step(n, f, x);
     static double sum; static int k; static uint64_t watched;
     if (f->light >= 0) { sum += f->light; watched++; if (++k == 150) { VKLOG("[c3fade] up to present %llu: %llu presents watched (average light %.1f in the last 150), flashes %d; of %llu pieces of data the GPU read, %llu were not what the game had written, %llu were written again too early",
         (unsigned long long)n, (unsigned long long)watched, sum / k, g_c3f_events, (unsigned long long)g_c3f_ranges, (unsigned long long)g_c3f_bad, (unsigned long long)g_c3f_late); sum = 0; k = 0; } }

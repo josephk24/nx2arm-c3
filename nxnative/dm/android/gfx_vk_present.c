@@ -2602,7 +2602,7 @@ static void shot(vkimg_t *im, uint64_t n) {
 // nx2arm-c3 (black flashes): the frame the game hands over, read back (as shot() does) and measured: the light of a 48x27 grid of its pixels and of 3x3 zones,
 // so a black frame shows whether the game's own picture is black (and where) or the picture is fine and the black comes after. DM_C3_BLACKCHK=0: off.
 // A line [c3black] for a frame much darker than the ones before it (and the two after it), a line [c3luma] every 150 frames
-int c3_fade_want(void) __attribute__((weak)); void c3_fade_present(uint64_t n, double light) __attribute__((weak)); void c3_fade_measure(void) __attribute__((weak)); static double g_c3_light = -1;   // DM_C3_FADELOG (gfx_vk_c3_fade.inc; weak: a patch may carry this file alone)
+int c3_fade_want(void) __attribute__((weak)); void c3_fade_present(uint64_t n, double light) __attribute__((weak)); void c3_fade_measure(void) __attribute__((weak)); int c3_fade_hide(void) __attribute__((weak)); static double g_c3_light = -1;   // DM_C3_FADELOG (gfx_vk_c3_fade.inc; weak: a patch may carry this file alone)
 static void c3_black_check(vkimg_t *im, uint64_t n) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_BLACKCHK"); on = e && atoi(e) > 0; }   // (off unless DM_C3_BLACKCHK=1: it waits for the GPU every frame)
     g_c3_light = -1;
@@ -2947,6 +2947,7 @@ uint64_t mtl_present(const tex_t *t, double period, const int crop[4]) {
         void dm_vi_layer_crop(int c[4]); dm_vi_layer_crop(vcrop);
         if (vcrop[2] > 0 && vcrop[3] > 0 && vcrop[0] + vcrop[2] <= (int)im->w && vcrop[1] + vcrop[3] <= (int)im->h) crop = vcrop;
     }
+    if (c3_fade_hide && c3_fade_hide()) { im = NULL; crop = NULL; }   // nx2arm-c3 (DM_C3_DRVTEST): a dark present of a mode under test is not shown, the last picture stays up
     return present_enqueue(im, crop, n, period, ready_ns);
 }
 // OpenGL ES games (gl_android.c): their frames are AHardwareBuffers the device's GL driver drew, imported as images and shown as an NVN window texture is

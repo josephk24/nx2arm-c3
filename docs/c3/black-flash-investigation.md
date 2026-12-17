@@ -70,9 +70,9 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   (mean, darkest and brightest of 576 samples equal). The "black decoded frame" idea of log 104426 is WRONG; `DM_C3_VIDHOLD` and the plane measures are removed.
 - The game makes the same NVN calls in a dark frame as in its neighbours (558 / 573 / 587 calls, the difference is the video copies). Constants come from CPU writes into mapped
   pools (no UpdateUniformBuffer), not rewritten before the GPU is done.
-- So one draw of about 34 fails at random, with the same CPU-side data. Which one fails differs (video or glass); a failing text draw would be too small to count.
+- So one draw of about 34 fails with the same CPU-side data. Which one fails differs (video or glass); a failing text draw would be too small to count. ("At random", written here first, is WRONG: see log 111522.)
 
-## Lead: the GPU may not see what is still in the CPU's caches (patch-c3cache1)
+## Lead, DEAD (log 111522): the GPU may not see what is still in the CPU's caches (patch-c3cache1)
 - Pools are zero-copy: one memory, cached for the CPU (this phone: 39.8 GB/s reads). `zc_flush` (clean the CPU cache before each submission) is on for Mali only; the note "coherent on Adreno"
   comes from one tablet with an Adreno 830 (probes/vkzc.c, RESEARCH.md).
 - Turnip imports a dma-buf with KGSL flags 0 (Mesa tu_kgsl.c kgsl_bo_init_dmabuf): no cache mode and no IOCOHERENT asked. If the kernel then maps it non-coherent, the GPU reads what memory
@@ -87,4 +87,30 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   `gfx_vk_present.c`; `gfx_vk_exec.c` and `gfx_vk_exec_copies.inc` are back as of bb9c12b. `gfx_vk_present.c` may travel alone in a patch again (its c3_fade_* calls are weak).
 - Way back: patch-c3cache0 (two files, both defaults 0). patch-c3fade0 and patch-c3video0 do not fit any more.
 - Checked here: the hook on a real library with a read-only GOT (tests/test_vk_ioctl_hook.py), the measure against a simulated kernel and GPU in 8 cases, the log on made-up frames, the
-  Vulkan test suite as before. NOT run on the phone yet.
+  Vulkan test suite as before. Run on the phone: log 111522, below.
+
+## 2026-12-17, log 111522 (patch-c3cache1): the cache lead is dead, and the flashes are NOT random
+- `[zcc] 1.`: the driver asks no flag, the kernel gives 0x8c140080 (IO-coherent): 0 of 8192 lines stale, 0 of 4096 after 8 ms. In the watched screens the GPU read 206,299 pieces of data
+  (constants, vertices, indices): 0 were not what the game had written, 0 were written again too early. Nothing to fix there; `ZCC_DEFAULT` is 0 again.
+- After a level the dark presents of two runs fall at the same offsets with the same light, though the menu opened at present 3164 in one (104426) and 1890 in the other (111522):
+  `+0 +4 +8 +10 +14 +20 +26 +39 +49 +62` in both (104426 ends there), then `+91 +98 +114 +116 +121 +133 +136 +144 +147 +149` in 111522: 20 in the first 150 presents.
+- The light tells which draw is lost. Once the menu has faded in: 59 all there, 53 the wet glass missing, 10 the jungle missing, 1.5 both. Before the glass starts (the first 30 presents or so) 1.5 = the jungle missing.
+- So no race, no other process, no heat: those do not repeat to the present. Nothing points at an effect of the game's own either: it makes the same calls with the same data, the video planes were right (104906),
+  and in flash 9 of 104426 not one word of the jungle draw's 128 bytes of constants stood out.
+  Every watched present is read back with the GPU idle, so frames do not overlap either.
+- The same menu has no flash at all before the level (250 presents of 104426), and the start screen has one at present 13 or none, or four in 250 (104906): what decides it seems to depend on what came before.
+
+## Lead: the driver's own choice per pass (patch-c3modi1)
+- What is left is state a draw's inputs do not show. Turnip keeps two: for each render pass it picks tile memory (gmem, with a binning pass that decides which draws touch which tile) or
+  plain memory (sysmem) from what the same pass did before (`tu_autotune`), and it keeps a low-resolution depth (LRZ) that rejects draws. A lost draw makes the pass look lighter, the next
+  choice flips back: single dark frames, the same in every run, and the old finding here (one dark frame every 6 presents, always the same ring image, every 2nd visit) would be that loop.
+  Every driver tried that ran the game was a Turnip. NOT proven.
+- `TU_DEBUG=sysmem` was tried before ("inconsistent results"), but judged by eye and with nothing to compare; `nolrz` never was. Now there is a measure: 20 flashes in 150 presents after a level.
+- patch-c3modi1 (`DM_C3_DRVTEST`, `gfx_vk_c3_drv.c` + `gfx_vk_c3_drvtest.inc`): Turnip re-reads its flags from a file while it runs (`TU_DEBUG_FILE`, Mesa docs/drivers/freedreno.rst), so one run compares the modes:
+  the game as always, loading screens in `sysmem`, the menu's first 150 presents in `sysmem,nolrz`, then 10 modes of 60 presents each, twice (dark presents are not shown meanwhile), then `sysmem,nolrz` for good.
+  About a minute in the menu.
+- How to read it: `[c3mode]` a line per turn (flashes, the light of each present, GPU time). Opening clean = the lead is right, and the turns say which part (gmem against gmem,nobin, nolrz, ...): then keep the
+  cheapest cure, in the menu or everywhere. Opening with the same 20 = the driver's modes do not matter: compare dark and good presents in `[c3vd]` (addresses, offsets, sets, pipeline of the two videos' draws).
+  `[c3drv]` = what the driver says and which switches its library knows; a driver without `TU_DEBUG_FILE` stays in `sysmem` for the whole run, the game included.
+- Way back: patch-c3modi0 (two files, both switches off).
+- Checked here: the turns against a made-up driver that watches the file, in 5 cases (gmem at fault, every gmem frame lost, modes without effect, a driver that does not listen); the Vulkan test suite as before. NOT run on the phone yet.
