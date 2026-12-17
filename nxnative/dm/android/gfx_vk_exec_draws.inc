@@ -141,6 +141,7 @@ static void texbind(const pkey *k) {
         }
     }
 }
+static int g_c3_dc = -1, g_c3_df = -1; static unsigned g_c3_db;   // nx2arm-c3 (c3maplog4): the draw being prepared: its vertex / index count and first (set by draw and draw_idx)
 static int prepare_draw(int prim, int indexed) {
     // DM_VK_CB_DRAWS (read every submission, default 128, 0 = never): the replay is cut every that many draws and what is recorded goes to the GPU at once
     // (vk_cmd_split), so the GPU works on the frame while the rest is replayed instead of after all of it: NEO's Scramble Crossing 36.7 → 15.7 ms a frame
@@ -377,7 +378,7 @@ static int prepare_draw(int prim, int indexed) {
             unsigned long long fr = (unsigned long long)g_tex_frame;
             if (lg && fr != fr0) { if (strcmp(cur, prev) && nl < 600) { nl++; LOG("[c3hs] F%llu map pair draws: %s(shifted: d%d)", fr0, cur[0] ? cur : "none", hsel); } memcpy(prev, cur, sizeof prev); cur[0] = 0; co = 0; fr0 = fr; }
             if (lg && co < 360) {   // (c3maplog3) the draw's index in its pass and the sizes of the textures it samples (the pass number left out: it moves every frame)
-                co += snprintf(cur + co, sizeof cur - (size_t)co, "[d%d", (int)g_pass_draws - 1);
+                co += snprintf(cur + co, sizeof cur - (size_t)co, "[d%d n%d f%d i%x", (int)g_pass_draws - 1, g_c3_dc, g_c3_df, g_c3_db);
                 for (int st = 0, nt = 0; st < 3 && nt < 3; st++) { if (!S.sh[st] || (st == 1 && k.raster_discard)) continue;
                     for (int slot = 0; slot < 64 && nt < 3 && co < 380; slot++) { uint64_t h = vk_tex_slot_handle(S.tex[st], S.img[st], (unsigned)slot); if (!h) continue;
                         int tid = (int)(h & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL; int ok = tid && vk_tex_by_id(tid, &v, &t) && t != NULL; nt++;
