@@ -1676,6 +1676,27 @@ static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, flo
         ov_block(cb, SP_ACCENT, xt - (s > 0 ? 0.0f : H * 0.006f), yt + th * 0.6f, xt + (s > 0 ? H * 0.006f : 0.0f), yt + th + pad + ln, 0.30f);
     }
 }
+static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar1) the suit's energy as the loading screen's bar: the gear in the middle,
+    // the ticks on both sides (one bar, filling left to right; the empty ones fading), between the loading title's brackets
+    float cx = W * 0.5f, yc = H * 0.057f, th = H * 0.037f, half = H * 0.213f, gap = H * 0.051f; enum { N = 13 };
+    float step = half / N, tw = step * 0.55f;
+    for (int k = 0; k < 2 * N; k++) {
+        float x = k < N ? cx - gap - half + k * step : cx + gap + (k - N) * step;
+        int lit = (float)k < frac * 2 * N;
+        if (lit) { ov_block(cb, c, x, yc - th / 2, x + tw, yc + th / 2, 0.95f); if (c == SP_WHITE) ov_block(cb, SP_ACCENT, x, yc - th / 2, x + tw, yc + th / 2, 0.14f); }
+        else { float t = (2 * N - frac * 2 * N) > 0 ? ((float)k - frac * 2 * N) / (2 * N - frac * 2 * N) : 1.f; ov_block(cb, SP_WHITE, x, yc - th / 2, x + tw, yc + th / 2, 0.50f - 0.32f * t); }
+    }
+    for (int sd = -1; sd <= 1; sd += 2) {   // the brackets: a chevron with short ends, pointing outward (like the loading title's)
+        float xp = cx + sd * (gap + half + H * 0.022f), bh = H * 0.067f, dx = H * 0.016f, lw = H * 0.0085f, xe = xp - sd * dx;   // xp: the point, xe: the ends
+        for (int i = 0; i <= 24; i++) {
+            float t = (float)i / 24, y = yc - bh / 2 + t * bh, x = t < 0.5f ? xe + (xp - xe) * (t / 0.5f) : xp + (xe - xp) * ((t - 0.5f) / 0.5f);
+            if (t < 0.12f || t > 0.88f) x = xe;   // the short straight ends
+            ov_block(cb, SP_WHITE, x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2, 0.92f);
+        }
+        ov_block(cb, SP_WHITE, fminf(xe, xe - sd * dx * 0.6f), yc - bh / 2 - lw / 2, fmaxf(xe, xe - sd * dx * 0.6f), yc - bh / 2 + lw / 2, 0.92f);
+        ov_block(cb, SP_WHITE, fminf(xe, xe - sd * dx * 0.6f), yc + bh / 2 - lw / 2, fmaxf(xe, xe - sd * dx * 0.6f), yc + bh / 2 + lw / 2, 0.92f);
+    }
+}
 static void ov_c3_hud(VkCommandBuffer cb) {
     static int on = -1; static float py = 0.015f;
     if (on < 0) { const char *e = getenv("DM_C3_HUD"); on = !(e && !strcmp(e, "0")); e = getenv("DM_C3_HUD_Y"); if (e && atof(e) > 0) py = (float)atof(e); }
@@ -1689,7 +1710,9 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     int hp = dm_c3_hp(), en = dm_c3_energy ? dm_c3_energy() : -1, su = dm_c3_suit ? dm_c3_suit() : -1;
     static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
     if (hpon && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
-    if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
+    static int fl2 = -1; if (fl2 < 0) { const char *e = getenv("DM_C3_HUD_FLAT"); fl2 = !(e && !atoi(e)); }
+    if (en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
+    else if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
     {   // ammo under the centre, red when the clip is nearly empty
         static int am = -1; if (am < 0) { const char *e = getenv("DM_C3_HUD_AMMO"); am = !(e && !atoi(e)); }
         int cl, sz, rs, wp;
