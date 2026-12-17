@@ -370,6 +370,14 @@ static int prepare_draw(int prim, int indexed) {
         // top left corner and then moved dx, dy pixels of the pass (viewport and scissor changed); a draw index limits it to that draw of the pass)
         static int hs = -1, hsel = -1; static unsigned hk0, hk1; static float hdx, hdy, hsc = 1.0f;
         if (hs < 0) { const char *e = getenv("DM_C3_HUDSHIFT"); int n = e ? sscanf(e, "%x,%x,%f,%f,%d,%f", &hk0, &hk1, &hdx, &hdy, &hsel, &hsc) : 0; hs = n >= 4; if (n < 5) hsel = -1; if (n < 6 || hsc <= 0.05f) hsc = 1.0f; }
+        if (hs && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1) {   // (c3maplog2, diagnostic) the minimap's shader pair: per frame, which draws of their pass use it and where;
+            // a line each time that changes from one frame to the next (DM_C3_HSLOG=0 off): to see why the minimap at times moves elsewhere or stays put
+            static int lg = -1, nl; static unsigned long long fr0 = ~0ull; static char cur[400], prev[400]; static int co;
+            if (lg < 0) { const char *e = getenv("DM_C3_HSLOG"); lg = !(e && !atoi(e)); }
+            unsigned long long fr = (unsigned long long)g_tex_frame;
+            if (lg && fr != fr0) { if (strcmp(cur, prev) && nl < 600) { nl++; LOG("[c3hs] F%llu map draws: %s", fr0, cur[0] ? cur : "none"); } memcpy(prev, cur, sizeof prev); cur[0] = 0; co = 0; fr0 = fr; }
+            if (lg && co < 360) co += snprintf(cur + co, sizeof cur - (size_t)co, "[pass %d d%d %ux%u vp %.0f,%.0f,%.0f,%.0f] ", g_sub_pass - 1, (int)g_pass_draws - 1, (unsigned)S.pass_w, (unsigned)S.pass_h, (double)S.vp[0][0], (double)S.vp[0][1], (double)S.vp[0][2], (double)S.vp[0][3]);
+        }
         int dm_c3_hudpos(void) __attribute__((weak));
         if (hs && !(dm_c3_hudpos && dm_c3_hudpos() == 1) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hsel < 0 || (int)g_pass_draws - 1 == hsel)) {
             c3hs = 1; c3ox = S.vp[0][0]; c3oy = S.vp[0][1]; c3ow = S.vp[0][2]; c3oh = S.vp[0][3]; c3osc = S.sc_set;
