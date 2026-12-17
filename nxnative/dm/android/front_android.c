@@ -746,7 +746,15 @@ JNIEXPORT jfloatArray JNICALL Java_org_nx2a_ExternalActivity_externalOverlay(JNI
 }
 static int g_ptr_ctl[32];   // pointer id → control index + 1 (0 = the touch screen)
 static float g_ptr_origin[32][2];
+int dm_c3_tab_on(void) {   // nx2arm-c3 (c3tab1): in play, with our flat HUD and no health bar (DM_C3_TAB=0 off): the tab at the top centre is the menu button
+    static int on = -1;
+    if (on < 0) { const char *e = getenv("DM_C3_TAB"), *h = getenv("DM_C3_HUD"), *f = getenv("DM_C3_HUD_FLAT"), *p = getenv("DM_C3_HUD_HP");
+        on = !(e && !atoi(e)) && !(h && !strcmp(h, "0")) && !(f && !atoi(f)) && !(p && atoi(p)); }
+    return on && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
+}
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
+    if (dm_c3_tab_on() && dm_overlay_visible()) { float r[4]; ov_c3_tab_rect(W, H, r);   // (c3tab1) a touch on the tab: the menu button
+        if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3] + H * 0.02f) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && !ov_off(&OV_CTLS[i])) return i; }
     int best = -1, vis = atomic_load(&g_edit) ? 1 : dm_overlay_visible(), shown = vis == 1; float bd = 1e9f;
     if (!vis) return -1;   // no overlay: every touch is the game's
     for (int i = 0; i < OV_N; i++) {

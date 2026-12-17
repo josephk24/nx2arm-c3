@@ -474,7 +474,9 @@ enum { OVE_SMALLER, OVE_BIGGER, OVE_RESET, OVE_CANCEL, OVE_SAVE, OVE_GRID, OVE_H
 #define OVE_GRID_ROWS 20   // Snap to grid's rows; its cells are square
 #define OVE_SCALE_MIN 0.5f   // a control's size factor
 #define OVE_SCALE_MAX 2.0f
-int dm_overlay_ed_low(void) __attribute__((weak));   // nx2arm-c3 (c3edlow1): the chosen control sits under the toolbar's place, so the toolbar goes to the bottom
+int dm_overlay_ed_low(void) __attribute__((weak));
+int dm_c3_tab_on(void) __attribute__((weak));   // nx2arm-c3 (c3tab1): the top centre tab (CRYSIS 3 / the energy bar) stands for the gear in play
+static inline void ov_c3_tab_rect(float W, float H, float r[4]) { r[2] = H * 0.39f; r[3] = H * 0.074f; r[0] = (W - r[2]) / 2; r[1] = 0; }   // nx2arm-c3 (c3edlow1): the chosen control sits under the toolbar's place, so the toolbar goes to the bottom
 static inline void ov_ed_rect_top(float W, float H, float r[4]) {   // the toolbar's own place: under the top edge, in the middle (below the menu button's place)
     float s = ov_menu_scale(); r[2] = fminf(0.85f * H * s, W * 0.96f); r[3] = 0.30f * H * s; r[0] = (W - r[2]) / 2; r[1] = 0.13f * H;
 }

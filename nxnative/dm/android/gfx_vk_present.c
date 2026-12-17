@@ -1466,6 +1466,7 @@ static void ov_c3_caps_under(VkCommandBuffer cb, const ov_ctl *L) {
     for (int i = 0; i < OV_N; i++) {
         const ov_ctl *c = &L[i]; int menu = c->kind == OV_MENU, pm = c->kind == OV_BUTTON && (c->btn == DM_BTN_PLUS || c->btn == DM_BTN_MINUS);
         if (!(menu || pm) || ov_off(c) || dm_overlay_hidden(dm_overlay_layout(), i)) continue;
+        if (menu && dm_c3_tab_on && dm_c3_tab_on()) continue;   // (c3tab1)
         if (pm && !(mask & c->btn)) continue;
         if (c->btn == DM_BTN_MINUS && pm && mask != ~0u) continue;   // (on the menus' pads - is their own square back key: no round key under it)
         float b[4]; ov_box(c, W, H, b); float r = fmaxf(b[2], b[3]) * 1.18f; if (menu && r > H * 0.062f) r = H * 0.062f;   // (the gear's box is a large touch area: its key stays icon-sized)
@@ -1677,6 +1678,31 @@ static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, flo
         ov_block(cb, SP_ACCENT, xt - (s > 0 ? 0.0f : H * 0.006f), yt + th * 0.6f, xt + (s > 0 ? H * 0.006f : 0.0f), yt + th + pad + ln, 0.30f);
     }
 }
+static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float lw, float a) {   // a thin line of small blocks (c3tab1)
+    float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy); int n = (int)(len / (lw * 0.5f)) + 1;
+    for (int k = 0; k <= n; k++) { float t = (float)k / n, x = x0 + dx * t, y = y0 + dy * t; ov_block(cb, sp, x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2, a); }
+}
+static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text) {   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
+    float r[4]; ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
+    ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.70f);
+    for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); }
+    ov_c3_line(cb, SP_MINT, x0, 0, x0, h - cut, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, 0, x1, h - cut, lw, 0.90f);
+    ov_c3_line(cb, SP_MINT, x0, h - cut, x0 + cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, h - cut, x1 - cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x0 + cut, h, x1 - cut, h, lw, 0.90f);
+    if (text) {
+        float lx = x0 + r[2] * 0.14f, ly = h * 0.5f, R = h * 0.30f;   // the mark: a hexagon with a chevron in it
+        for (int k = 0; k < 6; k++) { float a0 = (60.f * k + 30.f) * 0.0174533f, a1 = (60.f * (k + 1) + 30.f) * 0.0174533f; ov_c3_line(cb, SP_MINT, lx + R * cosf(a0), ly + R * sinf(a0), lx + R * cosf(a1), ly + R * sinf(a1), lw, 0.95f); }
+        ov_c3_line(cb, SP_MINT, lx - R * 0.42f, ly - R * 0.10f, lx, ly + R * 0.30f, lw, 0.95f); ov_c3_line(cb, SP_MINT, lx, ly + R * 0.30f, lx + R * 0.42f, ly - R * 0.10f, lw, 0.95f);
+        if (g_ov.gl) {   // CRYSIS 3, letters spaced out
+            const char *t = "CRYSIS 3"; float kk = H * 0.036f / (float)g_ov.gl, sp = H * 0.016f, tw = 0; char ch[2] = {0, 0};
+            for (const char *q = t; *q; q++) { ch[0] = *q; tw += ov_fps_len(ch, kk) + (q[1] ? sp : 0); }
+            float tx = cx + r[2] * 0.06f - tw / 2, ty = ly - (float)g_ov.gl * kk / 2;
+            for (const char *q = t; *q; q++) { ch[0] = *q; ov_fps_text(cb, 0, ch, tx, ty, kk); tx += ov_fps_len(ch, kk) + sp; }
+        }
+    } else {
+        float bx0 = x0 + H * 0.035f, bx1 = x1 - H * 0.035f, th = h * 0.40f, yc = h * 0.5f, hl = fmaxf(1.0f, H * 0.0012f); enum { N = 26 }; float step = (bx1 - bx0) / N;
+        for (int k = 0; k < N; k++) ov_block(cb, SP_MINT, bx0 + k * step, yc - th / 2, bx0 + (k + 1) * step - hl, yc + th / 2, (float)k < frac * N ? 0.60f : 0.15f);
+    }
+}
 static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar3) the suit's energy beside the gear, in the theme icons' mint:
     // one bar in two halves either side of the gear, filling left to right; its segments touch (a hairline between them), the empty ones dim
     (void)c; float cx = W * 0.5f, yc = H * 0.057f, th = H * 0.030f, half = H * 0.213f, gap = H * 0.051f, hl = fmaxf(1.0f, H * 0.0012f); enum { N = 13 };
@@ -1701,7 +1727,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
     if (hpon && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
     static int fl2 = -1; if (fl2 < 0) { const char *e = getenv("DM_C3_HUD_FLAT"); fl2 = !(e && !atoi(e)); }
-    if (en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
+    if (dm_c3_tab_on && dm_c3_tab_on()) { if (en >= 0) ov_c3_tab(cb, W, H, en > 100 ? 1.f : en / 100.f, en >= 99 && su != 2); }   // (c3tab1) the tab: CRYSIS 3 when full, else the bar
+    else if (en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
     else if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
     {   // ammo under the centre, red when the clip is nearly empty
         static int am = -1; if (am < 0) { const char *e = getenv("DM_C3_HUD_AMMO"); am = !(e && !atoi(e)); }
@@ -1908,7 +1935,7 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
             }
         }
     }
-    for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && mode && !ov_off(&OV_CTLS[i])) {   // the menu button, on top of the controls, where the player put it (not with DM_MENU_BUTTON=0)
+    for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && mode && !ov_off(&OV_CTLS[i]) && !(dm_c3_tab_on && dm_c3_tab_on())) {   // (c3tab1: not while the tab stands for it) the menu button, on top of the controls, where the player put it (not with DM_MENU_BUTTON=0)
         float ma = mode == 1 && (menu < 0 || edit) ? fmaxf(op, 0.5f) : OV_MENU_ALPHA;   // (findable at any opacity)
         if (th) { if (!tbound) { vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL); tbound = 1; }
                   ov_theme_menu(cb, th, i, ma); continue; }
