@@ -393,9 +393,11 @@ static int prepare_draw(int prim, int indexed) {
                 // each place one step of 90 pixels of a 1080 pass lower
                 int dm_c3_hudsz(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak)), dm_c3_hud_anchor(float *, float *) __attribute__((weak));
                 float pw = S.pass_w > 0 ? (float)S.pass_w : vw, ph = S.pass_h > 0 ? (float)S.pass_h : vh;
-                float ls = dm_c3_hudsz ? (float)dm_c3_hudsz() / 100.0f : hsc, ex = 0.0f; (void)ph;
+                float ls = dm_c3_hudsz ? (float)dm_c3_hudsz() / 100.0f : hsc, ex = 0.0f;
                 float ax = 0.030f * pw, ay = 0, fx, fy; if (dm_c3_hud_anchor && dm_c3_hud_anchor(&fx, &fy)) { ax = fx * pw; ay = fy * ph; }
-                float x0 = c3ox * hsc + hdx, y0 = c3oy * hsc + hdy;   // the viewport's corner at DM_C3_HUDSHIFT's scale
+                static float ref = 0; if (ref <= 0) { const char *e = getenv("DM_C3_HUDSHIFT_REF"); ref = e && atof(e) > 0 ? (float)atof(e) : 720.f; }   // (c3mapdock1) dx, dy are pixels of a pass this tall
+                float rs = ph / ref;   // (the handheld HUD pass is 1152x720, the docked one 1440x900: the same place in both)
+                float x0 = c3ox * hsc + hdx * rs, y0 = c3oy * hsc + hdy * rs;   // the viewport's corner at DM_C3_HUDSHIFT's scale
                 S.vp[0][0] = ax + (x0 - ax) * ls / hsc; S.vp[0][1] = ay + (y0 - ay) * ls / hsc + ex; S.vp[0][2] = vw * ls; S.vp[0][3] = vh * ls; S.sc_set = 0; }
         }
     }
