@@ -753,6 +753,13 @@ int dm_c3_tab_on(void) {   // nx2arm-c3 (c3tab1): in play, with our flat HUD and
     return on && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
 }
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
+    if (dm_overlay_visible() && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu)) {   // nx2arm-c3 (c3mapcloak1): with the minimap moved to the top left
+        // (DM_C3_HUDSHIFT), a touch on it is the cloak key (L), wherever the player put that key; DM_C3_MAP_TAP=x0,y0,x1,y1 (fractions of the screen) its rectangle, DM_C3_MAP_TAP=0 off
+        static int on = -1; static float m[4] = {0.030f, 0.0f, 0.145f, 0.185f};
+        if (on < 0) { const char *e = getenv("DM_C3_MAP_TAP"); on = getenv("DM_C3_HUDSHIFT") != NULL && !(e && !strcmp(e, "0")); if (e && on) sscanf(e, "%f,%f,%f,%f", &m[0], &m[1], &m[2], &m[3]); }
+        if (on && x >= m[0] * W && x < m[2] * W && y >= m[1] * H && y < m[3] * H)
+            for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && OV_CTLS[i].btn == DM_BTN_L) return i;
+    }
     if (dm_c3_tab_on() && dm_overlay_visible()) { float r[4]; ov_c3_tab_rect(W, H, r);   // (c3tab1) a touch on the tab: the menu button
         if (x >= r[0] && x < r[0] + r[2] && y >= r[1] && y < r[1] + r[3] + H * 0.02f) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && !ov_off(&OV_CTLS[i])) return i; }
     int best = -1, vis = atomic_load(&g_edit) ? 1 : dm_overlay_visible(), shown = vis == 1; float bd = 1e9f;
