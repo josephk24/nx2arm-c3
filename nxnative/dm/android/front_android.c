@@ -2013,10 +2013,17 @@ static void c3_wheel_do(int ctl) {   // (patch-c3wsel1) control ctl's action, as
     // (patch-c3ing2) 250 ms for Left and Right: the game takes those only once held 0.15 s (defaultProfile.xml pressTriggerDelay); the others 200 ms
     uint32_t ah = dm_c3_hint_pressed(b); if (ah) c3_autohold(ah); else c3_pulse(b, b & (DM_BTN_LEFT | DM_BTN_RIGHT) ? 250 : 200);
 }
+static void *c3_wheel_holdbuzz(void *a) {   // (c3whl1) the finger stays on the wheel: it buzzes when the wheel shows (as it does on each place it picks)
+    int64_t t0 = (int64_t)(intptr_t)a; int ms = 300; { const char *e = getenv("DM_C3_WHEEL_SHOW_MS"); if (e && atoi(e) >= 0) ms = atoi(e); }
+    struct timespec d = {ms / 1000, (long)(ms % 1000) * 1000000L}; nanosleep(&d, NULL);
+    if (atomic_load(&g_wh_t0) == t0 && dm_c3_wheel_show() && atomic_load(&g_wh_sel) < 0) c3_wheel_buzz();
+    return NULL;
+}
 static void c3_wheel_reset(void) { g_wh.id = -1; g_wh.moved = 0; g_wh.sel = -1; atomic_store(&g_wh_moved, 0); atomic_store(&g_wh_sel, -1); atomic_store(&g_wh_t0, 0); }
 static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel) {   // the finger id on the wheel at (x, y); up: lifted
     int64_t now = mono_ns();
-    if (g_wh.id != id) { c3_wheel_reset(); g_wh.id = id; atomic_store(&g_wh_t0, g_dt_down[id] ? g_dt_down[id] : now); }
+    if (g_wh.id != id) { c3_wheel_reset(); g_wh.id = id; atomic_store(&g_wh_t0, g_dt_down[id] ? g_dt_down[id] : now);
+        if (!up) { pthread_t t; if (!pthread_create(&t, NULL, c3_wheel_holdbuzz, (void *)(intptr_t)atomic_load(&g_wh_t0))) pthread_detach(t); } }
     float dx = x - g_ptr_origin[id][0], dy = y - g_ptr_origin[id][1], dead = c3_wheel_dead() * H;
     if (!g_wh.moved && hypotf(dx, dy) >= dead) { g_wh.moved = 1; atomic_store(&g_wh_moved, 1); }
     int open = c3_wheel_open_at(now);
