@@ -1318,10 +1318,10 @@ int dm_c3_ctx_set(void) __attribute__((weak));   // (loader.c: 2 = the weapon cu
 static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L);   // (c3wmhex1)
 static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float lw, float a);   // (c3giro1, below)
 static int ov_c3_own(const ov_ctl *c);   // (c3giro1, below)
-// (c3giro4) the explosives key (the d-pad's Left: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (half JAW, half detonator, coloured) is queued here
+// (c3giro4) the explosives key (the d-pad's Right: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (half JAW, half detonator, coloured) is queued here
 // and drawn once the procedural texture is bound again (ov_c3_expl_icons). DM_C3_EXPL_ICON=0: the theme's own icon
 static float g_xq[8][4]; static int g_xn;
-static int ov_c3_isexpl(const ov_ctl *c) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_EXPL_ICON"); on = !(e && !strcmp(e, "0")); } return on && c->kind == OV_BUTTON && c->btn == DM_BTN_LEFT; }
+static int ov_c3_isexpl(const ov_ctl *c) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_EXPL_ICON"); on = !(e && !strcmp(e, "0")); } return on && c->kind == OV_BUTTON && c->btn == DM_BTN_RIGHT; }   // (c3giro5: Right selects the explosives, Left the fire mode)
 static void ov_c3_expl_q(float x, float y, float d, float a) { if (g_xn < 8) { g_xq[g_xn][0] = x; g_xq[g_xn][1] = y; g_xq[g_xn][2] = d; g_xq[g_xn][3] = a; g_xn++; } }
 static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off) A/B/X/Y in the weapon customisation menu (set 2): coloured hexagons
     static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
