@@ -1307,8 +1307,13 @@ static float ov_band_h(float W, float H) { float y0, bh; return ov_band(W, H, &y
 int dm_c3_energy(void) __attribute__((weak));   // (patch-c3en2) loader.c: the suit's energy 0..100, -1 not known
 #define DM_C3_EN_LOW 25   // (patch-c3en3) below this energy (percent) the cloak's button blinks
 static int g_c3_drawedit;   // (patch-c3sep2) ov_render: the layout editor is open (the usa control is drawn only there)
-static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a);   // (c3wmhex1)
 int dm_c3_ctx_set(void) __attribute__((weak));   // (loader.c: 2 = the weapon customisation menu)
+static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a);   // (c3wmhex1)
+static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off) A/B/X/Y in the weapon customisation menu (set 2): coloured hexagons
+    static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
+    int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
+    return hx && dm_c3_ctx_mask() != ~0u && dm_c3_ctx_set && dm_c3_ctx_set() == 2 && (bt == DM_BTN_A || bt == DM_BTN_B || bt == DM_BTN_X || bt == DM_BTN_Y);
+}
 static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) {   // (alpha: the player's opacity; each control at its own size factor)
     uint32_t dm_c3_hint_mask(void); uint32_t c3hm = dm_c3_hint_mask();   // (patch-c3hint)
     static int soft = -1; if (soft < 0) { const char *e = getenv("DM_C3_SOFT"); soft = !(e && !strcmp(e, "0")); }   // (patch-c3pop4) a soft pulse instead of the hard blink; DM_C3_SOFT=0: as before
@@ -1381,21 +1386,9 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
                 ov_tsp(cb, t, held && fh ? fh : fp, b[0], b[1], kc, alpha_c); continue;
             }
         }
-        {   // nx2arm-c3 (c3wmhex1, DM_C3_WM_HEX=0 off): in the weapon customisation menu A/B/X/Y are hexagons like the menu's, each in its group's colour
-            // (X blue the barrel, Y green the underbarrel, A red the scope, B violet), the theme's letter on top: the same letter, the same colour, for every weapon
-            static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
-            int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
-            if (hx && c3cm != ~0u && dm_c3_ctx_set && dm_c3_ctx_set() == 2 && (bt == DM_BTN_A || bt == DM_BTN_B || bt == DM_BTN_X || bt == DM_BTN_Y)) {
-                int st = c3plain[i] ? OVT_PLAIN : OVT_IDLE, cj = -1; float R = 0;
-                for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == st) { cj = j; R = t->sp[j].w / t->scale * kc / 2; break; }
-                if (cj < 0) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { cj = j; st = OVT_IDLE; R = t->sp[j].w / t->scale * kc / 2; break; }
-                if (R > 0) {
-                    int col = bt == DM_BTN_A ? SP_RED : bt == DM_BTN_B ? SP_VIOLET : bt == DM_BTN_X ? SP_BLUE : SP_GREEN;
-                    ov_c3_hexkey(cb, b[0], b[1], R * 1.05f, col, dm_overlay_pressed(i, 0) != 0, alpha_c);
-                    for (int j = 0; j < t->n; j++) if (j != cj && t->sp[j].ctl == i && t->sp[j].state == st) ov_tsp(cb, t, &t->sp[j], b[0], b[1], kc, alpha_c);   // the letter
-                    continue;
-                }
-            }
+        if (ov_c3_wmhex_key(c)) {   // nx2arm-c3 (c3wmhex2): the weapon customisation menu's A/B/X/Y: the hexagon is drawn under (overlay pass); here only the theme's letter
+            int cj = -1; for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { if (cj < 0) { cj = j; continue; } ov_tsp(cb, t, &t->sp[j], b[0], b[1], kc, alpha_c); }
+            continue;
         }
         for (int j = 0; j < t->n; j++) {
             const ov_tsprite *s = &t->sp[j]; if (s->ctl != i || s->state == OVT_DECOR) continue;
@@ -1490,6 +1483,17 @@ static void ov_c3_caps_under(VkCommandBuffer cb, const ov_ctl *L) {
         if (c->btn == DM_BTN_MINUS && pm && mask != ~0u) continue;   // (on the menus' pads - is their own square back key: no round key under it)
         float b[4]; ov_box(c, W, H, b); float r = fmaxf(b[2], b[3]) * 1.18f; if (menu && r > H * 0.062f) r = H * 0.062f;   // (the gear's box is a large touch area: its key stays icon-sized)
         ov_sprite(cb, SP_KEY, b[0], b[1], r, 0.85f);
+    }
+}
+static void ov_c3_wmhex_under(VkCommandBuffer cb, const ov_theme *t) {   // (c3wmhex2) the hexagons under the weapon menu's A/B/X/Y (the procedural texture bound here)
+    if (!t) return; const ov_ctl *L = OV_LAYOUTS[t->layout]; uint32_t mask = dm_c3_ctx_mask(); float W = (float)g_sext.width, H = (float)g_sext.height;
+    for (int i = 0; i < OV_N; i++) {
+        const ov_ctl *c = &L[i]; if (!ov_c3_wmhex_key(c) || ov_off(c) || dm_overlay_hidden(dm_overlay_layout(), i) || !(mask & c->btn)) continue;
+        float b[4]; ov_box(c, W, H, b); float kc = ov_band_h(W, H) / t->dh * dm_overlay_scale() * ov_cscale(c), R = 0;
+        for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { R = t->sp[j].w / t->scale * kc / 2; break; }
+        if (R <= 0) R = fmaxf(b[2], b[3]);
+        int bt = (int)c->btn, col = bt == DM_BTN_A ? SP_RED : bt == DM_BTN_B ? SP_VIOLET : bt == DM_BTN_X ? SP_BLUE : SP_GREEN;
+        ov_c3_hexkey(cb, b[0], b[1], R * 1.05f, col, dm_overlay_pressed(i, 0) != 0, dm_overlay_opacity());
     }
 }
 // nx2arm-c3: the back key of the menus' pads: a round key with a left arrow (front_android.c presses B while it is held)
@@ -1934,7 +1938,7 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         const ov_tsprite *c3s[5] = {NULL, NULL, NULL, NULL, NULL}; for (int j = 0; j < th->n; j++) if (th->sp[j].ctl >= OV_N && th->sp[j].ctl <= OV_N + 4) c3s[th->sp[j].ctl - OV_N] = &th->sp[j];
         if (menu < 0 && !c3s[0]) ov_c3_use_draw(cb, OV_LAYOUTS[th->layout]);   // (patch-c3use1: il tasto USA / PRENDI; a skin without its icon: the plain green one)
         if (menu < 0 && !c3s[2]) ov_c3_use_draw1(cb, OV_LAYOUTS[th->layout], 1);   // (patch-c3use6: AFFERRA, the same without its icon)
-        if (menu < 0) { ov_c3_map_cover(cb); ov_c3_caps_under(cb, OV_LAYOUTS[th->layout]); if (!ov_c3_back_has_theme(th)) ov_c3_back_draw(cb); ov_c3_use_under(cb, OV_LAYOUTS[th->layout]); }   // nx2arm-c3: the USE circle / key (the procedural texture is still bound here)
+        if (menu < 0) { ov_c3_map_cover(cb); ov_c3_caps_under(cb, OV_LAYOUTS[th->layout]); if (!ov_c3_back_has_theme(th)) ov_c3_back_draw(cb); ov_c3_use_under(cb, OV_LAYOUTS[th->layout]); ov_c3_wmhex_under(cb, th); }   // nx2arm-c3: the USE circle / key (the procedural texture is still bound here)
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL); tbound = 1;
         g_c3_drawedit = edit; ov_theme_draw(cb, th, op);   // (patch-c3sep2)
         if (menu < 0 && (c3s[0] || c3s[2])) ov_c3_use_theme(cb, th, c3s);   // (patch-c3use2: le icone della skin)
