@@ -1,6 +1,7 @@
 # Crysis 3 Remastered (C3): black flash in menus - investigation notes
 
-Status: **cause found (log 140616), fix in the branch (`DM_VK_UBO_ROUND`, on by default), not yet confirmed on the phone.** The older sections are kept as they were written, so nobody
+Status: **solved on 2026-12-17.** Cause found in log 140616, fixed by `DM_VK_UBO_ROUND` (on by default), confirmed on the phone with patch-c3lampi1 (log 142557): no flash left in the menus, and
+the player sees none in play either. The older sections are kept as they were written, so nobody
 repeats the dead ends; where they say "the data is identical", only the first 48 bytes of the constants were compared, and not how many bytes the game had given.
 
 ## Cause and fix (2026-12-17, log 140616)
@@ -20,7 +21,7 @@ repeats the dead ends; where they say "the data is identical", only the first 48
   (the game still gives them) with `flashes 0`. If a flash is left, its block compares the videos' vertex constants to 0x50, the part that was cut off included: other bytes there = the game
   did not write them either, and the idea above is wrong. Way back: patch-c3lampi0 (the size as given, both logs off).
 - Files that go together: `gfx_vk_c3_fade.inc` uses `ubo_extent`, so a patch that carries it must carry `gfx_vk_exec_descriptors.inc` too. patch-c3modi0 and patch-c3modi1 still fit (they leave the fix in place).
-- Once confirmed, `gfx_vk_c3_drv.c`, `gfx_vk_c3_drvtest.inc` and `gfx_vk_zc_coherent.inc` (tests of dead leads) can go.
+- Confirmed, so `gfx_vk_c3_drv.c`, `gfx_vk_c3_drvtest.inc` and `gfx_vk_zc_coherent.inc` (tests of dead leads) can go.
 
 ## Symptom
 Short dark frames ("flashes") in menus and on the start screen. They show on 8 different Vulkan drivers.
@@ -143,3 +144,9 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   were there in sysmem), but for another test of this kind: no runtime flag in `TU_DEBUG`, only in the file.
 - The dark presents after the level, a third time: first at 1653, then all 20 offsets of 111522 (`+0 +4 +8 +10 +14 +20 +26 +39 +49 +62 +91 +98 +114 +116 +121 +133 +136 +144 +147 +149`), in another mode of the driver.
   Three more (+27 +50 +103) used a block given as 0x10 bytes, and three (+37 +44 +45) a short block for the glass while it faded in, too faint for the old count.
+
+## 2026-12-17, log 142557 (patch-c3lampi1): confirmed
+- 0 flashes: 81 presents of the start screen and about 200 of the menu after a level (it opened at present 1629), where every run before had 20 in the first 150.
+- The game still gave short vertex constants, 12 times in the first 150 presents watched, and the picture was whole each time: the part that was cut off does hold the right data.
+- The three `[c3black]` lines at 1629-1631 are the menu fading in (light 1.8, 3.9, 5.5), not flashes.
+- In play nothing is measured (the log watches screens of few draws): that the flashes are gone there too is what the player saw.
