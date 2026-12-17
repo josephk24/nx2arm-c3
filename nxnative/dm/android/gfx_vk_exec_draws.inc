@@ -375,8 +375,14 @@ static int prepare_draw(int prim, int indexed) {
             static int lg = -1, nl; static unsigned long long fr0 = ~0ull; static char cur[400], prev[400]; static int co;
             if (lg < 0) { const char *e = getenv("DM_C3_HSLOG"); lg = !(e && !atoi(e)); }
             unsigned long long fr = (unsigned long long)g_tex_frame;
-            if (lg && fr != fr0) { if (strcmp(cur, prev) && nl < 600) { nl++; LOG("[c3hs] F%llu map draws: %s", fr0, cur[0] ? cur : "none"); } memcpy(prev, cur, sizeof prev); cur[0] = 0; co = 0; fr0 = fr; }
-            if (lg && co < 360) co += snprintf(cur + co, sizeof cur - (size_t)co, "[pass %d d%d %ux%u vp %.0f,%.0f,%.0f,%.0f] ", g_sub_pass - 1, (int)g_pass_draws - 1, (unsigned)S.pass_w, (unsigned)S.pass_h, (double)S.vp[0][0], (double)S.vp[0][1], (double)S.vp[0][2], (double)S.vp[0][3]);
+            if (lg && fr != fr0) { if (strcmp(cur, prev) && nl < 600) { nl++; LOG("[c3hs] F%llu map pair draws: %s(shifted: d%d)", fr0, cur[0] ? cur : "none", hsel); } memcpy(prev, cur, sizeof prev); cur[0] = 0; co = 0; fr0 = fr; }
+            if (lg && co < 360) {   // (c3maplog3) the draw's index in its pass and the sizes of the textures it samples (the pass number left out: it moves every frame)
+                co += snprintf(cur + co, sizeof cur - (size_t)co, "[d%d", (int)g_pass_draws - 1);
+                for (int st = 0, nt = 0; st < 3 && nt < 3; st++) { if (!S.sh[st] || (st == 1 && k.raster_discard)) continue;
+                    for (int slot = 0; slot < 64 && nt < 3 && co < 380; slot++) { uint64_t h = vk_tex_slot_handle(S.tex[st], S.img[st], (unsigned)slot); if (!h) continue;
+                        int tid = (int)(h & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL; int ok = tid && vk_tex_by_id(tid, &v, &t) && t != NULL; nt++;
+                        co += snprintf(cur + co, sizeof cur - (size_t)co, " %ux%u", ok ? (unsigned)t->d.width : 0u, ok ? (unsigned)t->d.height : 0u); } }
+                co += snprintf(cur + co, sizeof cur - (size_t)co, "] "); }
         }
         int dm_c3_hudpos(void) __attribute__((weak));
         if (hs && !(dm_c3_hudpos && dm_c3_hudpos() == 1) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hsel < 0 || (int)g_pass_draws - 1 == hsel)) {
