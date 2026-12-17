@@ -837,12 +837,12 @@ static int ov_motion_cur(void) { const char *e = getenv("DM_MOTION"); return !(e
 static int ov_use_mode(void) { return !dm_c3_sw || !dm_c3_sw(C3SW_USEFIX) ? 0 : dm_c3_sw(C3SW_USEKEY) ? 3 : dm_c3_sw(C3SW_USERING) ? 2 : 1; }   // nx2arm-c3: pop-up, fixed hand, white circle, key
 int dm_hapt_on(void) __attribute__((weak)), dm_c3_slow_level(void) __attribute__((weak));   // nx2arm-c3: front_android.c
 int dm_c3_mapkey(void) __attribute__((weak)), dm_c3_hudsz_idx(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));   // nx2arm-c3 (c3hud1): front_android.c
-static int ov_val_n(int it) { return it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 4 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 4 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
+static int ov_val_n(int it) { return it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 4 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_PIN) return v == 1 ? "40" : v == 2 ? "60" : "30";
     if (it == OVM_C3_MAPKEY) return v == 1 ? TR("Cloak", "隐身") : v == 2 ? TR("None", "无") : TR("Visor", "夜视");
     if (it == OVM_C3_HUDSZ) return v == 1 ? "80%" : v == 2 ? "90%" : v == 3 ? "100%" : "70%";
-    if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Middle", "中") : v == 2 ? TR("Low", "低") : v == 3 ? TR("Original", "原始") : TR("High", "高");
+    if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Original", "原始") : TR("High", "高");
     if (it == OVM_C3_SLOW) return v == 0 ? TR("Off", "关") : v == 1 ? "2x" : v == 2 ? "3x" : v == 3 ? "5x" : "10x";
     if (it == OVM_C3_USE) return v == 1 ? TR("Fixed (beta)", "固定 (beta)") : v == 2 ? TR("Circle (beta)", "圆圈 (beta)") : v == 3 ? TR("Key (beta)", "按键 (beta)") : TR("Pop-up", "弹出");   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
@@ -1351,6 +1351,7 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
             if ((c->kind == OV_BUTTON && ov_off(c) && (c->btn & wd)) || (c->kind == OV_DPAD && ov_off(c))) hm &= ~wd;
             if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_WHEEL) hm = c3hm & wd & ~whl_arrows;
         }
+        { int dm_c3_det_now(void) __attribute__((weak)); if (c->kind == OV_BUTTON && c->btn == DM_BTN_ZL && c3cm == ~0u && dm_c3_det_now && dm_c3_det_now() == 1) hm |= DM_BTN_ZL; }   // (c3det1) the detonator in hand: the aim button blinks (it fires the charges)
         if (hub_on && c->kind == OV_BUTTON && (c->btn == DM_BTN_PLUS || (c3cm == ~0u && c->btn == DM_BTN_MINUS))) hm = 0;   // (patch-c3hub1/hub2) asked: the gear pulses (+ in every pad, − on the game's)
         if (c->kind == OV_DPAD && hm && c3cm == ~0u && ov_off(c)) { int ar = 0; for (int j = 0; j < OV_N; j++) if (ov_c3_arrow(&L[j]) && !ov_off(&L[j])) ar = 1; if (ar) hm = 0; }   // hidden d-pad, arrows shown: they blink
         if (c->kind == OV_MENU || (ov_off(c) && !hm && !(c->kind == OV_BUTTON && c->btn == DM_BTN_LS && dm_overlay_pressed(i, 0) && !run_ring))) continue;

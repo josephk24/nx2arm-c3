@@ -1281,6 +1281,14 @@ static void c3_hev_obs(const uint64_t *regs) {
 static volatile int g_c3_hudbow = -1;
 int dm_c3_bow_now(void);
 int dm_c3_bow_now(void) { return g_c3_hudbow; }
+// (c3det1) the item in hand from the same event (+4), and the detonator's: DM_C3_DET_ID=<id>[,<id>...] (hex or decimal, as [c3item] logs them; unset: not known, nothing changes)
+static volatile int g_c3_item = -1;
+static int c3_det_id(int it) {
+    static int n = -1, ids[8]; if (n < 0) { n = 0; const char *e = getenv("DM_C3_DET_ID"); while (e && *e && n < 8) { char *q; long v = strtol(e, &q, 0); if (q == e) break; ids[n++] = (int)v; e = *q == ',' ? q + 1 : q; } }
+    for (int k = 0; k < n; k++) if (ids[k] == it) return 1; return 0;
+}
+int dm_c3_det_now(void);
+int dm_c3_det_now(void) { return g_c3_item >= 0 && c3_det_id(g_c3_item); }
 // (patch-c3ammo1, diagnostic) main+0x19e9100: CHUD_Ammo's update (x0 = this). It caches what it shows in the object: shorts at +0x14c +0x14e +0x150 +0x152 (the clip and ammo counts?),
 // the weapon's entity id at +0x138, the fire mode at +0x148, flags at +0x156 / +0x15c / +0x15d / +0x163 / +0x164. Logged as [c3ammo] each time one of them changes (DM_C3_AMMOLOG=0 off).
 static _Atomic int g_c3_am[4]; static _Atomic int64_t g_c3_am_t;   // (patch-c3ammo2) clip, clip size, reserve (arrows for the bow), weapon id; when last seen
@@ -1321,7 +1329,9 @@ static void c3_ammo_obs(const uint64_t *regs) {
     if (n++ < 3000) LOG("[c3ammo] name '%s' this %#llx a14c %d a14e %d a150 %d a152 %d flags156 %#x weapon %#x mode148 %d b15c %d b15d %d b163 %d b164 %d", nm, (unsigned long long)t, (int)v[0], (int)v[1], (int)v[2], (int)v[3], (unsigned)v[4], (unsigned)v[5], (int)v[6], (int)v[7], (int)v[8], (int)v[9], (int)v[10]);
 }
 static void c3_aev_obs(const uint64_t *regs) {
-    { uint64_t e = regs[1]; if (e >= 0x10000 && !(e & 3) && *(const int *)e == 76) { int b = *(const int *)(e + 4) == 0; if (b != g_c3_hudbow) { g_c3_hudbow = b; static int n; if (n++ < 200) LOG("[c3bow] weapon in hand: %s", b ? "the bow" : "a gun"); } } }
+    { uint64_t e = regs[1]; if (e >= 0x10000 && !(e & 3) && *(const int *)e == 76) { int it = *(const int *)(e + 4), b = it == 0;
+        if (it != g_c3_item) { g_c3_item = it; static int ni; if (ni++ < 300) LOG("[c3item] weapon in hand: item %#x (%d)%s", it, it, c3_det_id(it) ? " = the detonator" : ""); }
+        if (b != g_c3_hudbow) { g_c3_hudbow = b; static int n; if (n++ < 200) LOG("[c3bow] weapon in hand: %s", b ? "the bow" : "a gun"); } } }
     static int on = -1; if (on < 0) { const char *d = getenv("DM_C3_AEV"); on = d && atoi(d); } if (!on) return;   // (patch-c3ing3: off unless DM_C3_AEV=1)
     uint64_t e = regs[1]; if (e < 0x10000 || (e & 3)) return;
     int ty = *(const int *)e; if (ty < 0 || ty >= 512) return;

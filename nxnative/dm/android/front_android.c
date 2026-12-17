@@ -149,7 +149,7 @@ static const int C3SLOW_X[5] = {0, 2, 3, 5, 10};   // nx2arm-c3: the weapon menu
 static _Atomic int g_c3slow = 4;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 5 ? 1.0f / (float)C3SLOW_X[l] : 0; }
 int dm_c3_slow_level(void) { return atomic_load(&g_c3slow); }
-// nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (0 high, 1 middle, 2 low, 3 the game's own: no move, no map key)
+// nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (c3hud3: 0 high, 1 the game's own: no move, no map key)
 static _Atomic int g_c3mk = 0, g_c3hsz = 0, g_c3hpos = 0;
 int dm_c3_mapkey(void) { return atomic_load(&g_c3mk); }
 int dm_c3_hudsz(void) { return 70 + 10 * atomic_load(&g_c3hsz); }   // percent (the HUDSHIFT draw reads it live)
@@ -268,7 +268,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3sw=%d", &v) == 1 && v >= 0) atomic_store(&g_c3sw, v & ((1 << C3SW_N) - 1));   // nx2arm-c3
         else if (sscanf(line, "c3mapkey=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3mk, v);   // nx2arm-c3 (c3hud1)
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
-        else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hpos, v);
+        else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) atomic_store(&g_c3hpos, v >= 1 ? 1 : 0);   // (c3hud3: 0 high, 1 the game's own; the older middle / low / original read as the game's own)
         else if (!strncmp(line, "wheel=", 6)) {   // (patch-c3wsel1) wheel=<control>,<control>,... (empty: none)
             seen_wheel = 1; int n = 0; for (int k = 0; k < OV_C3_WHEEL_N; k++) atomic_store(&g_whl[0][k], 0);
             for (char *q = line + 6; *q && n < OV_C3_WHEEL_N; ) {
@@ -661,8 +661,8 @@ int dm_c3_hud_anchor(float *fx, float *fy) { float r[4]; (void)c3_maprect70(r); 
 static int c3_maptap(float m[4]) {   // nx2arm-c3 (c3mapcloak1): with the minimap moved to the top left (DM_C3_HUDSHIFT), its rectangle (fractions of the screen;
     // DM_C3_MAP_TAP=x0,y0,x1,y1, DM_C3_MAP_TAP=0 off): a touch there is the map key (c3hud1: the visor, the cloak, or none: the HUD tab), and the key sits small on its bottom right corner.
     // The rectangle is the one at 70 % and the high place; the HUD tab's size grows it from its top left corner, its place moves it down (DM_C3_HUDSHIFT draws the same)
-    float r[4]; if (!c3_maprect70(r) || atomic_load(&g_c3mk) == 2 || atomic_load(&g_c3hpos) == 3) return 0;
-    float k = (float)dm_c3_hudsz() / 70.0f, dy = (float)atomic_load(&g_c3hpos) * C3_HUD_STEP;
+    float r[4]; if (!c3_maprect70(r) || atomic_load(&g_c3mk) == 2 || atomic_load(&g_c3hpos) == 1) return 0;
+    float k = (float)dm_c3_hudsz() / 70.0f, dy = 0;
     m[0] = r[0]; m[1] = r[1] + dy; m[2] = r[0] + (r[2] - r[0]) * k; m[3] = m[1] + (r[3] - r[1]) * k; return 1;
 }
 static int c3_visor_on_map(void) { float m[4]; return atomic_load(&g_c3mk) == 0 && c3_maptap(m); }   // the visor key sits on the minimap (the aim button's swipe up is gone)
@@ -1161,7 +1161,7 @@ static void menu_do(int item) {
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the HUD tab's rows, one value on with each press, live
-        _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS ? 4 : 3;
+        _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : item == OVM_C3_HUDPOS ? 2 : 3;
         atomic_store(a, (atomic_load(a) + 1) % n); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_HAND) {   // nx2arm-c3 (beta): one hand for every action, live
@@ -1842,6 +1842,8 @@ int dm_c3_zr(int *pct) { *pct = atomic_load(&g_zr_prog); return *pct > 20; }
 // nx2arm-c3 (c3popswipe1, DM_C3_POPSWIPE=0 off): a finger already down (the view's) that slides over the pop-up hand does its action at once
 static int8_t g_ps[32];
 static int c3_popswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_POPSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
+int dm_c3_det_now(void) __attribute__((weak));   // (c3det1) loader.c: the detonator in hand
+static int c3_det(void) { return dm_c3_det_now && dm_c3_det_now() == 1; }
 static int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
 static _Atomic int64_t g_zl_t0; static _Atomic int g_zl_sel = -1;   // the finger on the aim button: since when, and the place it swiped to (-1 none); gfx_vk_present.c draws the hints (dm_c3_zl)
 int dm_c3_zl(int *sel) { int64_t t = atomic_load(&g_zl_t0); *sel = atomic_load(&g_zl_sel); return t && !c3_visor_on_map() && (*sel >= 0 || mono_ns() - t >= 120000000LL); }
@@ -2106,6 +2108,7 @@ static void touch_event(const struct dm_front_input *in) {
         uint64_t pb = c < 0 && !hub && !bk ? c3_pop_hit(in->p[i].x, in->p[i].y, W, H) : 0;   // (patch-c3use1 / c3use6)
         if (pb) { g_use_id = id; g_use_btn = pb; int dm_c3_use_state(void); if (c3_pop_hold_ms() && dm_c3_use_state() != 3) c3_pulse((uint32_t)pb, c3_pop_hold_ms()); }   // (patch-c3icon5) held long enough for "use"; (c3pop3) not VIOLA: the hacking minigame wants quick taps
         else if (c < 0 && !hub && !bk) c = zone_stick(id, in->p[i].x, in->p[i].y, W, H);
+        if (c >= 0 && c3_mapkey_is(&OV_CTLS[c])) { float mk[4]; if (c3_maptap(mk)) c3_wheel_buzz(); }   // (c3hud3) the map key buzzes as the wheel does
         g_ptr_ctl[id] = c + 1;
         g_ptr_origin[id][0] = in->p[i].x; g_ptr_origin[id][1] = in->p[i].y;
         g_dt_down[id] = mono_ns();   // (patch-c3run10: doppio tocco = salto)
@@ -2129,7 +2132,7 @@ static void touch_event(const struct dm_front_input *in) {
             if (c >= 0 && c3_jcswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_B && g_jc[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) c3_pulse((uint32_t)DM_BTN_B, 90);   // a short tap: a jump press
             if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZR) atomic_store(&g_zr_prog, 0);
             if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL) { atomic_store(&g_zl_t0, 0); atomic_store(&g_zl_sel, -1); }
-            if (c >= 0 && c3_zlswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL && g_zs[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) { if (dm_c3_sw(C3SW_ZL)) g_zl_latched = !g_zl_latched; else c3_pulse((uint32_t)DM_BTN_ZL, 90); }   // a short tap: an aim press (in the switch mode: the switch flips)
+            if (c >= 0 && c3_zlswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL && g_zs[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) { if (dm_c3_sw(C3SW_ZL) && !c3_det()) g_zl_latched = !g_zl_latched; else { g_zl_latched = 0; c3_pulse((uint32_t)DM_BTN_ZL, 90); } }   // (c3det1) the detonator in hand: a tap is one press (it fires the charges), the aim switch stays off   // a short tap: an aim press (in the switch mode: the switch flips)
             if (c >= 0 && OV_CTLS[c].kind == OV_MENU) {   // a tap opens the menu; a drag leaves the button where it is
                 atomic_store(&g_menu_t, 0);
                 if (id == g_drag.id && g_drag.moved) { settings_save(); float mx = 0, my = 0, ms; dm_overlay_custom(dm_overlay_layout(), c, &mx, &my, &ms); LOG("[overlay] menu button moved to %.3f, %.3f", mx, my); }
@@ -2215,7 +2218,8 @@ static void touch_event(const struct dm_front_input *in) {
     }
     if (!held[0]) g_run = 0;
     atomic_store(&g_c3_run, g_run);   // (patch-c3skin3)
-    (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL)) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
+    if (c3_det() && g_zl_latched) { g_zl_latched = 0; LOG("[c3det] detonator in hand: aim switch off"); }   // (c3det1) the detonator: the aim button is a plain button (it fires the charges)
+    (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL) && !c3_det()) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
         static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0;
         if (raw && !raw_prev) g_zl_latched = !g_zl_latched;
         raw_prev = raw; if (g_run) g_zl_latched = 0;
