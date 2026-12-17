@@ -275,7 +275,7 @@ static inline int fpso_scale(int base, int size) { return size == FPSO_SMALL ? (
 // (x, y, width, height: the window's for touches, the raster's for drawing), so the touches and the drawing agree ----
 enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_STRETCH, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_PAD, OVM_AUDIO,
        OVM_PIN, OVM_OC, OVM_FRAMEGEN, OVM_FG_TARGET, OVM_FG_IMPORT, OVM_MOTION,
-       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_DYN, OVM_LANG, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, OVM_C3_USE, OVM_C3_HAND, OVM_T_ASYNC, OVM_T_ORDER, OVM_T_NAN, OVM_T_QVP, OVM_HAPT, OVM_RESUME, OVM_EXIT, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
+       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_DYN, OVM_LANG, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, OVM_C3_USE, OVM_C3_HAND, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_T_ASYNC, OVM_T_ORDER, OVM_T_NAN, OVM_T_QVP, OVM_HAPT, OVM_RESUME, OVM_EXIT, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
             // OVM_EXIT: the bottom row's Exit game half — the row keeps OVM_RESUME as its item, the draw and menu_touch split it at one midline
             // OVM_PIN: the frame-rate pin, one value on with each press (follow, 60, 40, 30 — DM_FPS_PIN, live: the governor re-reads it every 30 frames);
             // OVM_OC: the GPU's turbo clock, on or off (DM_GPU_TURBO, live); neither has a bit of its own in dm_menu_state — a press bumps the change toggle (bit 30), as the stick area's row does
@@ -291,7 +291,7 @@ enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_STRE
 #ifdef DM_LINUX
 #define OVM_TABS 5   // (ov_menu_item takes the tab modulo it)
 #else
-#define OVM_TABS 3   // nx2arm-c3: Gioco, Grafica, Crysis (the Tests tab is gone: the settings.txt tst_ rows still apply)
+#define OVM_TABS 4   // nx2arm-c3: Gioco, Grafica, Crysis, HUD (the Tests tab is gone: the settings.txt tst_ rows still apply)
 #endif
 #define OVM_PER_TAB 11   // (a tab's rows: as many for every tab, the panel keeps its size; Audio output sits with the gamepad's settings)
 #ifdef DM_LINUX
@@ -316,7 +316,8 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 // (the approved mock-up, crysis2/layout/menu_*.png: only these rows; the rest of nx2Arm's rows are gone from the menu, their settings stay as they are)
 static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1, -1},
                                                          {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1},
-                                                         {OVM_C3_USE, OVM_C3_HAND, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, -1, -1, -1, -1}};
+                                                         {OVM_C3_USE, OVM_C3_HAND, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, -1, -1, -1},
+                                                         {OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, -1, -1, -1, -1, -1, -1, -1, -1}};   // c3hud1: the HUD tab
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start
 static const char *const OVM_T_ENV[4] = {"DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP"};
@@ -325,9 +326,9 @@ static const int OVM_T_DEF[4] = {1, 0, 0, 1};   // (unset: the runtime's own def
 enum { C3SW_ARMOUR, C3SW_ZL, C3SW_BOW, C3SW_SLOW, C3SW_SWIPE, C3SW_RING, C3SW_USEFIX, C3SW_USERING, C3SW_USEKEY, C3SW_HAND, C3SW_N };   // C3SW_HAND (beta): one hand for every action (the pop-up and the prompts: pick up, grab, silent kill; not the padlock)
 //   // C3SW_USEKEY (with USEFIX): a plain key with USE on it that blinks red   // C3SW_USERING (with USEFIX): the fixed USE button as an empty white circle that fills   // C3SW_USEFIX: the USE hand fixed on screen (fills when there is something to use) instead of the pop-up
 int dm_c3_sw(int bit);
-static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"GAME", "GRAPHICS", "CRYSIS"};
-static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"游戏", "画面", "Crysis"};
-static const char *const OVM_TAB_NAMES_IT[OVM_TABS] = {"GIOCO", "GRAFICA", "CRYSIS"};
+static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"GAME", "GRAPHICS", "CRYSIS", "HUD"};
+static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"游戏", "画面", "Crysis", "HUD"};
+static const char *const OVM_TAB_NAMES_IT[OVM_TABS] = {"GIOCO", "GRAFICA", "CRYSIS", "HUD"};
 #endif
 #ifdef DM_LINUX
 #define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : OVM_TAB_NAMES_EN)
