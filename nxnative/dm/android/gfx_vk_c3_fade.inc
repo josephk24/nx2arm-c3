@@ -12,7 +12,7 @@
 #define C3_FADELOG_DEFAULT 0
 #endif
 enum { C3F_DRAWS = 96, C3F_RING = 6, C3F_RNG = 8, C3F_WORDS = 64, C3F_TEX = 8, C3F_DYN = 28, C3F_EVENTS = 40, C3F_PEND = C3F_DRAWS * C3F_RNG, C3F_VTX = 6, C3F_IDX = 7 };
-typedef struct { int st, reg; uint64_t addr; uint32_t nw, late, bad, bk, bg; const void *g; uint32_t w[C3F_WORDS]; } c3f_rng;   // st: 0 / 1 the vertex / fragment stage's constants, C3F_VTX, C3F_IDX; g: the GPU's copy; bk, bg: the first other word, and what the GPU read
+typedef struct { int st, reg; uint64_t addr; uint32_t nw, late, bad, bk, bg; const void *g; uint64_t ep; uint32_t w[C3F_WORDS]; } c3f_rng;   // st: 0 / 1 the vertex / fragment stage's constants, C3F_VTX, C3F_IDX; g: the GPU's copy, made in submission ep; bk, bg: the first other word, and what the GPU read
 typedef struct { int st, slot, id, samp; unsigned w, h; } c3f_tex;
 typedef struct { uint64_t vs, fs, state; int occ, nr, nt, pass; float vp[4]; uint32_t x[C3F_DYN]; c3f_rng r[C3F_RNG]; c3f_tex t[C3F_TEX]; } c3f_draw;
 typedef struct { uint64_t n; double light; int nd; c3f_draw *d; } c3f_frame;
@@ -72,7 +72,7 @@ static void c3f_pass_end(void) {   // the pass that read them is over (vk_end_pa
     if (!total) return;
     VkBuffer sb, b; VkDeviceSize so, o, at = 0; uint8_t *p = vk_scratch(total, 16, &sb, &so); VkCommandBuffer cb = vk_cmd(); vk_img_barrier_all(cb);
     for (int i = 0; i < n; i++) { c3f_rng *r = g_c3f_pend[i]; uint32_t by = r->nw * 4; if (!vk_buf_at(r->addr, by, &b, &o)) continue;
-        VkBufferCopy c = {o, so + at, by}; vkCmdCopyBuffer(cb, b, sb, 1, &c); r->g = p + at; at += (by + 15u) & ~15u; }
+        VkBufferCopy c = {o, so + at, by}; vkCmdCopyBuffer(cb, b, sb, 1, &c); r->g = p + at; r->ep = g_set_epoch; at += (by + 15u) & ~15u; }
     vk_img_barrier_all(cb);
 }
 static const char *c3f_what(const c3f_rng *r, char *t, size_t n) { snprintf(t, n, r->st == C3F_VTX ? "vertices" : r->st == C3F_IDX ? "indices" : r->st ? "fragment c%d" : "vertex c%d", r->reg); return t; }
@@ -81,6 +81,7 @@ void c3_fade_measure(void) {   // the GPU is done (c3_black_check waited): what 
     if (!c3_fade_want()) return;
     const c3f_frame *f = &g_c3f[g_c3f_at]; uint64_t vk_present_count(void); uint32_t got[C3F_WORDS]; char nm[32];
     for (int i = 0; i < f->nd; i++) for (int j = 0; j < f->d[i].nr; j++) { c3f_rng *r = &f->d[i].r[j]; if (!r->g) continue;
+        if (g_set_epoch - r->ep > 4) { r->g = NULL; continue; }   // (scratch memory is used again 6 submissions later, NSLOT: a loading frame of many submissions)
         memcpy(got, r->g, r->nw * 4u); r->g = NULL; g_c3f_ranges++;
         for (uint32_t k = 0; k < r->nw; k++) if (got[k] != r->w[k] && !r->bad++) { r->bk = k; r->bg = got[k]; }
         if (!r->bad) continue;
