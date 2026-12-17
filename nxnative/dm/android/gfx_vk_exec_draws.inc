@@ -313,13 +313,49 @@ static int prepare_draw(int prim, int indexed) {
     VkPipeline p = graphics_pipeline(&k, layout);
     uint64_t t1 = tick(); g_vkst.ns_pipe += t1 - t0 - tdesc;
     if (!p) { g_vkst.skip_pipe++; return 0; }
+    {   // nx2arm-c3 (c3hudlog1, DM_C3_HUDLOG=1): to find the minimap's draws: once the game's pad has been up for 900 frames, every draw of the next 3 frames, one line each
+        static int hl = -1, lines; static unsigned long long lastfr = ~0ull, nfr, tot;
+        if (hl < 0) { const char *e = getenv("DM_C3_HUDLOG"); hl = e && atoi(e) > 0; }
+        unsigned long long fr = (unsigned long long)g_tex_frame;
+        if (hl) {
+            extern uint32_t dm_c3_ctx_mask(void);
+            if (fr != lastfr) { lastfr = fr; if (dm_c3_ctx_mask() == ~0u) nfr++; else nfr = 0; }
+            if (nfr >= 900 && nfr < 903 && lines < 6000) {
+                char pb[900]; int po = snprintf(pb, sizeof pb, "[c3hud] F%llu pass %d %ux%u d%llu rt %llx vs %08x fs %08x vp %.0f,%.0f,%.0f,%.0f nvtx %u", nfr, g_sub_pass - 1, (unsigned)S.pass_w, (unsigned)S.pass_h, (unsigned long long)g_pass_draws,
+                    (unsigned long long)(S.ncol > 0 && P_att[0].im ? (uintptr_t)P_att[0].im : 0), (unsigned)k.key[0], (unsigned)k.key[1], (double)S.vp[0][0], (double)S.vp[0][1], (double)S.vp[0][2], (double)S.vp[0][3], (unsigned)k.nbind);
+                po += snprintf(pb + po, sizeof pb - (size_t)po, " T");
+                for (int st = 0; st < 3 && po < 820; st++) {
+                    if (!S.sh[st] || (st == 1 && k.raster_discard)) continue;
+                    for (int slot = 0; slot < 256 && po < 820; slot++) {
+                        uint64_t h = vk_tex_slot_handle(S.tex[st], S.img[st], (unsigned)slot); if (!h) continue;
+                        int tid = (int)(h & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL;
+                        int ok = tid && vk_tex_by_id(tid, &v, &t) && t != NULL;
+                        po += snprintf(pb + po, sizeof pb - (size_t)po, " %d:%ux%u", tid, ok ? (unsigned)t->d.width : 0u, ok ? (unsigned)t->d.height : 0u);
+                    }
+                }
+                lines++; tot++; VKLOG("%s", pb);
+            }
+        }
+    }
     texbind(&k);
     if (g_ubolog_key && g_ubolog_n > 0 && S.sh[0] && S.sh[0]->key == g_ubolog_key) {   // DM_VK_UBO_LOG: the pipeline the draw got, and its key's hash
         uint64_t kh = fnv(1469598103934665603ull, &k, sizeof k); VKLOG("ubo: present %llu pipeline %p key %016llx um %llx/%llx im %llx/%llx", (unsigned long long)g_tex_frame, (void *)p, (unsigned long long)kh,
               (unsigned long long)k.um[0], (unsigned long long)k.um[1], (unsigned long long)k.im[0], (unsigned long long)k.im[1]); }
     g_vkst.draws++; if (++g_pass_draws > g_vkst.max_pass_draws) g_vkst.max_pass_draws = g_pass_draws;
     if (p != S.bound_pipe) { uint64_t tb = g_prof_on ? tick() : 0; vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, p); S.bound_pipe = p; if (g_prof_on) g_prof_ns[4] += tick() - tb; }
+    int c3hs = 0; float c3ox = 0, c3oy = 0, c3ow = 0, c3oh = 0; int c3osc = 0;
+    {   // nx2arm-c3 (c3hudshift1/4, DM_C3_HUDSHIFT=<vs>,<fs>,<dx>,<dy>[,<draw index>[,<scale>]]: hex low 32 bits of the shaders' keys; the draws with that pair come out scaled by <scale> about the pass's
+        // top left corner and then moved dx, dy pixels of the pass (viewport and scissor changed); a draw index limits it to that draw of the pass)
+        static int hs = -1, hsel = -1; static unsigned hk0, hk1; static float hdx, hdy, hsc = 1.0f;
+        if (hs < 0) { const char *e = getenv("DM_C3_HUDSHIFT"); int n = e ? sscanf(e, "%x,%x,%f,%f,%d,%f", &hk0, &hk1, &hdx, &hdy, &hsel, &hsc) : 0; hs = n >= 4; if (n < 5) hsel = -1; if (n < 6 || hsc <= 0.05f) hsc = 1.0f; }
+        if (hs && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hsel < 0 || (int)g_pass_draws - 1 == hsel)) {
+            c3hs = 1; c3ox = S.vp[0][0]; c3oy = S.vp[0][1]; c3ow = S.vp[0][2]; c3oh = S.vp[0][3]; c3osc = S.sc_set;
+            float vw = c3ow, vh = c3oh; if (vw == 0 && vh == 0) { vw = (float)S.pass_w; vh = (float)S.pass_h; }
+            S.vp[0][0] = c3ox * hsc + hdx; S.vp[0][1] = c3oy * hsc + hdy; S.vp[0][2] = vw * hsc; S.vp[0][3] = vh * hsc; S.sc_set = 0;
+        }
+    }
     set_dynamic(cb);
+    if (c3hs) { S.vp[0][0] = c3ox; S.vp[0][1] = c3oy; S.vp[0][2] = c3ow; S.vp[0][3] = c3oh; S.sc_set = c3osc; }
     if (var == 1) { vkCmdSetDepthBias(cb, 0, 0, 0); memset(&g_bc.po, 0xff, sizeof g_bc.po); }
     uint32_t at[6] = {0};   // where each set's dynamic offsets start in dall
     for (int i = 0; i < nsets; i++) { at[i] = ndofs; for (int st = 0; st < 3; st++)   // the dynamic offsets: by set, then binding

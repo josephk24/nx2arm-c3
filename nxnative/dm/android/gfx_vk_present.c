@@ -579,7 +579,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -1107,6 +1107,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
                 if (a > 0.01f) cv_blend(&strip, pxx, py, cy, a);
             }
         }
+        else if (i == SP_VIOLET) { static const uint8_t vi[4] = {175, 90, 255, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, vi); }   // (patch-c3hud3) solid violet: the air burst arrow
         else if (i >= SP_GREEN && i <= SP_GREY) { static const uint8_t k[4][4] = {{80, 220, 100, 255}, {255, 210, 40, 255}, {240, 70, 60, 255}, {120, 140, 160, 255}}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, k[i - SP_GREEN]); }
         else if (i == SP_BLACK || i == SP_WHITE || i == SP_ACCENT) { static const uint8_t k[4] = {0, 0, 0, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, i == SP_BLACK ? k : i == SP_WHITE ? C_WHITE : C_ACCENT); }
         else if (OV_CTLS[i].kind == OV_MENU) ov_menu_icon(&strip, &OV_CTLS[i], b);
@@ -1357,7 +1358,7 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
             const ov_tsprite *bi = NULL, *bh = NULL; for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == OV_N + 16) { if (t->sp[j].state == OVT_IDLE) bi = &t->sp[j]; else if (t->sp[j].state == OVT_HELD) bh = &t->sp[j]; }
             if (bi) { ov_tsp(cb, t, dm_overlay_pressed(i, 0) && bh ? bh : bi, b[0], b[1], kc, alpha_c); continue; }
         }
-        if (c->kind == OV_BUTTON && c->btn == DM_BTN_Y && c3cm == ~0u && dm_c3_y_skip && dm_c3_y_skip()) {   // (patch-c3load3) an in-engine film on the game's pad: Y is skip
+        if (c->kind == OV_BUTTON && c->btn == DM_BTN_Y && c3cm == ~0u && 0 && dm_c3_y_skip && dm_c3_y_skip()) {   /* nx2arm-c3: no skip look on the game's pad */   // (patch-c3load3) an in-engine film on the game's pad: Y is skip
             const ov_tsprite *fp = NULL, *fh = NULL;
             for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == OV_N + 14) { if (t->sp[j].state == OVT_PLAIN) fp = &t->sp[j]; else if (t->sp[j].state == OVT_PLAINH) fh = &t->sp[j]; }
             if (fp) {
@@ -1368,7 +1369,7 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
         }
         if (c->kind == OV_BUTTON && c->btn == DM_BTN_Y && dm_c3_film_kind && c3cm != ~0u) {   // (patch-c3load1, revisione 2c) Y on the films' pad: the triangle (loading) or skip (film)
             int fk = dm_c3_film_kind(); const ov_tsprite *fp = NULL, *fh = NULL;
-            if (fk >= 1 && fk <= 3) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == OV_N + 12 + fk) { if (t->sp[j].state == OVT_PLAIN) fp = &t->sp[j]; else if (t->sp[j].state == OVT_PLAINH) fh = &t->sp[j]; }
+            if (0) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == OV_N + 12 + fk)   /* nx2arm-c3: only the films' skip; loading screens and the death screen keep the plain Y */ { if (t->sp[j].state == OVT_PLAIN) fp = &t->sp[j]; else if (t->sp[j].state == OVT_PLAINH) fh = &t->sp[j]; }
             if (fp) {
                 int pon = dm_overlay_pressed(i, 0) != 0;
                 if (fk == 1 && !pon) { ov_tsp(cb, t, fp, b[0], b[1], k * ov_cscale(c), alpha); continue; }   // (2f) a loading screen: steady, no blink (the game asks at its start, not at its end)
@@ -1409,6 +1410,26 @@ static void ov_theme_menu(VkCommandBuffer cb, const ov_theme *t, int i, float al
 }
 static void ov_block(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float alpha) {   // a solid rectangle in a block sprite's colour
     float bx = g_ov.sp[sp][0], by = g_ov.sp[sp][1]; ov_rect(cb, x0, y0, x1, y1, bx - 2, by - 2, bx + 2, by + 2, alpha);
+}
+// nx2arm-c3 (c3mapa1, DM_C3_MAP=0 turns it off): the game's minimap (bottom left of its HUD, under the thumb) is also drawn as a round window in the top left corner: strips of the
+// game's own picture, each as wide as the circle's chord there. The original is darkened. All places are fractions of the window (x of its width, y and radii of its height):
+// DM_C3_MAP_SRC=cx,cy,r (the circle cut out), DM_C3_MAP_DST=cx,cy,r (where it goes), DM_C3_MAP_COVER=x0,y0,x1,y1 (the original's rectangle, darkened)
+static float g_c3map_src[3] = {0.1679f, 0.8593f, 0.0907f}, g_c3map_dst[3] = {0.0500f, 0.1200f, 0.0926f}, g_c3map_cov[4] = {0.1070f, 0.7650f, 0.2100f, 0.9550f};
+static int c3map_on(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char *e = getenv("DM_C3_MAP"); on = !(e && !atoi(e));
+        const char *v;
+        if ((v = getenv("DM_C3_MAP_SRC"))) sscanf(v, "%f,%f,%f", &g_c3map_src[0], &g_c3map_src[1], &g_c3map_src[2]);
+        if ((v = getenv("DM_C3_MAP_DST"))) sscanf(v, "%f,%f,%f", &g_c3map_dst[0], &g_c3map_dst[1], &g_c3map_dst[2]);
+        if ((v = getenv("DM_C3_MAP_COVER"))) sscanf(v, "%f,%f,%f,%f", &g_c3map_cov[0], &g_c3map_cov[1], &g_c3map_cov[2], &g_c3map_cov[3]);
+    }
+    return on;
+}
+static void ov_c3_map_cover(VkCommandBuffer cb) {   // the original minimap's rectangle darkened (the circle shows it at the top)
+    if (!c3map_on() || dm_c3_ctx_mask() != ~0u) return;
+    float W = (float)g_sext.width, H = (float)g_sext.height;
+    ov_block(cb, SP_BLACK, g_c3map_cov[0] * W, g_c3map_cov[1] * H, g_c3map_cov[2] * W, g_c3map_cov[3] * H, 0.92f);
 }
 static void ov_frame(VkCommandBuffer cb, int sp, const float b[4], float t, float alpha) {   // a rectangle's outline around a control's box (b: ov_box), t pixels thick
     float x0 = b[0] - b[2] - t, x1 = b[0] + b[2] + t, y0 = b[1] - b[3] - t, y1 = b[1] + b[3] + t;
@@ -1452,7 +1473,8 @@ static void ov_c3_caps_under(VkCommandBuffer cb, const ov_ctl *L) {
 }
 // nx2arm-c3: the back key of the menus' pads: a round key with a left arrow (front_android.c presses B while it is held)
 static void ov_c3_wheel_disc(VkCommandBuffer cb, const ov_theme *t, const ov_tsprite *s, float x, float y, float d, float alpha);
-static int ov_c3_back_shown(void) { uint32_t m = dm_c3_ctx_mask(); return m != ~0u && (m & DM_BTN_B) && !(m & DM_BTN_MINUS) && (m & (1u << 8)); }   // (the pause in play only: not the title or the main menu; not the weapon / suit menus, which have their own)
+static int c3_back_env(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_BACK"); v = e && atoi(e) > 0; } return v; }   // (patch-c3senzafreccia1) the menus' own back key: off (B is on the menu pads), DM_C3_BACK=1 brings it back
+static int ov_c3_back_shown(void) { uint32_t m = dm_c3_ctx_mask(); return c3_back_env() && m != ~0u && (m & DM_BTN_B) && !(m & DM_BTN_MINUS) && (m & (1u << 8)); }   // (the pause in play only: not the title or the main menu; not the weapon / suit menus, which have their own)
 // the theme's square back key (c3back, the one the weapon and suit menus show), drawn with the theme's texture bound; the procedural one below is its stand-in
 static void ov_c3_back_theme(VkCommandBuffer cb, const ov_theme *t) {
     if (!ov_c3_back_shown()) return;
@@ -1509,9 +1531,9 @@ static void ov_c3_use_theme(VkCommandBuffer cb, const ov_theme *t, const ov_tspr
         float tt = (float)(ms - g_c3_gt0), q = tt < 250.f ? 1.f - tt / 250.f : 0.f, pop = 1.f + 0.6f * q * q;
         float ph = 0.5f + 0.5f * cosf(fmodf(tt, 500.f) / 500.f * 6.2831853f);
         const ov_tsprite *gsp = gs == 2 && c3s[3] ? c3s[3] : c3s[2]; float gk = 1.f;
-        static int r3i = -1; if (r3i < 0) { const char *e = getenv("DM_C3_GRAB_R3ICON"); r3i = !(e && !atoi(e)); }   // (patch-c3grab3) the R3 icon; nx2arm-c3: on unless DM_C3_GRAB_R3ICON=0, so a pack whose env lacks the row still shows it
+        static int r3i = -1; if (r3i < 0) { const char *e = getenv("DM_C3_GRAB_R3ICON"); r3i = e && atoi(e) ? 1 : 0; }   // (patch-c3grab3) the R3 icon only if asked
         ov_tsprite knife;
-        if (dm_c3_sw && dm_c3_sw(C3SW_HAND) && c3s[0] && !(gs == 1 && r3i)) gsp = c3s[0];   // nx2arm-c3 (beta): one hand for every action, except the silent kill: its prompt shows the R3 button's own knife (the icon the player presses)
+        if (dm_c3_sw && dm_c3_sw(C3SW_HAND) && c3s[0]) gsp = c3s[0];   // nx2arm-c3 (beta): one hand for every action
         else if (gs == 1 && r3i) {   // (patch-c3grab4) R3 "special" (silent kill): only the knife of the R3 button's icon (its bottom right: 42 x 42 texels from 76, 64 of the
             int ri = -1; for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && L[i].btn == DM_BTN_RS) { ri = i; break; }   // 136 x 136 icon), as big as the pop-up's picture
             for (int j = 0; ri >= 0 && j < t->n; j++) if (t->sp[j].ctl == ri && t->sp[j].state == OVT_IDLE && t->sp[j].w >= 120) {
@@ -1550,8 +1572,37 @@ static void ov_c3_wheel_look(VkCommandBuffer cb, const ov_theme *t, int ctl, int
 static void ov_c3_wheel_disc(VkCommandBuffer cb, const ov_theme *t, const ov_tsprite *s, float x, float y, float d, float alpha) {   // a centred sprite d pixels wide
     if (s && s->w > 0) ov_tsp(cb, t, s, x, y, d * t->scale / s->w, alpha);
 }
+int dm_c3_zl(int *sel) __attribute__((weak));
+static void ov_c3_zl_hints(VkCommandBuffer cb, const ov_theme *t) {   // nx2arm-c3 (c3mirino2): the finger on the aim button: the 4 actions round it (as the wheel's places), the swiped one lit in a ring
+    int sel = -1; if (!dm_c3_zl || !dm_c3_zl(&sel)) return;
+    const ov_ctl *L = OV_LAYOUTS[t->layout]; int zc = -1; for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && L[i].btn == DM_BTN_ZL) { zc = i; break; }
+    if (zc < 0) return;
+    // (c3mirino3) one hint only: the visor's icon above the aim button (swipe up), ringed once the finger has swiped
+    int vc = -1; for (int i = 0; i < OV_N; i++) if (!strcmp(L[i].name, "dpad_up")) { vc = i; break; }
+    if (vc < 0) return;
+    const ov_tsprite *bg = NULL, *ring = NULL; for (int j = 0; j < t->n; j++) { if (t->sp[j].ctl == OV_N + 11) bg = &t->sp[j]; else if (t->sp[j].ctl == OV_N + 12) ring = &t->sp[j]; }
+    float W = (float)g_sext.width, H = (float)g_sext.height, b[4]; ov_box(&L[zc], W, H, b); float r = fminf(b[2], b[3]);
+    int s = sel >= 0; float x = b[0], y = b[1] - r * 2.0f, d = r * (s ? 1.25f : 0.95f);
+    ov_c3_wheel_disc(cb, t, bg, x, y, d * 1.05f, s ? 0.95f : 0.8f);
+    if (s) ov_c3_wheel_disc(cb, t, ring, x, y, d * 1.35f, 1.f);
+    ov_c3_wheel_look(cb, t, vc, s, 0, x, y, d, s ? 1.f : 0.85f);
+}
+int dm_c3_zr(int *pct) __attribute__((weak));
+static void ov_c3_zr_hint(VkCommandBuffer cb, const ov_theme *t) {   // nx2arm-c3 (c3zr1): the finger pushing up on the fire button: the aim's icon grows above it, ringed once on
+    int pct = 0; if (!dm_c3_zr || !dm_c3_zr(&pct)) return;
+    const ov_ctl *L = OV_LAYOUTS[t->layout]; int zr = -1, zl = -1; for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON) { if (L[i].btn == DM_BTN_ZR) zr = i; else if (L[i].btn == DM_BTN_ZL) zl = i; }
+    if (zr < 0 || zl < 0) return;
+    const ov_tsprite *bg = NULL, *ring = NULL; for (int j = 0; j < t->n; j++) { if (t->sp[j].ctl == OV_N + 11) bg = &t->sp[j]; else if (t->sp[j].ctl == OV_N + 12) ring = &t->sp[j]; }
+    float W = (float)g_sext.width, H = (float)g_sext.height, b[4]; ov_box(&L[zr], W, H, b); float r = fminf(b[2], b[3]), p = (float)pct / 100.f, on = pct >= 100;
+    float x = b[0], y = b[1] - r * 2.3f, d = r * (0.7f + 0.5f * p);
+    ov_c3_wheel_disc(cb, t, bg, x, y, d * 1.05f, 0.5f + 0.45f * p);
+    if (on) ov_c3_wheel_disc(cb, t, ring, x, y, d * 1.35f, 1.f);
+    ov_c3_wheel_look(cb, t, zl, on, 0, x, y, d, 0.35f + 0.65f * p);
+}
 static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) {   // (the theme's texture bound)
     if (!dm_c3_wheel || dm_c3_ctx_mask() != ~0u) return;
+    ov_c3_zl_hints(cb, t);
+    ov_c3_zr_hint(cb, t);
     const ov_ctl *L = OV_LAYOUTS[t->layout], *wc = ov_c3_wheel_ctl(L); if (!wc) return;
     int sel = -1, last = -1, open = dm_c3_wheel(&sel, &last), ci[OV_C3_WHEEL_N], n = ov_c3_wheel_list(ci);   // (patch-c3wsel1) last: a control
     { int dm_c3_wheel_show(void) __attribute__((weak)); if (open && dm_c3_wheel_show && !dm_c3_wheel_show()) open = 0; }   // (patch-c3swipe1) a quick swipe: the wheel stays shut on screen
@@ -1579,6 +1630,103 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
         ov_c3_wheel_look(cb, t, ci[i], s, 0, x, y, g[3] * (s ? 1.2f : 1.f), s ? 1.f : 0.8f);
     }
     g_c3w_open = 1; g_c3w_sel = sel; for (int k = 0; k < 4; k++) g_c3w_g[k] = g[k];
+}
+// nx2arm-c3 (c3freccia1): the grab / silent-kill pop-up (dm_c3_grab_state): two chevrons beat towards it from the side of the view, so the swipe over it shows (DM_C3_SWIPE_ARROWS=0: none)
+// (patch-c3hud1/3) our own HUD, shaped like the game's top bars: two curved segmented bars, health on the left and suit energy on the right, flat at their inner tip near the
+// centre and rising to the outer ends; under the centre the ammo (clip / reserve), the fire mode as 1 or 3 bullets, the bow's arrow kind as a soft colour bar + a ring round the
+// crosshair. Colours have a soft glow. DM_C3_HUD=0 off, DM_C3_HUD_Y (0..1 of the height, the arcs' top, default 0.015), DM_C3_HUD_AMMO=0 / DM_C3_HUD_RING=0 off.
+int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon) __attribute__((weak));   // (patch-c3ammo2) loader.c: what the game's ammo element shows
+void dm_c3_ammo_name(char *out, int n) __attribute__((weak));   // (patch-c3ammo5) loader.c: the ammo element's "<ammo>_<mode>" text
+static int ov_c3_ammo_col(const char *nm) {   // the arrow's kind as a colour: normal green, explosive red, electric cyan, air burst violet (-1: not an arrow)
+    if (strstr(nm, "ExplosiveArrow")) return SP_RED; if (strstr(nm, "ElectricArrow")) return SP_ACCENT; if (strstr(nm, "AirBurstArrow")) return SP_VIOLET; if (strstr(nm, "Arrow")) return SP_GREEN; return -1;
+}
+static int ov_c3_ammo_bullets(const char *nm) {   // the fire mode as bullets: single 1, burst / auto 3, else 0 (the bow, C4: none)
+    if (strstr(nm, "Arrow") || strstr(nm, "Plant")) return 0; const char *u = strrchr(nm, '_'); if (!u) return 0; u++;
+    if (!strcmp(u, "Single")) return 1; if (!strcmp(u, "Rapid") || !strcmp(u, "Auto") || !strcmp(u, "Burst")) return 3; return 0;
+}
+static void ov_c3_glow(VkCommandBuffer cb, int c, float x0, float y0, float x1, float y1, float a, float g) {   // a block with a soft halo (two wider, fainter layers)
+    ov_block(cb, c, x0 - 2 * g, y0 - 2 * g, x1 + 2 * g, y1 + 2 * g, a * 0.14f); ov_block(cb, c, x0 - g, y0 - g, x1 + g, y1 + g, a * 0.28f); ov_block(cb, c, x0, y0, x1, y1, a);
+}
+static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, float ytop, float frac, int c, int lit_all) {   // s -1 left, +1 right; segment 0 at the inner tip
+    // (patch-c3hud5) Crysis look: a dark, thin-edged band with many narrow ticks, the lit ones in the colour, a pointed end at the inner tip
+    static int flat = -1; if (flat < 0) { const char *e = getenv("DM_C3_HUD_FLAT"); flat = !(e && !atoi(e)); }   // (c3hudflat1) straight bars beside the gear, white and bright as the game's; DM_C3_HUD_FLAT=0: the curved coloured ones
+    if (flat) c = SP_WHITE;
+    enum { NS = 44 }; float x_in = (flat ? 0.045f : 0.05f) * W, x_out = (flat ? 0.255f : 0.25f) * W, drop = flat ? 0.0f : H * 0.085f, th = H * 0.016f, pad = H * 0.006f, g = H * 0.0018f, ln = fmaxf(1.5f, H * 0.0014f), py = 0, px = 0;
+    for (int pass = 0; pass < 2; pass++) {
+        py = 0; px = 0;
+        for (int k = 0; k <= NS; k++) {
+            float t = (float)k / NS, x = cx + s * (x_in + t * (x_out - x_in)), y = ytop + drop * (1.f - t * t);
+            if (k > 0) {
+                float x0 = fminf(px, x), x1 = fmaxf(px, x), y0 = fminf(py, y), y1 = fmaxf(py, y) + th, w = x1 - x0;
+                if (pass == 0) {   // the band behind and its two thin edges
+                    ov_block(cb, SP_BLACK, x0, y0 - pad, x1, y1 + pad, 0.38f);
+                    ov_block(cb, flat ? SP_WHITE : SP_ACCENT, x0, y0 - pad - ln, x1, y0 - pad, flat ? 0.75f : 0.55f); ov_block(cb, flat ? SP_WHITE : SP_ACCENT, x0, y1 + pad, x1, y1 + pad + ln, flat ? 0.75f : 0.55f);
+                } else {   // the ticks
+                    int lit = lit_all || (float)(k - 1) < frac * NS; float cxk = (x0 + x1) / 2, hw = w * 0.30f;
+                    if (lit) ov_c3_glow(cb, c, cxk - hw, y0, cxk + hw, y1, 0.92f, g); else ov_block(cb, flat ? SP_WHITE : SP_ACCENT, cxk - hw, y0, cxk + hw, y1, flat ? 0.14f : 0.16f);
+                }
+            }
+            px = x; py = y;
+        }
+    }
+    {   // the pointed end at the inner tip: a short, thin wedge of two steps toward the centre
+        float xt = cx + s * x_in, yt = ytop + drop;
+        ov_block(cb, SP_ACCENT, xt - (s > 0 ? 0.0f : H * 0.018f), yt - pad, xt + (s > 0 ? H * 0.018f : 0.0f), yt - pad + ln, 0.55f);
+        ov_block(cb, SP_ACCENT, xt - (s > 0 ? 0.0f : H * 0.012f), yt - pad + ln, xt + (s > 0 ? H * 0.012f : 0.0f), yt + th * 0.6f, 0.30f);
+        ov_block(cb, SP_ACCENT, xt - (s > 0 ? 0.0f : H * 0.006f), yt + th * 0.6f, xt + (s > 0 ? H * 0.006f : 0.0f), yt + th + pad + ln, 0.30f);
+    }
+}
+static void ov_c3_hud(VkCommandBuffer cb) {
+    static int on = -1; static float py = 0.015f;
+    if (on < 0) { const char *e = getenv("DM_C3_HUD"); on = !(e && !strcmp(e, "0")); e = getenv("DM_C3_HUD_Y"); if (e && atof(e) > 0) py = (float)atof(e); }
+    int dm_c3_hp(void); uint32_t dm_c3_ctx_mask(void);
+    if (!on || dm_c3_ctx_mask() != ~0u) return;
+    float W = (float)g_sext.width, H = (float)g_sext.height, cx = W * 0.5f, ytop = H * py, ytip = ytop + H * 0.085f + H * 0.020f;
+    {   // (c3hudflat1) straight bars level with the gear (top centre), the ammo just under them
+        static int flat = -1, ys = 0; if (flat < 0) { const char *e = getenv("DM_C3_HUD_FLAT"); flat = !(e && !atoi(e)); ys = getenv("DM_C3_HUD_Y") != NULL; }
+        if (flat) { if (!ys) ytop = H * 0.049f; ytip = ytop + H * 0.016f + H * 0.020f; }
+    }
+    int hp = dm_c3_hp(), en = dm_c3_energy ? dm_c3_energy() : -1, su = dm_c3_suit ? dm_c3_suit() : -1;
+    static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
+    if (hpon && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
+    if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
+    {   // ammo under the centre, red when the clip is nearly empty
+        static int am = -1; if (am < 0) { const char *e = getenv("DM_C3_HUD_AMMO"); am = !(e && !atoi(e)); }
+        int cl, sz, rs, wp;
+        if (am && g_ov.gl && dm_c3_ammo && dm_c3_ammo(&cl, &sz, &rs, &wp)) {
+            char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
+            float kk = H * 0.034f / (float)g_ov.gl, w = ov_fps_len(t, kk), x = cx - w / 2, ty = ytip + H * 0.012f;
+            int set = (sz > 0 && cl * 4 <= sz) || rs <= 0 ? 1 : 0;
+            ov_fps_text(cb, 2, t, x, ty, kk); ov_fps_text(cb, set, t, x, ty, kk);
+            char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
+            float by = ty + (float)g_ov.gl * kk + H * 0.012f; int nb = ov_c3_ammo_bullets(nm);
+            for (int b = 0; b < nb; b++) {   // a bullet: a body and a tip
+                float bw = H * 0.0075f, bx = cx + (b - (nb - 1) / 2.f) * H * 0.022f;
+                ov_c3_glow(cb, SP_WHITE, bx - bw, by + H * 0.008f, bx + bw, by + H * 0.030f, 0.85f, H * 0.0015f); ov_c3_glow(cb, SP_WHITE, bx - bw * 0.55f, by, bx + bw * 0.55f, by + H * 0.008f, 0.85f, H * 0.0015f);
+            }
+            int ac = ov_c3_ammo_col(nm);
+            if (ac >= 0) {   // the bow: the arrow's kind as a ring round the crosshair
+                static int rg = -1; if (rg < 0) { const char *e = getenv("DM_C3_HUD_RING"); rg = !(e && !atoi(e)); }
+                if (rg) { float R = H * 0.05f, d = H * 0.0030f; for (int k = 0; k < 56; k++) { float an = (float)k * 6.2831853f / 56.f, rx = W * 0.5f + R * cosf(an), ry = H * 0.5f + R * sinf(an); ov_c3_glow(cb, ac, rx - d, ry - d, rx + d, ry + d, 0.75f, d * 0.9f); } }
+            }
+        }
+    }
+}
+static void ov_c3_swipe_arrows(VkCommandBuffer cb) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SWIPE_ARROWS"); on = !(e && !strcmp(e, "0")); }
+    int dm_c3_grab_state(void); if (!on || !dm_c3_grab_state()) return;
+    float W = (float)g_sext.width, H = (float)g_sext.height, u[3]; if (!ov_c3_pop_box(OV_CTLS, W, H, 1, u)) return;
+    float r = u[2], s = r * 0.11f; int dir = u[0] + r * 3.0f < W ? 1 : -1;   // 1: they sit on the right of the circle and point left
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double tt = (double)ts.tv_sec + ts.tv_nsec / 1e9;
+    for (int i = 0; i < 2; i++) {
+        float ph = (float)fmod(tt * 1.6 - i * 0.25, 1.0), al = 0.25f + 0.75f * (ph < 0.5f ? ph * 2.f : (1.f - ph) * 2.f);
+        float ax = u[0] + dir * r * (1.55f + 0.65f * i);   // the chevron's tip, pointing at the circle
+        for (int k = 0; k < 5; k++) {
+            float bx = ax + dir * k * s, by = k * s;
+            ov_block(cb, SP_WHITE, bx - s * 0.6f, u[1] + by - s * 0.6f, bx + s * 0.6f, u[1] + by + s * 0.6f, al);
+            if (k) ov_block(cb, SP_WHITE, bx - s * 0.6f, u[1] - by - s * 0.6f, bx + s * 0.6f, u[1] - by + s * 0.6f, al);
+        }
+    }
 }
 // (patch-c3press1) a button held down: a cyan ring round it (the wheel's ring sprite, c3w_sel), so the thumb's press shows. DM_C3_PRESS_RING=0: none
 static float g_press[24][5]; static int g_press_n;   // nx2arm-c3: the outlines to draw (centre, half sizes, alpha), after the theme's pass (ov_c3_press_glows)
@@ -1722,7 +1870,7 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         const ov_tsprite *c3s[5] = {NULL, NULL, NULL, NULL, NULL}; for (int j = 0; j < th->n; j++) if (th->sp[j].ctl >= OV_N && th->sp[j].ctl <= OV_N + 4) c3s[th->sp[j].ctl - OV_N] = &th->sp[j];
         if (menu < 0 && !c3s[0]) ov_c3_use_draw(cb, OV_LAYOUTS[th->layout]);   // (patch-c3use1: il tasto USA / PRENDI; a skin without its icon: the plain green one)
         if (menu < 0 && !c3s[2]) ov_c3_use_draw1(cb, OV_LAYOUTS[th->layout], 1);   // (patch-c3use6: AFFERRA, the same without its icon)
-        if (menu < 0) { ov_c3_caps_under(cb, OV_LAYOUTS[th->layout]); if (!ov_c3_back_has_theme(th)) ov_c3_back_draw(cb); ov_c3_use_under(cb, OV_LAYOUTS[th->layout]); }   // nx2arm-c3: the USE circle / key (the procedural texture is still bound here)
+        if (menu < 0) { ov_c3_map_cover(cb); ov_c3_caps_under(cb, OV_LAYOUTS[th->layout]); if (!ov_c3_back_has_theme(th)) ov_c3_back_draw(cb); ov_c3_use_under(cb, OV_LAYOUTS[th->layout]); }   // nx2arm-c3: the USE circle / key (the procedural texture is still bound here)
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL); tbound = 1;
         g_c3_drawedit = edit; ov_theme_draw(cb, th, op);   // (patch-c3sep2)
         if (menu < 0 && (c3s[0] || c3s[2])) ov_c3_use_theme(cb, th, c3s);   // (patch-c3use2: le icone della skin)
@@ -1761,6 +1909,8 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         ov_c3_back_theme(cb, th);   // nx2arm-c3
     }
     if (tbound) vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL);   // the rest is the procedural texture's
+    if (menu < 0) ov_c3_swipe_arrows(cb);   // (c3freccia1)
+    if (menu < 0) ov_c3_hud(cb);   // (patch-c3hud1)
     if (menu < 0) ov_c3_press_glows(cb);   // nx2arm-c3: the pressed keys' cyan outlines (the procedural texture bound again)
     if (menu < 0) { ov_c3_wheel_name(cb); ov_c3_hub_names(cb); }   // (patch-c3wheel1 / c3hub1)
     if (edit) {   // every control's box faintly, the chosen one in the accent colour; the toolbar; the prompt over a darker frame
@@ -1768,13 +1918,14 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         for (int i = 0; i < OV_N; i++) { float b[4]; ov_box(&OV_CTLS[i], W, H, b);
             if (!ov_c3_ctx_shows(&OV_CTLS[i], dm_c3_ctx_mask())) continue;   // (patch-c3ctx3) not on the pad being changed
             if (dm_overlay_gone && dm_overlay_gone(dm_overlay_layout(), i)) continue;   // (patch-c3gone1)
+            if (ov_off(&OV_CTLS[i])) continue;   // nx2arm-c3: hidden in a menu's editor: not drawn at all
             if (dm_overlay_hidden(dm_overlay_layout(), i)) ov_block(cb, SP_BLACK, b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], 0.60f);   // hidden in play: darkened here
             // patch-c3run5 (NxBridge): al posto del rettangolo, un disco grande quanto l'area di tocco vera (tonda): chiaro, piu' acceso per il comando scelto
             { float rr = fminf(b[2], b[3]); (void)t; ov_sprite(cb, SP_DISC, b[0], b[1], rr, i == sel ? 0.45f : 0.15f); } }
         float tb[4], pr[4], a[4], p[4], y0 = (float)(g_ov.h + g_ov.sh); ov_ed_rects(tb, pr); ov_ed_rect(W, H, a); ov_ed_prompt_rect(W, H, p);
         ov_rect(cb, a[0], a[1], a[0] + a[2], a[1] + a[3], tb[0], y0 + tb[1], tb[0] + tb[2], y0 + tb[1] + tb[3], 1);
         if (g_ov.gl) {   // (patch-c3ctx3) which pad the editor changes, over the toolbar
-            int dm_c3_ctx_set(void); static const char *const nm[4] = {"PAD GIOCO", "PAD MENU", "PAD MENU ARMA", "PAD FILMATO"}; int cs = dm_c3_ctx_set(); const char *ct = nm[cs >= 0 && cs < 4 ? cs : 0];
+            int dm_c3_ctx_set(void); static const char *const nm[4] = {"PAD GIOCO", "PAD MENU", "PAD MENU ARMA", "PAD ARMATURA"}; int cs = dm_c3_ctx_set(); const char *ct = nm[cs >= 0 && cs < 4 ? cs : 0];
             float kk = H * 0.05f / (float)g_ov.gl, ww = ov_fps_len(ct, kk);
             ov_fps_text(cb, 2, ct, W / 2 - ww / 2, H * 0.04f, kk); ov_fps_text(cb, 0, ct, W / 2 - ww / 2, H * 0.04f, kk);
         }
@@ -2269,6 +2420,24 @@ static enum present_result present_window(vkimg_t *im, const int crop[4], double
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_sr.layout, 0, 1, &g_sr.set[k], 0, NULL);
         vkCmdPushConstants(cb, g_sr.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof pc, &pc);
         vkCmdDraw(cb, 6, 1, 0, 0);   // the picture's two triangles (sr.vert)
+        if (ovon && menu < 0 && !ui && ovm && c3map_on() && dm_c3_ctx_mask() == ~0u) {   // nx2arm-c3 (c3mapa1): the minimap as a round window (the same pipeline, strips as wide as the circle's chord)
+            const float Wf = (float)g_sext.width, Hf = (float)g_sext.height, scx = g_c3map_src[0] * Wf, scy = g_c3map_src[1] * Hf, srr = g_c3map_src[2] * Hf;
+            const float dcx = g_c3map_dst[0] * Wf, dcy = g_c3map_dst[1] * Hf, drr = g_c3map_dst[2] * Hf;
+            const int flipv = offsets[0].y > offsets[1].y, NS = 56;
+            for (int i = 0; i < NS; i++) {
+                float t0 = -1.0f + 2.0f * (float)i / NS, t1 = -1.0f + 2.0f * (float)(i + 1) / NS, tm = 0.5f * (t0 + t1), wq = sqrtf(fmaxf(0.0f, 1.0f - tm * tm));
+                float x0 = dcx - drr * wq, x1 = dcx + drr * wq, y0 = dcy + drr * t0, y1 = dcy + drr * t1;
+                float sx0 = scx - srr * wq, sx1 = scx + srr * wq, sy0 = scy + srr * t0, sy1 = scy + srr * t1;
+                float pu0 = (sx0 - (float)dx) / (float)dw, pu1 = (sx1 - (float)dx) / (float)dw, pv0 = (sy0 - (float)dy) / (float)dh, pv1 = (sy1 - (float)dy) / (float)dh;
+                float u0 = ((float)src_x + pu0 * (float)cw) / src_w, u1 = ((float)src_x + pu1 * (float)cw) / src_w;
+                float a0 = ((float)src_y + (flipv ? 1.0f - pv0 : pv0) * (float)ch) / src_h, a1 = ((float)src_y + (flipv ? 1.0f - pv1 : pv1) * (float)ch) / src_h;
+                sr_push mp = {{1.0f / src_w, 0.35f / src_h, src_w, src_h},   // (the vertical step is small: a strip is only a couple of texels tall, and the filter's edge margins must not cross)
+                              {x0 * 2 / Wf - 1, y0 * 2 / Hf - 1, x1 * 2 / Wf - 1, y1 * 2 / Hf - 1},
+                              {u0, flipv ? a1 : a0, u1, flipv ? a0 : a1}, flipv ? 1.0f : 0.0f, 0.0f};
+                vkCmdPushConstants(cb, g_sr.layout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof mp, &mp);
+                vkCmdDraw(cb, 6, 1, 0, 0);
+            }
+        }
         if (ovon) {
             vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.pipe);
             vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL);

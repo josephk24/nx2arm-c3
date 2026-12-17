@@ -2122,10 +2122,11 @@ static void touch_event(const struct dm_front_input *in) {
             if (g_zs[id] == 0) {
                 float sx = x - g_ptr_origin[id][0], sy = y - g_ptr_origin[id][1];
                 if (hypotf(sx, sy) / b[2] > 0.9f) {
-                    int items[OV_C3_WHEEL_N], ni = dm_c3_wheel_items(items); int s = c3_wheel_pick(sx, sy, 0.9f * b[2], -1, ni);
+                    // (c3mirino3) the aim button has ONE swipe: up = the visor (binoculars, dpad_up); the other directions do nothing (the wheel button keeps the wheel's actions)
+                    int vc = ctl_named("dpad_up"), up = vc >= 0 && sy < 0 && fabsf(sy) >= fabsf(sx);
                     g_zs[id] = 2;
-                    atomic_store(&g_zl_sel, s >= 0 && s < ni && items[s] >= 0 ? s : -1);
-                    if (s >= 0 && s < ni && items[s] >= 0 && dm_c3_ctx_mask() == ~0u) { c3_wheel_buzz(); static int zn; if (zn++ < 200) LOG("[c3zl] swipe -> place %d", s); if (g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] swipe: aim off"); } c3_wheel_do(items[s]); }
+                    atomic_store(&g_zl_sel, up ? 0 : -1);
+                    if (up && dm_c3_ctx_mask() == ~0u) { c3_wheel_buzz(); static int zn; if (zn++ < 200) LOG("[c3zl] swipe up -> visor"); if (g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] swipe: aim off"); } c3_wheel_do(vc); }
                 } else if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000) g_zs[id] = 1;
             }
             if (g_zs[id] == 1) btn |= DM_BTN_ZL;
