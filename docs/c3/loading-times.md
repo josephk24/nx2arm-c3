@@ -33,3 +33,6 @@ own rewriter adds (log 235145).
   cannot run in this workspace, and main was not at hand.
 - What to look for in the log: `[x18] libraries: ...`, `[x18] main: N of M places run the game's own instruction again`, then the `[c3load]` total (30.2 s before) and where its samples are.
 - Way back: patch-c3x18no (the same file with `X18_NATIVE_DEFAULT 0`), or `DM_X18_NATIVE=0` in env.txt.
+- First run on the phone (log of 2026-12-18, 00:25): the patch works: 0 libraries with a shadow call stack (386 looked at, 370 ms), all 26,255 places put back in main, sdk and nro0, the level loads and plays, no crash.
+  **The time says nothing yet:** 35.8 s (the first load 6.4 s in place of 2.6-3.0), but the phone had fewer than 8 cores online ("prewarm ... on 2 threads", 3 in every log before) and copied memory at
+  18 GB/s in place of 42-45. Why is not in the log (heat or a low battery, a guess). `[c3load]` was off as well. To be measured again with all cores on, with patch-c3carica2.
