@@ -149,7 +149,7 @@ static const int C3SLOW_X[5] = {0, 2, 3, 5, 10};   // nx2arm-c3: the weapon menu
 static _Atomic int g_c3slow = 4;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 5 ? 1.0f / (float)C3SLOW_X[l] : 0; }
 int dm_c3_slow_level(void) { return atomic_load(&g_c3slow); }
-// nx2arm-c3 (c3hud1): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (0 high, 1 middle, 2 low)
+// nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (0 high, 1 middle, 2 low, 3 the game's own: no move, no map key)
 static _Atomic int g_c3mk = 0, g_c3hsz = 0, g_c3hpos = 0;
 int dm_c3_mapkey(void) { return atomic_load(&g_c3mk); }
 int dm_c3_hudsz(void) { return 70 + 10 * atomic_load(&g_c3hsz); }   // percent (the HUDSHIFT draw reads it live)
@@ -268,7 +268,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3sw=%d", &v) == 1 && v >= 0) atomic_store(&g_c3sw, v & ((1 << C3SW_N) - 1));   // nx2arm-c3
         else if (sscanf(line, "c3mapkey=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3mk, v);   // nx2arm-c3 (c3hud1)
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
-        else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3hpos, v);
+        else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hpos, v);
         else if (!strncmp(line, "wheel=", 6)) {   // (patch-c3wsel1) wheel=<control>,<control>,... (empty: none)
             seen_wheel = 1; int n = 0; for (int k = 0; k < OV_C3_WHEEL_N; k++) atomic_store(&g_whl[0][k], 0);
             for (char *q = line + 6; *q && n < OV_C3_WHEEL_N; ) {
@@ -651,13 +651,17 @@ static int c3_hub_fixed(float *x, float *y) {
     if (fx < 0) { const char *e = getenv("DM_C3_HUB_XY"); float a = 0.5f, b = 0.0485f; if (e) sscanf(e, "%f,%f", &a, &b); fx = fminf(fmaxf(a, 0), 1); fy = fminf(fmaxf(b, 0), 1); }
     if (!ov_c3_hub_on()) return 0; *x = fx; *y = fy; return 1;
 }
+static int c3_maprect70(float r[4]) {   // the minimap's rectangle at 70 % and the high place (DM_C3_MAP_TAP=x0,y0,x1,y1; DM_C3_MAP_TAP=0 off; needs DM_C3_HUDSHIFT)
+    static int on = -1; static float q[4] = {0.030f, 0.0f, 0.145f, 0.185f};
+    if (on < 0) { const char *e = getenv("DM_C3_MAP_TAP"); on = getenv("DM_C3_HUDSHIFT") != NULL && !(e && !strcmp(e, "0")); if (e && on) sscanf(e, "%f,%f,%f,%f", &q[0], &q[1], &q[2], &q[3]); }
+    memcpy(r, q, sizeof q); return on;
+}
+int dm_c3_hud_anchor(float *fx, float *fy) { float r[4]; (void)c3_maprect70(r); *fx = r[0]; *fy = r[1]; return 1; }   // (c3hud2) the minimap's top left corner at 70 % (fractions of the screen): the draw keeps it there whatever the size
 #define C3_HUD_STEP (90.0f / 1080.0f)   // the HUD tab's place: one step down is 90 pixels of a 1080 pass (gfx_vk_exec_draws.inc draws the same)
 static int c3_maptap(float m[4]) {   // nx2arm-c3 (c3mapcloak1): with the minimap moved to the top left (DM_C3_HUDSHIFT), its rectangle (fractions of the screen;
     // DM_C3_MAP_TAP=x0,y0,x1,y1, DM_C3_MAP_TAP=0 off): a touch there is the map key (c3hud1: the visor, the cloak, or none: the HUD tab), and the key sits small on its bottom right corner.
     // The rectangle is the one at 70 % and the high place; the HUD tab's size grows it from its top left corner, its place moves it down (DM_C3_HUDSHIFT draws the same)
-    static int on = -1; static float r[4] = {0.030f, 0.0f, 0.145f, 0.185f};
-    if (on < 0) { const char *e = getenv("DM_C3_MAP_TAP"); on = getenv("DM_C3_HUDSHIFT") != NULL && !(e && !strcmp(e, "0")); if (e && on) sscanf(e, "%f,%f,%f,%f", &r[0], &r[1], &r[2], &r[3]); }
-    if (!on || atomic_load(&g_c3mk) == 2) return 0;
+    float r[4]; if (!c3_maprect70(r) || atomic_load(&g_c3mk) == 2 || atomic_load(&g_c3hpos) == 3) return 0;
     float k = (float)dm_c3_hudsz() / 70.0f, dy = (float)atomic_load(&g_c3hpos) * C3_HUD_STEP;
     m[0] = r[0]; m[1] = r[1] + dy; m[2] = r[0] + (r[2] - r[0]) * k; m[3] = m[1] + (r[3] - r[1]) * k; return 1;
 }
@@ -1157,7 +1161,7 @@ static void menu_do(int item) {
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the HUD tab's rows, one value on with each press, live
-        _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : 3;
+        _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS ? 4 : 3;
         atomic_store(a, (atomic_load(a) + 1) % n); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_HAND) {   // nx2arm-c3 (beta): one hand for every action, live

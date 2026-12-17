@@ -370,13 +370,18 @@ static int prepare_draw(int prim, int indexed) {
         // top left corner and then moved dx, dy pixels of the pass (viewport and scissor changed); a draw index limits it to that draw of the pass)
         static int hs = -1, hsel = -1; static unsigned hk0, hk1; static float hdx, hdy, hsc = 1.0f;
         if (hs < 0) { const char *e = getenv("DM_C3_HUDSHIFT"); int n = e ? sscanf(e, "%x,%x,%f,%f,%d,%f", &hk0, &hk1, &hdx, &hdy, &hsel, &hsc) : 0; hs = n >= 4; if (n < 5) hsel = -1; if (n < 6 || hsc <= 0.05f) hsc = 1.0f; }
-        if (hs && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hsel < 0 || (int)g_pass_draws - 1 == hsel)) {
+        int dm_c3_hudpos(void) __attribute__((weak));
+        if (hs && !(dm_c3_hudpos && dm_c3_hudpos() == 3) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hsel < 0 || (int)g_pass_draws - 1 == hsel)) {
             c3hs = 1; c3ox = S.vp[0][0]; c3oy = S.vp[0][1]; c3ow = S.vp[0][2]; c3oh = S.vp[0][3]; c3osc = S.sc_set;
             float vw = c3ow, vh = c3oh; if (vw == 0 && vh == 0) { vw = (float)S.pass_w; vh = (float)S.pass_h; }
-            {   // (c3hud1) the HUD tab, live: the top left corner stays where DM_C3_HUDSHIFT puts it (moved down one step of 90 pixels of a 1080 pass per place), the size is the tab's percent
-                int dm_c3_hudsz(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));
-                float ls = dm_c3_hudsz ? (float)dm_c3_hudsz() / 100.0f : hsc, ph = S.pass_h > 0 ? (float)S.pass_h / 1080.0f : 1.0f, ex = dm_c3_hudpos ? (float)dm_c3_hudpos() * 90.0f * ph : 0.0f;
-                S.vp[0][0] = c3ox * hsc + hdx; S.vp[0][1] = c3oy * hsc + hdy + ex; S.vp[0][2] = vw * ls; S.vp[0][3] = vh * ls; S.sc_set = 0; }
+            {   // (c3hud1/2) the HUD tab, live: the size is the tab's percent, scaled about the minimap's top left corner (where it sits at DM_C3_HUDSHIFT's scale: front_android.c dm_c3_hud_anchor),
+                // each place one step of 90 pixels of a 1080 pass lower
+                int dm_c3_hudsz(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak)), dm_c3_hud_anchor(float *, float *) __attribute__((weak));
+                float pw = S.pass_w > 0 ? (float)S.pass_w : vw, ph = S.pass_h > 0 ? (float)S.pass_h : vh;
+                float ls = dm_c3_hudsz ? (float)dm_c3_hudsz() / 100.0f : hsc, ex = dm_c3_hudpos ? (float)dm_c3_hudpos() * 90.0f * ph / 1080.0f : 0.0f;
+                float ax = 0.030f * pw, ay = 0, fx, fy; if (dm_c3_hud_anchor && dm_c3_hud_anchor(&fx, &fy)) { ax = fx * pw; ay = fy * ph; }
+                float x0 = c3ox * hsc + hdx, y0 = c3oy * hsc + hdy;   // the viewport's corner at DM_C3_HUDSHIFT's scale
+                S.vp[0][0] = ax + (x0 - ax) * ls / hsc; S.vp[0][1] = ay + (y0 - ay) * ls / hsc + ex; S.vp[0][2] = vw * ls; S.vp[0][3] = vh * ls; S.sc_set = 0; }
         }
     }
     set_dynamic(cb);
