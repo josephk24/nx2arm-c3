@@ -386,7 +386,9 @@ static int prepare_draw(int prim, int indexed) {
                 co += snprintf(cur + co, sizeof cur - (size_t)co, "] "); }
         }
         int dm_c3_hudpos(void) __attribute__((weak));
-        if (hs && !(dm_c3_hudpos && dm_c3_hudpos() == 1) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hsel < 0 || (int)g_pass_draws - 1 == hsel)) {
+        static int hn = -1; if (hn < 0) { const char *e = getenv("DM_C3_HUDSHIFT_N"); hn = e ? atoi(e) : 30; }   // (c3mapfix1) the minimap's draw by its index count (30; log 235159:
+        // the pair's other draws, 36 and 42 indices, take the first place at times: the map then stayed and another piece moved); DM_C3_HUDSHIFT_N=0: by the draw index as before
+        if (hs && !(dm_c3_hudpos && dm_c3_hudpos() == 1) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hn > 0 ? g_c3_dc == hn : (hsel < 0 || (int)g_pass_draws - 1 == hsel))) {
             c3hs = 1; c3ox = S.vp[0][0]; c3oy = S.vp[0][1]; c3ow = S.vp[0][2]; c3oh = S.vp[0][3]; c3osc = S.sc_set;
             float vw = c3ow, vh = c3oh; if (vw == 0 && vh == 0) { vw = (float)S.pass_w; vh = (float)S.pass_h; }
             {   // (c3hud1/2) the HUD tab, live: the size is the tab's percent, scaled about the minimap's top left corner (where it sits at DM_C3_HUDSHIFT's scale: front_android.c dm_c3_hud_anchor),
