@@ -47,7 +47,9 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
 - Why: the fade value was only seen by hand, and the earlier "CPU data identical" was never tied to a measured dark frame. `DM_C3_FADELOG=1` (`gfx_vk_c3_fade.inc`) measures every
   present of a screen of up to 96 draws and, for a present darker than the ones beside it, lists only what stands out: constants (shader, register, byte, before>dark>after),
   first vertices, textures, pipeline state, constants rewritten after the replay, and when the video planes were copied.
-- patch-c3fade1 is the same code with `C3_FADELOG_DEFAULT` 1, so env.txt stays as it is. Way back: patch-c3fade1-indietro (the four files as of commit bb9c12b).
+- patch-c3fade1 is the same code with `C3_FADELOG_DEFAULT` 1, so env.txt stays as it is. Way back: patch-c3fade0 (the log off again, one file).
+- From c495c72 on, `gfx_vk_present.c` needs `gfx_vk_exec.c`, `gfx_vk_exec_draws.inc`, `gfx_vk_exec_copies.inc` and `gfx_vk_c3_fade.inc` of the same branch state: a patch (HUD ones too) that
+  carries `gfx_vk_present.c` to a phone without patch-c3fade1 must carry all five, or the link fails (`c3_fade_want`). Do not use patch-c3fade1-indietro: it puts older shared files back.
 - How to read it: a word marked `!` on the video's draw = the value to hold constant next. "changed after the replay" only in the dark frame = a race on the constants.
   "nothing stands out" = the data is the same and the cause is on the GPU side. No flash found while the video shows some = the read-back hides them or the picture is dark later.
 - Checked: syntax against the Vulkan headers, the comparison on made-up frames. NOT run on the phone yet.
