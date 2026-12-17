@@ -1035,6 +1035,11 @@ static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = 
 // plain pads show letters there). DM_C3_ICON: 0 off, 1 all (default), 2 only NANOVISIONE / MENU ARMA / GRANATA
 int dm_c3_touch_ui(void) __attribute__((weak));   // front_android.c (patch-c3icon5): 0 = a controller is in use
 static int c3_icon_for(const char *act, const char *key) {
+    if (dm_c3_ctx_set() == 2 && c3_icon_mode() && !(dm_c3_touch_ui && !dm_c3_touch_ui())) {   // nx2arm-c3 (c3wmhex4): the weapon customisation menu's letters as the touch pad's
+        // coloured hexagons (A red, B violet, X blue, Y green): Buttons.gfx frames DM_C3_WM_HEXFRAME.. +3 (default 53, patch4.pak of patch-c3wmhex4); DM_C3_WM_HEX=0: the game's letters
+        static int hx = -1, fr = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); e = getenv("DM_C3_WM_HEXFRAME"); fr = e ? atoi(e) : 53; }
+        if (hx && fr > 0) { static const char *const k4[4] = {"nx_a", "nx_b", "nx_x", "nx_y"}; for (int i = 0; i < 4; i++) if (!strcmp(key, k4[i])) return fr + i; }
+    }
     if (dm_c3_ctx_set() != 0) return 0;   // (patch-c3lettere2) in the menus (pause, suit, weapon, films) the game's own letters; our icons only on the game's pad
     if (dm_c3_touch_ui && !dm_c3_touch_ui()) return 0;   // a controller: its letters, as on the Switch
     if (!strcmp(act, "nanosuit_toggleVision")) return 27;
