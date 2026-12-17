@@ -337,6 +337,27 @@ static int prepare_draw(int prim, int indexed) {
             }
         }
     }
+    {   // nx2arm-c3 (c3vidlog1, DM_C3_VIDLOG=<lines>): the menu videos' planes each draw samples (textures 1280x720 / 640x360), one line per present:
+        // "present N: pass/draw image ..." to set beside [c3b2t] (the same present counter): on a dark frame, is the video drawn from another image, or not at all?
+        static int vl = -1, lines; static uint64_t lastp = ~0ull; static char buf[1400]; static int bo;
+        if (vl < 0) { const char *e = getenv("DM_C3_VIDLOG"); vl = e ? atoi(e) : 0; if (vl == 1) vl = 3000; }
+        if (vl > 0 && lines < vl) {
+            uint64_t vk_present_count(void); uint64_t pn = vk_present_count();
+            if (pn != lastp) { if (lastp != ~0ull && bo) { VKLOG("[c3vid] present %llu:%s", (unsigned long long)lastp, buf); lines++; } lastp = pn; bo = 0; buf[0] = 0; }
+            for (int st = 0; st < 3 && bo < 1300; st++) {
+                if (!S.sh[st] || (st == 1 && k.raster_discard)) continue;
+                for (int slot = 0; slot < 64 && bo < 1300; slot++) {
+                    uint64_t h = vk_tex_slot_handle(S.tex[st], S.img[st], (unsigned)slot); if (!h) continue;
+                    int tid = (int)(h & 0xfffff); const view_t *v = NULL; const tex_t *t = NULL;
+                    if (!tid || !vk_tex_by_id(tid, &v, &t) || !t) continue;
+                    unsigned w = (unsigned)t->d.width, hh = (unsigned)t->d.height;
+                    if (!((w == 1280 && hh == 720) || (w == 640 && hh == 360))) continue;
+                    vkimg_t *im = vk_tex(t);
+                    bo += snprintf(buf + bo, sizeof buf - (size_t)bo, " %d/%llu:%p", g_sub_pass - 1, (unsigned long long)g_pass_draws, (void *)im);
+                }
+            }
+        }
+    }
     texbind(&k);
     if (g_ubolog_key && g_ubolog_n > 0 && S.sh[0] && S.sh[0]->key == g_ubolog_key) {   // DM_VK_UBO_LOG: the pipeline the draw got, and its key's hash
         uint64_t kh = fnv(1469598103934665603ull, &k, sizeof k); VKLOG("ubo: present %llu pipeline %p key %016llx um %llx/%llx im %llx/%llx", (unsigned long long)g_tex_frame, (void *)p, (unsigned long long)kh,
