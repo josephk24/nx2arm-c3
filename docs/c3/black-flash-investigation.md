@@ -53,3 +53,13 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
 - How to read it: a word marked `!` on the video's draw = the value to hold constant next. "changed after the replay" only in the dark frame = a race on the constants.
   "nothing stands out" = the data is the same and the cause is on the GPU side. No flash found while the video shows some = the read-back hides them or the picture is dark later.
 - Checked: syntax against the Vulkan headers, the comparison on made-up frames. NOT run on the phone yet.
+
+## 2026-12-17, log 104426 (patch-c3fade1, main menu after leaving a level): 10 flashes measured in 3164-3226
+- Kind 1 (3164, 3168, 3172, 3174, 3178, 3184, 3190, 3203): light down to 1.3-3.5, the background video black. Kind 2 (3213, 3226): a 6-8% dip.
+- The video's own draw (vs e06673ee4b77da43, fs f486c0f75eb48010): the first 48 bytes of its constants, its textures, viewport and pipeline state are the SAME in the dark frame,
+  and no constant changed after the replay. So the fade value is not what darkens it; the "fade" differences are bytes past the shader's data (the bound range runs on into other draws' blocks).
+- In all 8 dark frames of kind 1 the background's three planes had been copied in that very present. (Weak by itself: at 30 presents/s most presents have a copy.)
+- Hole in the 15/12 evidence: "the copied source is not zero" does not exclude black. Black video is luma 16, chroma 128: a fully black decoded frame has no zero byte.
+- Next: patch-c3video1. Measures each plane in the game's memory (at the replay and after the GPU's work) and on the GPU, and holds back a flat plane that follows a picture
+  (`DM_C3_VIDHOLD`, up to 3 copies). Game's bytes flat = the black comes from the decoder/the game's CPU side. Bytes good, GPU image black = the copy. Both good = the draw.
+- Way back: patch-c3video0 (one file, both switches off). patch-c3fade0 no longer fits the other four files (link error). Not run on the phone yet.

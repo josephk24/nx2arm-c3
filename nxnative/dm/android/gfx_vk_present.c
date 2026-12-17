@@ -2602,7 +2602,7 @@ static void shot(vkimg_t *im, uint64_t n) {
 // nx2arm-c3 (black flashes): the frame the game hands over, read back (as shot() does) and measured: the light of a 48x27 grid of its pixels and of 3x3 zones,
 // so a black frame shows whether the game's own picture is black (and where) or the picture is fine and the black comes after. DM_C3_BLACKCHK=0: off.
 // A line [c3black] for a frame much darker than the ones before it (and the two after it), a line [c3luma] every 150 frames
-int c3_fade_want(void); void c3_fade_present(uint64_t n, double light); static double g_c3_light = -1;   // DM_C3_FADELOG (gfx_vk_c3_fade.inc)
+int c3_fade_want(void); void c3_fade_present(uint64_t n, double light); void c3_fade_readback(VkCommandBuffer cb); void c3_fade_measure(void); static double g_c3_light = -1;   // DM_C3_FADELOG (gfx_vk_c3_fade.inc)
 static void c3_black_check(vkimg_t *im, uint64_t n) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_BLACKCHK"); on = e && atoi(e) > 0; }   // (off unless DM_C3_BLACKCHK=1: it waits for the GPU every frame)
     g_c3_light = -1;
@@ -2615,8 +2615,8 @@ static void c3_black_check(vkimg_t *im, uint64_t n) {
     uint8_t *p = vk_scratch((VkDeviceSize)w * h * 4, 16, &sb, &so);
     VkCommandBuffer cb = vk_cmd(); vk_img_barrier_all(cb);
     VkBufferImageCopy c = {so, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {w, h, 1}};
-    vkCmdCopyImageToBuffer(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, sb, 1, &c);
-    mtl_wait(mtl_sub_commit(), ~0ull);
+    vkCmdCopyImageToBuffer(cb, im->img, VK_IMAGE_LAYOUT_GENERAL, sb, 1, &c); c3_fade_readback(cb);
+    mtl_wait(mtl_sub_commit(), ~0ull); c3_fade_measure();
     int a2 = im->fmt == VK_FORMAT_A2B10G10R10_UNORM_PACK32; double z[9] = {0}; int zn[9] = {0}; double all = 0; int dark = 0, cnt = 0;
     for (int gy = 0; gy < 27; gy++) for (int gx = 0; gx < 48; gx++) {
         uint32_t x = (uint32_t)((gx + 0.5) * w / 48), y = (uint32_t)((gy + 0.5) * h / 27); const uint8_t *q = p + ((size_t)y * w + x) * 4; double l;
