@@ -1650,7 +1650,7 @@ static void ov_c3_glow(VkCommandBuffer cb, int c, float x0, float y0, float x1, 
 static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, float ytop, float frac, int c, int lit_all) {   // s -1 left, +1 right; segment 0 at the inner tip
     // (patch-c3hud5) Crysis look: a dark, thin-edged band with many narrow ticks, the lit ones in the colour, a pointed end at the inner tip
     static int flat = -1; if (flat < 0) { const char *e = getenv("DM_C3_HUD_FLAT"); flat = !(e && !atoi(e)); }   // (c3hudflat1) straight bars beside the gear, white and bright as the game's; DM_C3_HUD_FLAT=0: the curved coloured ones
-    if (flat) c = SP_WHITE;
+    // (c3hudcol1) the flat bars too in the menus' colour (cyan; amber with armour, violet with cloak, as the curved ones)
     enum { NS = 44 }; float x_in = (flat ? 0.045f : 0.05f) * W, x_out = (flat ? 0.255f : 0.25f) * W, drop = flat ? 0.0f : H * 0.085f, th = H * 0.016f, pad = H * 0.006f, g = H * 0.0018f, ln = fmaxf(1.5f, H * 0.0014f), py = 0, px = 0;
     for (int pass = 0; pass < 2; pass++) {
         py = 0; px = 0;
@@ -1660,10 +1660,10 @@ static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, flo
                 float x0 = fminf(px, x), x1 = fmaxf(px, x), y0 = fminf(py, y), y1 = fmaxf(py, y) + th, w = x1 - x0;
                 if (pass == 0) {   // the band behind and its two thin edges
                     ov_block(cb, SP_BLACK, x0, y0 - pad, x1, y1 + pad, 0.38f);
-                    ov_block(cb, flat ? SP_WHITE : SP_ACCENT, x0, y0 - pad - ln, x1, y0 - pad, flat ? 0.75f : 0.55f); ov_block(cb, flat ? SP_WHITE : SP_ACCENT, x0, y1 + pad, x1, y1 + pad + ln, flat ? 0.75f : 0.55f);
+                    ov_block(cb, SP_ACCENT, x0, y0 - pad - ln, x1, y0 - pad, flat ? 0.75f : 0.55f); ov_block(cb, SP_ACCENT, x0, y1 + pad, x1, y1 + pad + ln, flat ? 0.75f : 0.55f);
                 } else {   // the ticks
                     int lit = lit_all || (float)(k - 1) < frac * NS; float cxk = (x0 + x1) / 2, hw = w * 0.30f;
-                    if (lit) ov_c3_glow(cb, c, cxk - hw, y0, cxk + hw, y1, 0.92f, g); else ov_block(cb, flat ? SP_WHITE : SP_ACCENT, cxk - hw, y0, cxk + hw, y1, flat ? 0.14f : 0.16f);
+                    if (lit) ov_c3_glow(cb, c, cxk - hw, y0, cxk + hw, y1, 0.92f, g); else ov_block(cb, SP_ACCENT, cxk - hw, y0, cxk + hw, y1, flat ? 0.14f : 0.16f);
                 }
             }
             px = x; py = y;
