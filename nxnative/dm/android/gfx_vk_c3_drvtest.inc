@@ -46,8 +46,8 @@ static void c3t_record(const c3f_frame *x) {   // (called two presents later: th
     char t[2200]; int k = snprintf(t, sizeof t, "[c3vd] %llu light %.1f gpu %.2f draws %d passes %d", (unsigned long long)x->n, x->light, mtl_gpu_ms(x->gf), x->nd, x->passes);
     for (int i = 0; i < x->nd && k < (int)sizeof t - 620; i++) { const c3f_draw *d = &x->d[i]; if (!d->video) continue;
         const c3f_rng *v = c3t_rng(d, 0), *f = c3t_rng(d, 1), *vx = c3t_rng(d, C3F_VTX), *ix = c3t_rng(d, C3F_IDX);
-        k += snprintf(t + k, sizeof t - (size_t)k, " | #%d pass %d pipe %x sets %x %x v %llx/%x f %llx/%x x %llx/%x i %llx n %u offs", i, d->pass, d->pipe, d->set[0], d->set[1], v ? (unsigned long long)v->addr : 0ull, v ? v->nw * 4 : 0,
-                      f ? (unsigned long long)f->addr : 0ull, f ? f->nw * 4 : 0, vx ? (unsigned long long)vx->addr : 0ull, vx ? vx->nw * 4 : 0, ix ? (unsigned long long)ix->addr : 0ull, d->x[22]);
+        k += snprintf(t + k, sizeof t - (size_t)k, " | #%d pass %d pipe %x sets %x %x v %llx/%x f %llx/%x x %llx/%x i %llx n %u offs", i, d->pass, d->pipe, d->set[0], d->set[1], v ? (unsigned long long)v->addr : 0ull, v ? v->given : 0,
+                      f ? (unsigned long long)f->addr : 0ull, f ? f->given : 0, vx ? (unsigned long long)vx->addr : 0ull, vx ? vx->nw * 4 : 0, ix ? (unsigned long long)ix->addr : 0ull, d->x[22]);
         for (uint32_t j = 0; j < d->ndofs && j < 8; j++) k += snprintf(t + k, sizeof t - (size_t)k, " %x", d->dofs[j]);
         k += snprintf(t + k, sizeof t - (size_t)k, " hash v %x f %x x %x i %x tex", c3t_hash(v, 12), c3t_hash(f, 12), c3t_hash(vx, 64), c3t_hash(ix, 64));
         for (int j = 0; j < d->nt && j < 4; j++) k += snprintf(t + k, sizeof t - (size_t)k, " %d", d->t[j].id);

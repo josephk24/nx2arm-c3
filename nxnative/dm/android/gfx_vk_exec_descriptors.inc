@@ -305,9 +305,21 @@ static void vk_cross(int k, uint64_t a, uint64_t n, const vkpool_t *p) {
 }
 // a constant buffer binding's descriptor (stage_set, set_memo_get): its pool's buffer from the alignment boundary below it, or the shadow of the deferred updates over it
 extern uint64_t g_cbpath[3];
+// How far a uniform buffer's descriptor reaches: to the end of the 256 bytes the given size ends in. Uniform buffers start on 256-byte boundaries, so those bytes are the block's own, and a
+// game may give a smaller size than its shaders read. In Crysis 3 Remastered the size goes with the block of memory, not with what is in it: the constants of its menu videos' vertex shader,
+// whole at 0x50 bytes, came now and then in a block given as 0x40 or 0x10 bytes. Bound at that size the rest did not reach the shader and the video was missing for that frame: the black
+// flashes of its menus (34 of 34 presents with such a size, 0 of 355 others, log 140616; docs/c3/black-flash-investigation.md). DM_VK_UBO_ROUND=0 (start-up, A/B): the size as given
+#ifndef UBO_ROUND_DEFAULT
+#define UBO_ROUND_DEFAULT 1
+#endif
+static uint64_t ubo_extent(const p_bind_buf *u) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_VK_UBO_ROUND"); on = e && *e ? atoi(e) != 0 : UBO_ROUND_DEFAULT; }
+    uint64_t n = u->size && u->size < 65536 && on ? ((u->addr + u->size + 255) & ~255ull) - u->addr : u->size;
+    return n && n < 65536 ? n : 65536;   // (no size given: all a descriptor may reach)
+}
 static void cbuf_desc(int st, const vkshader_t *s, const dmsv_bind *b, VkDescriptorBufferInfo *bi) {
     const p_bind_buf *u = b->reg >= 0 && b->reg < 16 ? &S.ubo[st][b->reg] : NULL;
-    uint64_t n = u && u->size ? (u->size > 65536 ? 65536 : u->size) : 65536; VkBuffer buf; VkDeviceSize off;
+    uint64_t n = u ? ubo_extent(u) : 65536; VkBuffer buf; VkDeviceSize off;
     // the pool this slot's buffer was last found in, while no pool came or went (vk_pool_gen; a lazy pool given its buffer counts): the memo's check of the
     // constant buffers (set_memo_get) looks each one up again for most draws, and pool_find's own cache (thread-local, by page) took ~8% of Sifu's replay thread
     // (the last four, most recent first: Sifu's game scene binds a slot's constant buffers from several pools in turn). As pool_find's own caches, a pool with pools inside

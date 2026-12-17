@@ -1,11 +1,30 @@
 # Crysis 3 Remastered (C3): black flash in menus - investigation notes
 
-Status: **open, root cause not found.** Recorded so nobody repeats the dead ends.
+Status: **cause found (log 140616), fix in the branch (`DM_VK_UBO_ROUND`, on by default), not yet confirmed on the phone.** The older sections are kept as they were written, so nobody
+repeats the dead ends; where they say "the data is identical", only the first 48 bytes of the constants were compared, and not how many bytes the game had given.
+
+## Cause and fix (2026-12-17, log 140616)
+- The game gives some blocks of constants a smaller size than the shader reads. The vertex shader of the menus' videos gets 0x80 bytes as a rule, 0x50 once (enough: the picture was whole), and now
+  and then 0x40 or 0x10. We bound exactly the size given, Vulkan stops there, the rest did not reach the shader, and that video was missing for the frame.
+- 389 presents with videos were measured (`[c3vd]`: the size bound and the light). 34 had a vertex range of 0x40 or 0x10: in all 34 the light fell by what that video gives (jungle 49 of 59, glass 6,
+  both 57, less while they fade in). The other 355 had the light they should, within 1.0. No exception either way. (The fragment shader's 71 ranges of 0x40 did no harm: it seems to read no further.)
+- The size goes with the block of memory, not with the data: 289 of 290 addresses kept one size in the run, whatever was drawn from them (`700ae97a00` always 0x10, `700ae90900` always 0x40). So the game
+  seems to take any free block and keep the size of an earlier use (inferred). That explains what looked odd: the same dark presents in every run (the blocks go round in the same order), many
+  flashes after a level and hardly any before it (the level leaves many small blocks), every driver alike, and nothing odd in the calls, textures or first constants.
+- Every address is on a 256-byte boundary, so the rest of those 256 bytes belongs to the block. `ubo_extent` (`gfx_vk_exec_descriptors.inc`) now binds to the end of the 256 bytes the size ends in.
+  On a Switch the same data gives no flash, so its GPU must read past these sizes too (inferred, not checked on one).
+- It is not about menus: any draw of the game whose constants came in such a block lost the end of them for a frame.
+- Not changed: handles and addresses the CPU reads out of uniform buffers (`ubo_word`, `uniform_ready`) still stop at the size given; nothing points at them in this game.
+- Tests: `tests/test_vk_ubo_extent.py` (the production code: sizes, chunk and pool ends, deferred updates, the switch off).
+- patch-c3lampi1: the fix, `DM_C3_DRVTEST` off again, and `DM_C3_FADELOG` for the first 900 presents with videos only, then it costs nothing. Its line to read: `videos given short constants` must go up
+  (the game still gives them) with `flashes 0`. If a flash is left, its block compares the videos' vertex constants to 0x50, the part that was cut off included: other bytes there = the game
+  did not write them either, and the idea above is wrong. Way back: patch-c3lampi0 (the size as given, both logs off).
+- Once confirmed, `gfx_vk_c3_drv.c`, `gfx_vk_c3_drvtest.inc` and `gfx_vk_zc_coherent.inc` (tests of dead leads) can go.
 
 ## Symptom
 Short dark frames ("flashes") in menus and on the start screen. They show on 8 different Vulkan drivers.
 
-## Findings
+## Findings (the first ones; the conclusion "GPU-side" was wrong)
 - Periodic: one dark frame every 6 presents. It is one 30-draw pass that writes the same ring image
   (3 ring images, each visited every 2nd time).
 - CPU-side data of a dark frame and a good frame is identical (commands, constants, textures, UBO data);
@@ -100,7 +119,7 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   Every watched present is read back with the GPU idle, so frames do not overlap either.
 - The same menu has no flash at all before the level (250 presents of 104426), and the start screen has one at present 13 or none, or four in 250 (104906): what decides it seems to depend on what came before.
 
-## Lead: the driver's own choice per pass (patch-c3modi1)
+## Lead, DEAD (log 140616): the driver's own choice per pass (patch-c3modi1)
 - What is left is state a draw's inputs do not show. Turnip keeps two: for each render pass it picks tile memory (gmem, with a binning pass that decides which draws touch which tile) or
   plain memory (sysmem) from what the same pass did before (`tu_autotune`), and it keeps a low-resolution depth (LRZ) that rejects draws. A lost draw makes the pass look lighter, the next
   choice flips back: single dark frames, the same in every run, and the old finding here (one dark frame every 6 presents, always the same ring image, every 2nd visit) would be that loop.
@@ -114,3 +133,12 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
   `[c3drv]` = what the driver says and which switches its library knows; a driver without `TU_DEBUG_FILE` stays in `sysmem` for the whole run, the game included.
 - Way back: patch-c3modi0 (two files, both switches off).
 - Checked here: the turns against a made-up driver that watches the file, in 5 cases (gmem at fault, every gmem frame lost, modes without effect, a driver that does not listen); the Vulkan test suite as before. NOT run on the phone yet.
+
+## 2026-12-17, log 140616 (patch-c3modi1): the driver lead is dead, the cause is in `[c3vd]`
+- Flashes in N presents. Start screen, `sysmem,nolrz`: 1 in 150, at present 13 as always. The menu after the level opened in `sysmem,nolrz` too: 17 in 150. Then 60 presents each: gmem 7, sysmem 12, gmem,nobin 7,
+  nolrz 9, gmem,nolrz 9, sysmem,flushall,syncdraw 3, gmem,flushall,syncdraw 7, the driver's own choice with our bind and descriptor caches off 8. No mode cures it, so tile memory, binning, LRZ, missing
+  synchronisation and our caches are out. (The player left before the last mode and the second round.)
+- The test had a flaw: `TU_DEBUG` held `sysmem` from the start, and the driver says that such a flag cannot be changed later, so the "gmem" turns ran in sysmem as well. It does not save the lead (the flashes
+  were there in sysmem), but for another test of this kind: no runtime flag in `TU_DEBUG`, only in the file.
+- The dark presents after the level, a third time: first at 1653, then all 20 offsets of 111522 (`+0 +4 +8 +10 +14 +20 +26 +39 +49 +62 +91 +98 +114 +116 +121 +133 +136 +144 +147 +149`), in another mode of the driver.
+  Three more (+27 +50 +103) used a block given as 0x10 bytes, and three (+37 +44 +45) a short block for the glass while it faded in, too faint for the old count.
