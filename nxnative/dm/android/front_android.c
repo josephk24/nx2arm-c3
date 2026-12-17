@@ -1478,6 +1478,14 @@ static void ed_drag(float x, float y, float W, float H) {   // the chosen contro
     float fx, fy; ov_drag_place(x + g_ed.gx, y + g_ed.gy, b[2], b[3], W, H, atomic_load(&g_set_grid) ? OVE_GRID_ROWS : 0, &fx, &fy);   // (against the band, if any)
     cust_place(1, l, g_ed.sel, fx, fy); g_ed.dirty = 1;
 }
+static _Atomic int g_ed_low;   // nx2arm-c3 (c3edlow1)
+int dm_overlay_ed_low(void) { return atomic_load(&g_edit) && atomic_load(&g_ed_low); }
+static void ed_low_update(int l, float W, float H) {   // the toolbar goes to the bottom while the chosen control overlaps its own place at the top
+    int low = 0; float r[4], b[4]; ov_ed_rect_top(W, H, r);
+    if (g_ed.sel >= 0) { ov_box(&OV_LAYOUTS[l][g_ed.sel], W, H, b); float hh = b[3] > 0 ? b[3] : b[2];
+        low = b[0] + b[2] > r[0] && b[0] - b[2] < r[0] + r[2] && b[1] + hh > r[1] && b[1] - hh < r[1] + r[3]; }
+    atomic_store(&g_ed_low, low);
+}
 static void ed_touch(const struct dm_front_input *in, float W, float H) {   // the prompt's buttons, else the toolbar's, else the controls
     int act = in->action, ai = in->action_pointer;
     int i = act == AMOTION_EVENT_ACTION_DOWN || act == AMOTION_EVENT_ACTION_UP ? 0 : ai, id = in->p[i].id & 31, l = dm_overlay_layout();
@@ -1485,7 +1493,7 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
     int at = g_ed.prompt ? ov_ed_button_at(x, y, pr, OVE_DISCARD, 2) : ov_ed_button_at(x, y, tb, 0, OVE_N);   // a button under the finger
     int on_bar = !g_ed.prompt && x >= tb[0] && x < tb[0] + tb[2] && y >= tb[1] && y < tb[1] + tb[3];
     if (act == AMOTION_EVENT_ACTION_DOWN || act == AMOTION_EVENT_ACTION_POINTER_DOWN) {
-        if (g_ed.prompt || on_bar) {   // a button: done when the finger lifts on it
+        if (g_ed.prompt || (on_bar && (at >= 0 || ctl_at(x, y, W, H) < 0))) {   // a button: done when the finger lifts on it (c3edlow1: a control under the toolbar, not on a button, is picked)
             if (g_ed.ptr < 0) { g_ed.bdown = at; g_ed.ptr = id; g_ed.held = at; g_ed.bar = 1; ed_publish(); }   // (the chosen control stays chosen for - and +)
             return;
         }
@@ -1500,6 +1508,7 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
             if (v > 0) { g_we.item = v - 1; g_we.hover = k; g_we.outside = 0; g_we.fx = x; g_we.fy = y; g_ed.ptr = id; g_ed.bar = 0; g_ed.bdown = -1; dm_haptics_android_tap(); ed_publish(); return; }
         }
         int c = ctl_at(x, y, W, H); g_ed.sel = c; g_ed.ptr = c >= 0 ? id : -1; g_ed.bdown = -1; g_ed.bar = 0;   // a control is chosen (nothing: none is)
+        ed_low_update(l, W, H);
         if (c >= 0) { float b[4]; ov_box(&OV_LAYOUTS[l][c], W, H, b); g_ed.gx = b[0] - x; g_ed.gy = b[1] - y; dm_haptics_android_tap();
             g_ed.ox = atomic_load(&g_cust[1][l][c][0]); g_ed.oy = atomic_load(&g_cust[1][l][c][1]); }   // (patch-c3wsel1)
         ed_publish();
@@ -1521,7 +1530,7 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
         if (g_ed.sel < 0 || g_ed.ptr < 0) return;
         if ((got & 1) && g_ed.ptr2 < 0 && ed_wheel_ok_any(g_ed.sel)) { int out; g_we.hover = we_place_at(px[0], py[0], W, H, &out); }   // (patch-c3wsel2) the place under the finger lights
         if (g_ed.ptr2 >= 0 && got == 3 && g_ed.d0 > 1) ed_resize(l, g_ed.sel, g_ed.s0 * hypotf(px[0] - px[1], py[0] - py[1]) / g_ed.d0);
-        else if (got & 1) ed_drag(px[0], py[0], W, H);
+        else if (got & 1) { ed_drag(px[0], py[0], W, H); ed_low_update(l, W, H); }
         else return;
         ed_publish();
     } else if (act == AMOTION_EVENT_ACTION_UP || act == AMOTION_EVENT_ACTION_POINTER_UP || act == AMOTION_EVENT_ACTION_CANCEL) {
