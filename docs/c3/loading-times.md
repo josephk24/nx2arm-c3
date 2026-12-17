@@ -1,6 +1,6 @@
 # Crysis 3 Remastered (C3): loading times - investigation notes
 
-Status: **open.** A level takes about 30 s to load. It is work of one thread at a time, not a wait (log 234432).
+Status: **cause found, no fix yet.** A level takes about 30 s to load: one thread at a time works, and much of its time goes into the stand-ins for register x18 that our own rewriter adds (log 235145).
 
 - The game marks a load: `nn::oe::SetPerformanceConfiguration` 0x20003 at its start, 0x92220008 at its end. Measured between the two on 2026-12-17: 30.1-30.3 s in 8 loads, 33.7 (with 2.2 s in our
   menu) and 35.6 s in two others.
@@ -8,5 +8,16 @@ Status: **open.** A level takes about 30 s to load. It is work of one thread at 
 - Log 234432 (patch-c3carica1), second by second: 1-5 s the main thread at 81-92% of a core, 6-10 s it goes up and down (26-98%), 11-26 s `RenderLoadingThread` at 86-98% of a core with about 50 MB/s read,
   27-30 s the end. 938 MB in all. The reads themselves take about 0.1 s of each second: not the storage.
 - The frame pace plays no part: asked for 60, the loading screen still ran at 30 (908 frames). `DM_C3_LOADFAST` is gone again.
-- Open: what that thread does (unpacking, or work of ours beneath it), and whether it runs on a slow core. patch-c3carica2 (`DM_C3_LOADLOG`) logs its cores, their clock, user and kernel time, where its
-  time goes, and keeps it to the fastest cores three seconds in six to compare the MB/s. Way back: patch-c3carica0.
+
+## Log 235145 (patch-c3carica2): our x18 stubs
+- The core is not the problem: both busy threads already run on the fastest one (cpu7, 2841 MHz, nice -10), and three seconds in six kept there made no difference (50-58 MB/s either way). Kernel time is 1-5%.
+- 640 samples of the thread that prepares the level's graphics (11-26 s): about 60% at `main+0x3673e00`-`+0x3674c00`. The log gives main's patch area as `patch_off 0x3610000`, so that is not the game's code:
+  it is the rewriter's stubs (`tools/patch_nso.py`). About 25% more is at `main+0x1237700`-`+0x123bd00`, the game's code they stand in for (stubs lie in the order of their sites: inferred, main was not read here).
+  The main thread spends about 15% of its samples there too.
+- Why so slow: each instruction that names x18 becomes a jump to about 11 instructions (`site_plain`: save two registers, find the thread's slot, load x18, the instruction, store it, restore, jump back).
+  In a tight loop (unpacking data, a guess) that is most of the work.
+- main has 14,656 rewritten places, the SDK 11,864, so play may lose CPU time the same way. Not measured.
+- Ways out, cheapest first: (1) when the module is loaded on Android, shorten the stubs: the slot's offset is known then, so the key page's adrp + ldr + add can go, and two sites in a row with the same two spare
+  registers can pass x18 on without storing it; (2) in the rewriter, give x18 another register where a function has one free; (3) leave x18 in the code on Android, where the kernel keeps it, and hand
+  the host's own x18 (Android's shadow call stack) back at every way into host code. (3) gains the most and risks the most. (2) and (3) need main rewritten, that is a new Port.
+- Way back from the measuring patch: patch-c3carica0.
