@@ -579,7 +579,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -1107,6 +1107,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
                 if (a > 0.01f) cv_blend(&strip, pxx, py, cy, a);
             }
         }
+        else if (i == SP_MINT) { static const uint8_t mi[4] = {135, 210, 185, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, mi); }   // (c3hudbar3) the theme icons' mint: the energy bar
         else if (i == SP_VIOLET) { static const uint8_t vi[4] = {175, 90, 255, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, vi); }   // (patch-c3hud3) solid violet: the air burst arrow
         else if (i >= SP_GREEN && i <= SP_GREY) { static const uint8_t k[4][4] = {{80, 220, 100, 255}, {255, 210, 40, 255}, {240, 70, 60, 255}, {120, 140, 160, 255}}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, k[i - SP_GREEN]); }
         else if (i == SP_BLACK || i == SP_WHITE || i == SP_ACCENT) { static const uint8_t k[4] = {0, 0, 0, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, i == SP_BLACK ? k : i == SP_WHITE ? C_WHITE : C_ACCENT); }
@@ -1676,25 +1677,14 @@ static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, flo
         ov_block(cb, SP_ACCENT, xt - (s > 0 ? 0.0f : H * 0.006f), yt + th * 0.6f, xt + (s > 0 ? H * 0.006f : 0.0f), yt + th + pad + ln, 0.30f);
     }
 }
-static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar1) the suit's energy as the loading screen's bar: the gear in the middle,
-    // the ticks on both sides (one bar, filling left to right; the empty ones fading), between the loading title's brackets
-    float cx = W * 0.5f, yc = H * 0.057f, th = H * 0.037f, half = H * 0.213f, gap = H * 0.051f; enum { N = 13 };
-    float step = half / N, tw = step * 0.55f;
+static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar3) the suit's energy beside the gear, in the theme icons' mint:
+    // one bar in two halves either side of the gear, filling left to right; its segments touch (a hairline between them), the empty ones dim
+    (void)c; float cx = W * 0.5f, yc = H * 0.057f, th = H * 0.030f, half = H * 0.213f, gap = H * 0.051f, hl = fmaxf(1.0f, H * 0.0012f); enum { N = 13 };
+    float step = half / N;
     for (int k = 0; k < 2 * N; k++) {
         float x = k < N ? cx - gap - half + k * step : cx + gap + (k - N) * step;
         int lit = (float)k < frac * 2 * N;
-        (void)c; if (lit) ov_block(cb, SP_WHITE, x, yc - th / 2, x + tw, yc + th / 2, 0.95f);   // (c3hudbar2) always white, as the brackets
-        else { float t = (2 * N - frac * 2 * N) > 0 ? ((float)k - frac * 2 * N) / (2 * N - frac * 2 * N) : 1.f; ov_block(cb, SP_WHITE, x, yc - th / 2, x + tw, yc + th / 2, 0.50f - 0.32f * t); }
-    }
-    for (int sd = -1; sd <= 1; sd += 2) {   // the brackets: a chevron with short ends, pointing outward (like the loading title's)
-        float xp = cx + sd * (gap + half + H * 0.022f), bh = H * 0.067f, dx = H * 0.016f, lw = H * 0.0085f, xe = xp - sd * dx;   // xp: the point, xe: the ends
-        // (c3hudbar2) smooth strokes: a path of overlapping soft discs (antialiased edges) instead of square blocks
-        float px[6] = {xe - sd * dx * 0.6f, xe, xe, xp, xe, xe}, py[6] = {yc - bh / 2, yc - bh / 2, yc - bh * 0.38f, yc, yc + bh * 0.38f, yc + bh / 2};
-        float qx[7], qy[7]; for (int j = 0; j < 6; j++) { qx[j] = px[j]; qy[j] = py[j]; } qx[6] = xe - sd * dx * 0.6f; qy[6] = yc + bh / 2;
-        for (int j = 0; j < 6; j++) {
-            float ddx = qx[j + 1] - qx[j], ddy = qy[j + 1] - qy[j], len = sqrtf(ddx * ddx + ddy * ddy); int n = (int)(len / (lw * 0.25f)) + 1;
-            for (int i = 0; i <= n; i++) { float t = (float)i / n; ov_sprite(cb, SP_DISC, qx[j] + ddx * t, qy[j] + ddy * t, lw * 0.5f, 0.55f); }
-        }
+        ov_block(cb, SP_MINT, x, yc - th / 2, x + step - hl, yc + th / 2, lit ? 0.95f : 0.22f);
     }
 }
 static void ov_c3_hud(VkCommandBuffer cb) {
