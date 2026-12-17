@@ -1131,6 +1131,16 @@ uint32_t dm_c3_hint_pressed(uint32_t bits) {
     return hold;
 }
 uint32_t dm_c3_hint_take(void) { return g_c3h_take; }
+// (c3giro1) R3 asked while an arrow is loaded (the drawn bow: "R3 to let go"): its key blinks by the left stick (front_android.c dm_c3_r3left), the right hand is aiming.
+// DM_C3_R3_BOW=0: as before (the pop-up by the fire button)
+void dm_c3_ammo_name(char *out, int n);
+int dm_c3_r3bow(void) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_R3_BOW"); on = !(e && !strcmp(e, "0")); }
+    if (!on || dm_c3_ctx_mask() != ~0u) return 0;
+    int64_t now = now_ns(), t = g_c3h_t[5]; uint32_t dm_c3_touch_btn(void);
+    if (!t || now - t > 4000000000LL || (dm_c3_touch_btn() >> 5 & 1) || now - g_c3h_press[5] < 700000000LL) return 0;
+    char nm[48]; dm_c3_ammo_name(nm, sizeof nm); return strstr(nm, "Arrow") != NULL;
+}
 // (patch-c3use1) the pop-up USA / PRENDI button beside Y: shown while the game's last request for Y was an interaction (use = 1, an "on hold" pickup = 2)
 // made less than DM_C3_USE_MS (default 6000) ago and not pressed since (a press of Y or of the button clears it: dm_c3_hint_pressed). The game says when
 // the prompt appears, not when it goes, hence the time. Its place: DM_C3_USE_DX / DM_C3_USE_DY Y-radii from Y's centre (default -2.3, 0: to Y's left)
@@ -1161,7 +1171,7 @@ int dm_c3_grab_state(void) {
     {   // (c3silenzio1) R3 "special" (silent kill / kick) asked for: the pop-up by ZR again, with the R3 button's knife (gfx_vk_present.c draws it for 1); a swipe over it does it. DM_C3_SILENT_POP=0: the lit R3 button as before
         static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = !(e && !strcmp(e, "0")); }
         uint32_t dm_c3_touch_btn(void); int64_t t = g_c3h_t[5];
-        if (on && g_c3h_lasty == 3 && t && now - t < 4000000000LL && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) return 1;
+        if (on && g_c3h_lasty == 3 && t && now - t < 4000000000LL && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
     }
     return 0;
 }
@@ -1192,7 +1202,7 @@ uint32_t dm_c3_hint_mask(void) {
     uint32_t m = 0; for (int i = 0; i < 19; i++) { int64_t t = g_c3h_t[i];
         if (t && now - t < (int64_t)ms * 1000000 && !(held >> i & 1) && now - g_c3h_press[i] > (int64_t)quiet * 1000000) m |= 1u << i; }
     m &= ~g_c3h_take;   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
-    { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1) m &= ~(1u << 5); }   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
+    { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1 || dm_c3_r3bow()) m &= ~(1u << 5); }   // (c3giro1: the bow's R3 has its own key by the left stick)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
     return m;
 }
 // (patch-c3use3) CHUD_Interactive::Update (main+0x1a0bf80) decides each frame whether the interaction prompt shows: w20, then "this->vtbl[240](this, w20)" at
