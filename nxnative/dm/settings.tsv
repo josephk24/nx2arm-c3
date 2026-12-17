@@ -430,6 +430,7 @@ DM_WATCH	int		debug	?	crash.c
 DM_WATCH_SAMPLE	str		debug	?	crash.c	Mac diagnostics: when stuck, sample itself for 1 second and write the thread stacks to this path
 DM_WATCH_STALL	bool		debug	?	crash.c	
 DM_WINDOW	str		debug,ios	?	front_mac.m	
+DM_X18_NATIVE	int	1	debug	start	x18_native.c	where the guest's x18 lives on Android: 1 = in x18 itself (the instructions the rewriter sent to stubs run in place again; only if no loaded library has a shadow call stack, else 2); 2 = in the thread slot, with shorter stubs; 3 = in x18 whatever the libraries; 0 = in the thread slot, as rewritten
 DM_XV_FILE	str		debug,ios	?	nvn_mtl.m	
 DM_YIELD_BACKOFF	str	250	profile	start	hle_thread.c	back off after this many ms of repeated yields (ms[:start ms]); 0 = plain spin
 DM_YIELD_WATCH	str		debug	start	hle_thread.c	yield watchdog, also in release builds: a guest thread that yields this many times a second or more (default 12000, above the busiest normal yielder seen) for 30 s logs a `[RED] yield watchdog` line with its backtrace and every guest thread's wait and backtrace (as the `threads` ctl line), again aft

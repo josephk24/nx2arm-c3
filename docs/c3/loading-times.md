@@ -1,6 +1,7 @@
 # Crysis 3 Remastered (C3): loading times - investigation notes
 
-Status: **cause found, no fix yet.** A level takes about 30 s to load: one thread at a time works, and much of its time goes into the stand-ins for register x18 that our own rewriter adds (log 235145).
+Status: **cause found, a fix to be tried on the phone (patch-c3x18).** A level takes about 30 s to load: one thread at a time works, and much of its time goes into the stand-ins for register x18 that our
+own rewriter adds (log 235145).
 
 - The game marks a load: `nn::oe::SetPerformanceConfiguration` 0x20003 at its start, 0x92220008 at its end. Measured between the two on 2026-12-17: 30.1-30.3 s in 8 loads, 33.7 (with 2.2 s in our
   menu) and 35.6 s in two others.
@@ -21,3 +22,14 @@ Status: **cause found, no fix yet.** A level takes about 30 s to load: one threa
   registers can pass x18 on without storing it; (2) in the rewriter, give x18 another register where a function has one free; (3) leave x18 in the code on Android, where the kernel keeps it, and hand
   the host's own x18 (Android's shadow call stack) back at every way into host code. (3) gains the most and risks the most. (2) and (3) need main rewritten, that is a new Port.
 - Way back from the measuring patch: patch-c3carica0.
+
+## patch-c3x18 (2026-12-18): x18 in x18 again
+- Way (3), but without a new Port: `android/x18_native.h` recognises each stub as the loader maps the module, takes the original instruction out of it and puts it back in the game's code. What cannot be
+  understood keeps its stub, which then works on the real x18 too. A module with a stub in an unknown form stays as it was.
+- Why the host's x18 needs no handing back: the host is built with `-ffixed-x18` and so is every library for Android; only code with a shadow call stack uses it (`str x30, [x18], #8`). The loaded libraries are
+  searched for that push and its pop before the choice, and again a minute later. If one has them, x18 stays in the slot and the plain stubs get 8 words in place of 11 (way 1, without passing x18 on).
+  Across a call the game expects nothing of x18, so what a function of the host finds or leaves there does not matter.
+- Tested here: the stubs come from the rewriter's own functions and every site gets its instruction back (`tests/test_x18_native.py`; `test_back` also with 300,000 random instructions). NOT tested here: arm64 code
+  cannot run in this workspace, and main was not at hand.
+- What to look for in the log: `[x18] libraries: ...`, `[x18] main: N of M places run the game's own instruction again`, then the `[c3load]` total (30.2 s before) and where its samples are.
+- Way back: patch-c3x18no (the same file with `X18_NATIVE_DEFAULT 0`), or `DM_X18_NATIVE=0` in env.txt.

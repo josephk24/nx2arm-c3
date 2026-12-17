@@ -722,6 +722,7 @@ static void module_slack(module_t *m) { if (mprotect(m->base + m->size, MODULE_S
 static void module_slack(module_t *m) { (void)m; }
 #endif
 
+void dm_x18_module(module_t *m) __attribute__((weak));   // android/x18_native.c: the rewriter's x18 stubs, while the code is still writable
 static void map_image(module_t *m, const char *dir) {
     char path[1024]; snprintf(path, sizeof path, "%s/%s.patched.bin", dir, m->name);
     LOG("module %s loads from %s", m->name, path);
@@ -736,6 +737,7 @@ static void map_image(module_t *m, const char *dir) {
         if (a == MAP_FAILED) die("%s mmap %#llx", m->name, (unsigned long long)(pre + m->size));
         m->base = a + pre; module_slack(m);
         memcpy(m->base, raw, fl); memcpy(a, raw + fl, sz - fl); free(raw); install_key_page(m);
+        if (dm_x18_module) dm_x18_module(m);
         uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
         if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
         if (mprotect(a, m->patch_len, PROT_READ | PROT_EXEC)) die("%s mprotect patch", m->name);
@@ -747,6 +749,7 @@ static void map_image(module_t *m, const char *dir) {
     if (m->base == MAP_FAILED) die("%s mmap", m->name);
     module_slack(m);
     memcpy(m->base, raw, sz); free(raw); install_key_page(m);
+    if (dm_x18_module) dm_x18_module(m);
     uint64_t rx = (m->text_end + 0x3FFF) & ~0x3FFFull;
     if (mprotect(m->base, rx, PROT_READ | PROT_EXEC)) die("%s mprotect text", m->name);
     m->code_end = rx;   // the sealed code area: a cheat that writes there needs the host's help (the write bit, the instruction cache)
