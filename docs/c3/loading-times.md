@@ -1,7 +1,6 @@
 # Crysis 3 Remastered (C3): loading times - investigation notes
 
-Status: **cause found, a fix to be tried on the phone (patch-c3x18).** A level takes about 30 s to load: one thread at a time works, and much of its time goes into the stand-ins for register x18 that our
-own rewriter adds (log 235145).
+Status: **fixed for the main cause: 30.2 s -> 19.8 s** (log 005722, 2026-12-18; `DM_X18_NATIVE`). Much of the time went into the stand-ins for register x18 that our own rewriter adds (log 235145).
 
 - The game marks a load: `nn::oe::SetPerformanceConfiguration` 0x20003 at its start, 0x92220008 at its end. Measured between the two on 2026-12-17: 30.1-30.3 s in 8 loads, 33.7 (with 2.2 s in our
   menu) and 35.6 s in two others.
@@ -36,3 +35,6 @@ own rewriter adds (log 235145).
 - First run on the phone (log of 2026-12-18, 00:25): the patch works: 0 libraries with a shadow call stack (386 looked at, 370 ms), all 26,255 places put back in main, sdk and nro0, the level loads and plays, no crash.
   **The time says nothing yet:** 35.8 s (the first load 6.4 s in place of 2.6-3.0), but the phone had fewer than 8 cores online ("prewarm ... on 2 threads", 3 in every log before) and copied memory at
   18 GB/s in place of 42-45. Why is not in the log (heat or a low battery, a guess). `[c3load]` was off as well. To be measured again with all cores on, with patch-c3carica2.
+- **Log 005722 (phone charged, 8 cores, patch-c3x18 + patch-c3carica2): 19.8 s** for the same 938 MB, one load. The thread that prepares the level's graphics reads 126-148 MB/s in place of 50-58 and is done in
+  about 7 s in place of 15. No crash, and still no shadow call stack a minute on.
+- What is left: that thread still works mostly at `main+0x123af00` (the game's own unpacking, presumably); the main thread 45.8% in a libc sleep or wait, 13.6% reading the clock. Not looked into. Whether play gained CPU time is not measured.
