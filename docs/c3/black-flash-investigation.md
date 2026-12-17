@@ -36,3 +36,8 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
 ## Return points for the HUD work (2026-12-17)
 - Before the HUD changes of 17/12: patch-c3hudright1 (the phone's state at 09:00, same files as this branch's first commit).
 - Each later patch (hudcol1, hudbar1-4, edbasso1, tab1, mappa1-3) is one commit on this branch.
+
+## 2026-12-17 (log 102329, video 305493: dark frames every ~0.2 s at 8.9-10.0 s, then none)
+- `[c3vid]`: both menu videos' Y planes (and U/V) are sampled on EVERY present, dark ones included. So the video is drawn, from its own images, whose copied data is not zero.
+- With the earlier note (dark frame: CPU data identical except a fade value), the fade value is the lead: it comes from the game, so the darkening is decided CPU-side, likely from frame timing (video/fade driven by time).
+- Test: patch-c3ritmo1 (no DM_PRESENT_INTERVAL=display: presents follow the game's own interval), DM_C3_FLASHLOG=1 for the gaps.
