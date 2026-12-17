@@ -1684,7 +1684,7 @@ static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) 
     for (int k = 0; k < 2 * N; k++) {
         float x = k < N ? cx - gap - half + k * step : cx + gap + (k - N) * step;
         int lit = (float)k < frac * 2 * N;
-        ov_block(cb, SP_MINT, x, yc - th / 2, x + step - hl, yc + th / 2, lit ? 0.95f : 0.22f);
+        ov_block(cb, SP_MINT, x, yc - th / 2, x + step - hl, yc + th / 2, lit ? 0.60f : 0.15f);   // (c3hudbar4) see-through, as the theme icons
     }
 }
 static void ov_c3_hud(VkCommandBuffer cb) {
