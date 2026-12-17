@@ -1558,7 +1558,12 @@ static void ov_c3_arrowhead(VkCommandBuffer cb, int sp, float x, float y, float 
         ov_c3_fillpoly(cb, sp, q, 11, a * off[c][2]); }
 }
 static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
-    if (!t) return; g_c3_drawedit = edit; if (edit) return;
+    if (!t) return; g_c3_drawedit = edit;
+    if (edit) {   // (c3giro9) the editor: the jump's touch column outlined (front_android.c ctl_at: 0.9 x 2 of its box)
+        if (dm_c3_jcswipe_on && dm_c3_jcswipe_on()) { const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height;
+            for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && L[i].btn == DM_BTN_B && !ov_off(&L[i])) { float b[4]; ov_box(&L[i], W, H, b); float x0 = b[0] - b[2] * 0.9f, x1 = b[0] + b[2] * 0.9f, y0 = b[1] - b[3] * 2.f, y1 = b[1] + b[3] * 2.f, lw = fmaxf(1.5f, H * 0.002f);
+                ov_c3_line(cb, SP_ACCENT, x0, y0, x1, y0, lw, 0.6f); ov_c3_line(cb, SP_ACCENT, x1, y0, x1, y1, lw, 0.6f); ov_c3_line(cb, SP_ACCENT, x1, y1, x0, y1, lw, 0.6f); ov_c3_line(cb, SP_ACCENT, x0, y1, x0, y0, lw, 0.6f); break; } }
+        return; }
     const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height, op = dm_overlay_opacity();
     uint32_t hmask = dm_c3_hint_mask ? dm_c3_hint_mask() : 0;
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double tt = (double)ts.tv_sec + ts.tv_nsec / 1e9;

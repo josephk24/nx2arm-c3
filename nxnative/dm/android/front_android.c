@@ -784,6 +784,7 @@ int dm_c3_tab_on(void) {   // nx2arm-c3 (c3tab1): in play, with our flat HUD and
         on = !(e && !atoi(e)) && !(h && !strcmp(h, "0")) && !(f && !atoi(f)) && !(p && atoi(p)); }
     return on && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
 }
+int dm_c3_jcswipe_on(void);
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
     if (dm_overlay_visible() && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu)) {   // nx2arm-c3 (c3mapcloak1): a touch on the minimap is the cloak key (R)
         float m[4]; if (c3_maptap(m) && x >= m[0] * W && x < m[2] * W && y >= m[1] * H && y < m[3] * H)
@@ -804,6 +805,8 @@ static int ctl_at(float x, float y, float W, float H) {   // the control under (
         float d = ov_sdf(c, b, x - b[0], y - b[1]), reach = ov_reach(c, b, H), m = fminf(b[2], b[3]);
         if (d < reach && (d + m) / (m + reach) < bd) { bd = (d + m) / (m + reach); best = i; }   // between two, the one the touch is deeper into, for its size
     }
+    if (best < 0 && shown && dm_c3_jcswipe_on()) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && OV_CTLS[i].btn == DM_BTN_B && !ov_off(&OV_CTLS[i])) {   // (c3giro9) the jump's arrows:
+        float b[4]; ov_box(&OV_CTLS[i], W, H, b); if (fabsf(x - b[0]) < b[2] * 0.9f && fabsf(y - b[1]) < b[3] * 2.0f) return i; break; }   // a tall column, where nothing else is
     if (shown && !atomic_load(&g_edit) && (best < 0 || (OV_CTLS[best].kind == OV_BUTTON && (OV_CTLS[best].btn & (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y))))) {
         uint64_t pair = ov_face_combo(OV_CTLS, x, y, W, H);
         if (pair) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && (OV_CTLS[i].btn & pair)) return i;
