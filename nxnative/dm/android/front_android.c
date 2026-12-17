@@ -1850,7 +1850,8 @@ int dm_c3_zl(int *sel) { int64_t t = atomic_load(&g_zl_t0); *sel = atomic_load(&
 static int c3_zlswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ZLSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 static int c3_jcswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_JCSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 int dm_c3_r3left(float W, float H, float out[3]) {   // (c3giro1) the bow's R3 key: above and right of the left stick (DM_C3_R3_DX / DM_C3_R3_DY, stick radii), the size of a face button
-    int dm_c3_r3bow(void) __attribute__((weak)); if (!dm_c3_r3bow || !dm_c3_r3bow() || atomic_load(&g_edit)) return 0;
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_R3_LEFT"); on = e && atoi(e); }   // (c3giro3) off unless DM_C3_R3_LEFT=1: the bow's R3 is our own R3 key, lit
+    int dm_c3_r3bow(void) __attribute__((weak)); if (!on || !dm_c3_r3bow || !dm_c3_r3bow() || atomic_load(&g_edit)) return 0;
     static float dx = 1e9f, dy; if (dx > 1e8f) { const char *e = getenv("DM_C3_R3_DX"); dx = e ? (float)atof(e) : -0.3f; e = getenv("DM_C3_R3_DY"); dy = e ? (float)atof(e) : -1.7f; }
     for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_STICK_L) { float b[4]; ov_box(&OV_CTLS[i], W, H, b); out[0] = b[0] + dx * b[2]; out[1] = b[1] + dy * b[2]; out[2] = b[2] * 0.36f; return 1; }
     return 0;

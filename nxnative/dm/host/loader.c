@@ -1050,6 +1050,7 @@ static int c3_icon_for(const char *act, const char *key) {
     { int g = c3_wm_grp_of(act); if (g) { static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_ICONS"); if (en) return 48 + g; } }   // (patch-c3wm2) the weapon menu's groups: their colour (49 scope 50 barrel 51 bottom 52 ammo), the same for every weapon (the menu asks for its icons before PushData names the weapon: wm1's drawings were one weapon late)
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
     if (!strcmp(act, "use")) return 46;          // the USA pop-up's hand
+    if (!strcmp(act, "special")) { int dm_c3_bow_drawn(void); if (dm_c3_bow_drawn()) return 39; }   // (c3giro3) R3 with the bow drawn (let it go): our R3 key's icon, as the key that lights
     if (dm_c3_sw && dm_c3_sw(9) && (strstr(act, "ickup") || !strcmp(act, "special"))) return 46;   // (c3giro2) one hand for every action: R3 "special" (kick, silent kill) too   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
     if (0) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
@@ -1131,6 +1132,10 @@ uint32_t dm_c3_hint_pressed(uint32_t bits) {
     return hold;
 }
 uint32_t dm_c3_hint_take(void) { return g_c3h_take; }
+int dm_c3_bow_drawn(void) {   // (c3giro3) an arrow loaded and fire (ZR) held: the bow drawn
+    uint32_t dm_c3_touch_btn(void); void dm_c3_ammo_name(char *out, int n); if (!(dm_c3_touch_btn() >> 9 & 1)) return 0;
+    char nm[48]; dm_c3_ammo_name(nm, sizeof nm); return strstr(nm, "Arrow") != NULL;
+}
 // (c3giro1) R3 asked while an arrow is loaded (the drawn bow: "R3 to let go"): its key blinks by the left stick (front_android.c dm_c3_r3left), the right hand is aiming.
 // DM_C3_R3_BOW=0: as before (the pop-up by the fire button)
 void dm_c3_ammo_name(char *out, int n);
@@ -1203,7 +1208,7 @@ uint32_t dm_c3_hint_mask(void) {
     uint32_t m = 0; for (int i = 0; i < 19; i++) { int64_t t = g_c3h_t[i];
         if (t && now - t < (int64_t)ms * 1000000 && !(held >> i & 1) && now - g_c3h_press[i] > (int64_t)quiet * 1000000) m |= 1u << i; }
     m &= ~g_c3h_take;   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
-    { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1 || dm_c3_r3bow()) m &= ~(1u << 5); }   // (c3giro1: the bow's R3 has its own key by the left stick)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
+    { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1) m &= ~(1u << 5); }   // (c3giro3: the bow's R3: no pop-up, our R3 key itself lights)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
     return m;
 }
 // (patch-c3use3) CHUD_Interactive::Update (main+0x1a0bf80) decides each frame whether the interaction prompt shows: w20, then "this->vtbl[240](this, w20)" at
