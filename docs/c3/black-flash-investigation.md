@@ -19,6 +19,7 @@ repeats the dead ends; where they say "the data is identical", only the first 48
 - patch-c3lampi1: the fix, `DM_C3_DRVTEST` off again, and `DM_C3_FADELOG` for the first 900 presents with videos only, then it costs nothing. Its line to read: `videos given short constants` must go up
   (the game still gives them) with `flashes 0`. If a flash is left, its block compares the videos' vertex constants to 0x50, the part that was cut off included: other bytes there = the game
   did not write them either, and the idea above is wrong. Way back: patch-c3lampi0 (the size as given, both logs off).
+- Files that go together: `gfx_vk_c3_fade.inc` uses `ubo_extent`, so a patch that carries it must carry `gfx_vk_exec_descriptors.inc` too. patch-c3modi0 and patch-c3modi1 still fit (they leave the fix in place).
 - Once confirmed, `gfx_vk_c3_drv.c`, `gfx_vk_c3_drvtest.inc` and `gfx_vk_zc_coherent.inc` (tests of dead leads) can go.
 
 ## Symptom
