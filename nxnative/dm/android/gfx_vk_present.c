@@ -1308,7 +1308,7 @@ int dm_c3_energy(void) __attribute__((weak));   // (patch-c3en2) loader.c: the s
 #define DM_C3_EN_LOW 25   // (patch-c3en3) below this energy (percent) the cloak's button blinks
 static int g_c3_drawedit;   // (patch-c3sep2) ov_render: the layout editor is open (the usa control is drawn only there)
 int dm_c3_ctx_set(void) __attribute__((weak));   // (loader.c: 2 = the weapon customisation menu)
-static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a);   // (c3wmhex1)
+static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L);   // (c3wmhex1)
 static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off) A/B/X/Y in the weapon customisation menu (set 2): coloured hexagons
     static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
     int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
@@ -1386,9 +1386,8 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
                 ov_tsp(cb, t, held && fh ? fh : fp, b[0], b[1], kc, alpha_c); continue;
             }
         }
-        if (ov_c3_wmhex_key(c)) {   // nx2arm-c3 (c3wmhex2): the weapon customisation menu's A/B/X/Y: the hexagon is drawn under (overlay pass); here only the theme's letter
-            int cj = -1; for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { if (cj < 0) { cj = j; continue; } ov_tsp(cb, t, &t->sp[j], b[0], b[1], kc, alpha_c); }
-            continue;
+        if (ov_c3_wmhex_key(c)) {   // nx2arm-c3 (c3wmhex2): the weapon customisation menu's A/B/X/Y: the hexagon and its letter are drawn under (overlay pass); nothing of the theme's here
+            continue;   // (c3wmhex3) the letter is drawn with the hexagon
         }
         for (int j = 0; j < t->n; j++) {
             const ov_tsprite *s = &t->sp[j]; if (s->ctl != i || s->state == OVT_DECOR) continue;
@@ -1493,7 +1492,7 @@ static void ov_c3_wmhex_under(VkCommandBuffer cb, const ov_theme *t) {   // (c3w
         for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { R = t->sp[j].w / t->scale * kc / 2; break; }
         if (R <= 0) R = fmaxf(b[2], b[3]);
         int bt = (int)c->btn, col = bt == DM_BTN_A ? SP_RED : bt == DM_BTN_B ? SP_VIOLET : bt == DM_BTN_X ? SP_BLUE : SP_GREEN;
-        ov_c3_hexkey(cb, b[0], b[1], R * 1.05f, col, dm_overlay_pressed(i, 0) != 0, dm_overlay_opacity());
+        ov_c3_hexkey(cb, b[0], b[1], R * 1.05f, col, dm_overlay_pressed(i, 0) != 0, dm_overlay_opacity(), bt == DM_BTN_A ? 'A' : bt == DM_BTN_B ? 'B' : bt == DM_BTN_X ? 'X' : 'Y');
     }
 }
 // nx2arm-c3: the back key of the menus' pads: a round key with a left arrow (front_android.c presses B while it is held)
@@ -1705,10 +1704,18 @@ static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1,
     float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy); int n = (int)(len / (lw * 0.5f)) + 1;
     for (int k = 0; k <= n; k++) { float t = (float)k / n, x = x0 + dx * t, y = y0 + dy * t; ov_block(cb, sp, x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2, a); }
 }
-static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a) {   // (c3wmhex1) a flat-topped hexagon key: dark, a veil and an edge in col
+static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L) {   // (c3wmhex1) a flat-topped hexagon key: dark, a veil and an edge in col, its letter (c3wmhex3: drawn here in white strokes; the theme's pad there carries icons, not letters)
     float hh = R * 0.8660254f, lw = fmaxf(2.0f, R * 0.09f);
     for (float dy = -hh; dy < hh; dy += 1.0f) { float hw = R - fabsf(dy + 0.5f) / 1.7320508f; ov_block(cb, SP_BLACK, x - hw, y + dy, x + hw, y + dy + 1.0f, 0.62f * a); ov_block(cb, col, x - hw, y + dy, x + hw, y + dy + 1.0f, (pressed ? 0.55f : 0.26f) * a); }
     for (int k = 0; k < 6; k++) { float a0 = 60.f * k * 0.0174533f, a1 = 60.f * (k + 1) * 0.0174533f; ov_c3_line(cb, col, x + R * cosf(a0), y + R * sinf(a0), x + R * cosf(a1), y + R * sinf(a1), lw, a); }
+    float h = R * 0.40f, w = h * 0.72f, sw = fmaxf(2.0f, R * 0.11f), wa = fminf(1.f, a * 1.4f);
+    #define LN(x0, y0, x1, y1) ov_c3_line(cb, SP_WHITE, x + (x0), y + (y0), x + (x1), y + (y1), sw, wa)
+    if (L == 'X') { LN(-w, -h, w, h); LN(w, -h, -w, h); }
+    else if (L == 'Y') { LN(-w, -h, 0, 0); LN(w, -h, 0, 0); LN(0, 0, 0, h); }
+    else if (L == 'A') { LN(-w, h, 0, -h); LN(0, -h, w, h); LN(-w * 0.5f, h * 0.25f, w * 0.5f, h * 0.25f); }
+    else if (L == 'B') { LN(-w, -h, -w, h); LN(-w, -h, w * 0.45f, -h); LN(w * 0.45f, -h, w * 0.8f, -h * 0.65f); LN(w * 0.8f, -h * 0.65f, w * 0.8f, -h * 0.3f); LN(w * 0.8f, -h * 0.3f, w * 0.45f, 0); LN(w * 0.45f, 0, -w, 0);
+                         LN(w * 0.45f, 0, w, h * 0.35f); LN(w, h * 0.35f, w, h * 0.65f); LN(w, h * 0.65f, w * 0.55f, h); LN(w * 0.55f, h, -w, h); }
+    #undef LN
 }
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text) {   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
     float r[4]; ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;

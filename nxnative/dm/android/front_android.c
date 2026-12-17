@@ -1886,6 +1886,8 @@ static void c3_macro_down(uint64_t down) {
         // (the visor off), − held 0.4 s later
         int dm_c3_visor_on(void) __attribute__((weak));
         if (!atomic_load(&g_c3_wm) && dm_c3_visor_on && dm_c3_visor_on()) { c3_pulse(DM_BTN_UP, 200); pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late, NULL)) pthread_detach(t); LOG("[c3act] MENU ARMA with the visor on: Up first, − in 0.4 s"); }
+        else if (!atomic_load(&g_c3_wm) && g_zl_latched) {   // (c3wmzl2) the aim switch on: − with ZL held opened the suit's menu. The aim off first, − held 0.4 s later
+            g_zl_latched = 0; atomic_store(&g_c3_mac_t[2], now); pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late, NULL)) pthread_detach(t); LOG("[c3act] MENU ARMA while aiming: the aim off first"); }
         else { atomic_store(&g_c3_mac_t[2], now); c3_wm_set(!atomic_load(&g_c3_wm)); } }
 }
 static int64_t c3_macro_pressed(uint64_t bit) {   // dm_overlay_pressed: lit a moment after the touch; MENU ARMA while it holds −
