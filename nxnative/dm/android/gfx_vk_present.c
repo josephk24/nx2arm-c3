@@ -1565,14 +1565,14 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             int ar = strstr(nm, "Arrow") != NULL, ex = strstr(nm, "ExplosiveArrow") || strstr(nm, "Thermite"), el = strstr(nm, "ElectricArrow") != NULL, ab = strstr(nm, "AirBurstArrow") != NULL;
             int col = !ar ? SP_WHITE : ex ? SP_AMBER : el ? SP_BLUE : ab ? SP_VIOLET : SP_GREY;
             float rr = R * 0.92f * (pr ? 1.06f : 1.f), d = fmaxf(1.5f, R * 0.045f), lw = fmaxf(2.f, R * 0.09f);
-            for (int k = 0; k < 48; k++) { float an = (float)k * 6.2831853f / 48.f; ov_block(cb, col, b[0] + rr * cosf(an) - d, b[1] + rr * sinf(an) - d, b[0] + rr * cosf(an) + d, b[1] + rr * sinf(an) + d, a); }
+            for (int k = 0; k < 48; k++) { float an = (float)k * 6.2831853f / 48.f; ov_block(cb, SP_WHITE, b[0] + rr * cosf(an) - d, b[1] + rr * sinf(an) - d, b[0] + rr * cosf(an) + d, b[1] + rr * sinf(an) + d, a); }
             if (!ar) {   // a bullet: the case and the tip
                 float bw = R * 0.13f; ov_block(cb, col, b[0] - bw, b[1] - R * 0.08f, b[0] + bw, b[1] + R * 0.42f, a);
                 ov_block(cb, col, b[0] - bw * 0.7f, b[1] - R * 0.28f, b[0] + bw * 0.7f, b[1] - R * 0.12f, a); ov_block(cb, col, b[0] - bw * 0.35f, b[1] - R * 0.40f, b[0] + bw * 0.35f, b[1] - R * 0.28f, a);
-            } else if (ex) { static const float f[] = {0, -.55f, .22f, -.18f, .30f, .15f, .14f, .45f, -.14f, .45f, -.30f, .15f, -.18f, -.10f, -.04f, .06f, 0, -.55f}; ov_c3_poly(cb, col, b[0], b[1], R, f, 9, lw, a); }
-            else if (el) { static const float f[] = {.16f, -.55f, -.18f, .04f, .10f, .04f, -.14f, .55f}; ov_c3_poly(cb, col, b[0], b[1], R, f, 4, lw, a); }
-            else if (ab) { ov_sprite(cb, SP_RING, b[0], b[1], R * 0.12f, a); for (int k = 0; k < 8; k++) { float an = k * 0.785398f, cs = cosf(an), sn = sinf(an); ov_c3_line(cb, col, b[0] + cs * R * 0.24f, b[1] + sn * R * 0.24f, b[0] + cs * R * 0.48f, b[1] + sn * R * 0.48f, lw, a); } }
-            else { static const float f[] = {-.42f, .42f, .40f, -.40f}, h1[] = {.40f, -.40f, .06f, -.40f}, h2[] = {.40f, -.40f, .40f, -.06f}; ov_c3_poly(cb, col, b[0], b[1], R, f, 2, lw, a); ov_c3_poly(cb, col, b[0], b[1], R, h1, 2, lw, a); ov_c3_poly(cb, col, b[0], b[1], R, h2, 2, lw, a); }
+            } else {   // (c3giro5) the bow: an arrowhead in the arrow's colour (normal grey, explosive amber, electric blue, air burst violet)
+                static const float h1[] = {-.34f, .20f, 0, -.34f, .34f, .20f}, h2[] = {-.34f, .20f, 0, .02f, .34f, .20f}, sh[] = {0, .02f, 0, .48f};
+                ov_c3_poly(cb, col, b[0], b[1], R, h1, 3, lw * 1.2f, a); ov_c3_poly(cb, col, b[0], b[1], R, h2, 3, lw * 1.2f, a); ov_c3_poly(cb, col, b[0], b[1], R, sh, 2, lw, a);
+            }
         }
     }
 }
@@ -1875,7 +1875,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
             int ac = ov_c3_ammo_col(nm);
             if (ac >= 0) {   // the bow: the arrow's kind as a ring round the crosshair
                 static int rg = -1; if (rg < 0) { const char *e = getenv("DM_C3_HUD_RING"); rg = !(e && !atoi(e)); }
-                if (rg) { float R = H * 0.05f, d = H * 0.0030f; for (int k = 0; k < 56; k++) { float an = (float)k * 6.2831853f / 56.f, rx = W * 0.5f + R * cosf(an), ry = H * 0.5f + R * sinf(an); ov_c3_glow(cb, ac, rx - d, ry - d, rx + d, ry + d, 0.75f, d * 0.9f); } }
+                if (rg) { float R = H * 0.05f, d = H * 0.0030f; for (int k = 0; k < 56; k++) { float an = (float)k * 6.2831853f / 56.f; if (fabsf(remainderf(an, 3.14159265f)) > 0.70f) continue; an += 0.f; float rx = W * 0.5f + R * cosf(an), ry = H * 0.5f + R * sinf(an); ov_c3_glow(cb, ac, rx - d, ry - d, rx + d, ry + d, 0.75f, d * 0.9f); } }
             }
         }
     }
