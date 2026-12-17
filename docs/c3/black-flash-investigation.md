@@ -63,3 +63,28 @@ Short dark frames ("flashes") in menus and on the start screen. They show on 8 d
 - Next: patch-c3video1. Measures each plane in the game's memory (at the replay and after the GPU's work) and on the GPU, and holds back a flat plane that follows a picture
   (`DM_C3_VIDHOLD`, up to 3 copies). Game's bytes flat = the black comes from the decoder/the game's CPU side. Bytes good, GPU image black = the copy. Both good = the draw.
 - Way back: patch-c3video0 (one file, both switches off). patch-c3fade0 no longer fits the other four files (link error). Not run on the phone yet.
+
+## 2026-12-17, log 104906 (patch-c3video1, start screen, 12 s): the videos are right, so the DRAW fails
+- 4 flashes in 252 presents: 74 and 84 (light 58 > 10: the background video missing), 125 and 199 (59 > 53: the wet glass missing). None held back by `DM_C3_VIDHOLD`.
+- In every dark frame all six video planes hold the right picture in the game's memory at the replay, in the same memory once the GPU is done, and in the image on the GPU
+  (mean, darkest and brightest of 576 samples equal). The "black decoded frame" idea of log 104426 is WRONG; `DM_C3_VIDHOLD` and the plane measures are removed.
+- The game makes the same NVN calls in a dark frame as in its neighbours (558 / 573 / 587 calls, the difference is the video copies). Constants come from CPU writes into mapped
+  pools (no UpdateUniformBuffer), not rewritten before the GPU is done.
+- So one draw of about 34 fails at random, with the same CPU-side data. Which one fails differs (video or glass); a failing text draw would be too small to count.
+
+## Lead: the GPU may not see what is still in the CPU's caches (patch-c3cache1)
+- Pools are zero-copy: one memory, cached for the CPU (this phone: 39.8 GB/s reads). `zc_flush` (clean the CPU cache before each submission) is on for Mali only; the note "coherent on Adreno"
+  comes from one tablet with an Adreno 830 (probes/vkzc.c, RESEARCH.md).
+- Turnip imports a dma-buf with KGSL flags 0 (Mesa tu_kgsl.c kgsl_bo_init_dmabuf): no cache mode and no IOCOHERENT asked. If the kernel then maps it non-coherent, the GPU reads what memory
+  held before for any cache line not written back yet. Every driver tried here that ran the game was a Turnip, which would be why none helped. The same fault on Mali: "the screen flickers, the video worse".
+- NOT proven on this phone. patch-c3cache1 measures it at start-up and says so in the log (`gfx_vk_zc_coherent.inc`):
+  - `[zcc] 1.` lines the GPU read as they were BEFORE the CPU's write, as the driver imports the memory; `2.` the same imported IO-coherent; `3.` cleaned by the CPU; then `[zcc] verdict`.
+  - stale in 1 and clean in 2: every pool is imported IO-coherent (no cost per frame). Stale in 2 as well: `zc_flush`. Nothing stale in 1: nothing is changed and the lead is dead.
+- `[c3fade]` now also has the GPU copy each draw's constants, vertices and indices out of the game's memory right after their pass, and compares ("the GPU read OTHER bytes"); it
+  records the draw's scissor, stencil, blend constants, sampler, count and index data as well. "nothing stands out" = all of that is the same: look at the rasterizer (LRZ, binning, occlusion queries) next.
+- Every 150 presents a line counts presents watched, flashes, and data the GPU read differently: use it to compare runs, not the eye (one clean run has been luck before).
+- Files: `gfx_vk_core.c`, `gfx_vk_zc_coherent.inc`, `gfx_vk_ioctl_hook.c` (new), `gfx_vk_c3_fade.inc`, `gfx_vk_exec_draws.inc` (includes it now), `gfx_vk_exec_passes.inc`, `gfx_vk_exec_xfb.inc`,
+  `gfx_vk_present.c`; `gfx_vk_exec.c` and `gfx_vk_exec_copies.inc` are back as of bb9c12b. `gfx_vk_present.c` may travel alone in a patch again (its c3_fade_* calls are weak).
+- Way back: patch-c3cache0 (two files, both defaults 0). patch-c3fade0 and patch-c3video0 do not fit any more.
+- Checked here: the hook on a real library with a read-only GOT (tests/test_vk_ioctl_hook.py), the measure against a simulated kernel and GPU in 8 cases, the log on made-up frames, the
+  Vulkan test suite as before. NOT run on the phone yet.

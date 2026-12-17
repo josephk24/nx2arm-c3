@@ -1,4 +1,5 @@
 // ---------------- draws ----------------
+#include "gfx_vk_c3_fade.inc"   // nx2arm-c3: what a dark frame was drawn with, and what the GPU read for it (DM_C3_FADELOG)
 // What the draws of the command buffer being recorded set last: a draw that would set the same again records nothing. Vulkan keeps dynamic state and
 // bindings for the whole command buffer, across render passes and across pipelines that declare the same dynamic state (every one of ours, build_pipeline);
 // a new command buffer (g_cmd_gen, gfx_vk_core.c) starts empty. Xenoblade Chronicles 3 docked: ~1,900 draws a frame, each with 10 dynamic-state calls and
