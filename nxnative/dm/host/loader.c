@@ -1028,7 +1028,7 @@ int dm_c3_ctx_set(void) {
 // (patch-c3pop4) the hacking minigame (minigame_waveddr_lockon, Y on the wave): the game asks once when it starts and its prompt is gone at once
 // (log 230303), so VIOLA stays DM_C3_HACK_MS (20000) after that request, until another prompt shows or the minigame's button widget is released
 static volatile int64_t g_c3m_t; static volatile uint64_t g_c3m_w;
-static uint64_t g_c3i_tr[53];   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
+static uint64_t g_c3i_tr[57];   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
 static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ICON"); v = e ? atoi(e) : 1; } return v; }
 // (patch-c3icon4) which frame of our Buttons.gfx (patch4.pak, built by layout/ui/mk_buttons2.py from the skin) a prompt shows: by action first
 // (the action buttons, USA / PRENDI), then by key = the icon of the touch button for that key. 0 = the game's own (menus' and films' legends: the
@@ -1065,7 +1065,7 @@ static void c3_icon_init(module_t *m) {
     uint32_t *st = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (st == MAP_FAILED) { LOG("[c3icon] [RED] mmap failed"); return; }
     uint64_t back = (uint64_t)m->base + 0x19ca8a8;
-    for (int f = 27; f <= 52; f++) {
+    for (int f = 27; f <= 56; f++) {   // (c3wmhex5: up to 56, the weapon menu's hexagon letters 53..56; a frame without its stub jumped to 0: log 145127)
         uint32_t *t = st + (f - 27) * 8;
         t[0] = 0x52800000u | (uint32_t)f << 5;         // mov w0, #frame
         t[1] = 0x58000050; t[2] = 0xd61f0200;          // ldr x16, #8 ; br x16
@@ -1074,7 +1074,7 @@ static void c3_icon_init(module_t *m) {
     }
     __builtin___clear_cache((char *)st, (char *)st + 4096);
     if (mprotect(st, 4096, PROT_READ | PROT_EXEC)) { LOG("[c3icon] [RED] mprotect failed"); memset(g_c3i_tr, 0, sizeof g_c3i_tr); return; }
-    LOG("[c3icon] prompt icons (mode %d): frames 27..52 of Buttons.gfx in RomFS/patch/patch4.pak, stubs %p", c3_icon_mode(), (void *)st);
+    LOG("[c3icon] prompt icons (mode %d): frames 27..56 of Buttons.gfx in RomFS/patch/patch4.pak, stubs %p", c3_icon_mode(), (void *)st);
 }
 static void c3_hint_obs(const uint64_t *regs) {
     const char *k = (const char *)regs[0]; uint64_t lr = *(const uint64_t *)((const uint8_t *)regs + 808);   // the stub saved x29/x30 just above _dm_gate's 800-byte frame
@@ -1098,7 +1098,7 @@ static void c3_hint_obs(const uint64_t *regs) {
         if (k) { ly_w = regs[19]; g_c3h_lasty = k; } else if (regs[19] == ly_w) g_c3h_lasty = 0; }
     if (act && ro == 0x19ca8a8 && g_c3i_tr[27]) {   // (patch-c3icon1 / c3icon4) our icon in the game's prompt
         int fr = c3_icon_for(act, k);
-        if (fr) { *(uint64_t *)((uint8_t *)regs + 808) = g_c3i_tr[fr]; static int nl; if (nl++ < 60) LOG("[c3icon] %s: frame %d instead of %s", act, fr, k); }
+        if (fr > 0 && fr < (int)(sizeof g_c3i_tr / sizeof g_c3i_tr[0]) && g_c3i_tr[fr]) { *(uint64_t *)((uint8_t *)regs + 808) = g_c3i_tr[fr]; static int nl; if (nl++ < 60) LOG("[c3icon] %s: frame %d instead of %s", act, fr, k); }
     }
     if (act && b >= 0) {   // (patch-c3act2) night vision (Up held) and the weapon menu (− held) have their own buttons: the light goes there, not on Up / −
         int mb = !strcmp(act, "nanosuit_toggleVision") ? 17 : !strcmp(act, "menu_open_customizeweapon") ? 18 : -1;
