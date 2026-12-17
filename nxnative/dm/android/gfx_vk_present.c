@@ -1563,13 +1563,13 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
         } else if (c->btn == DM_BTN_ZR) {   // the fire: a ring in the arrow's colour and its sign; a gun: white with a bullet
             char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
             int ar = strstr(nm, "Arrow") != NULL, ex = strstr(nm, "ExplosiveArrow") || strstr(nm, "Thermite"), el = strstr(nm, "ElectricArrow") != NULL, ab = strstr(nm, "AirBurstArrow") != NULL;
-            int col = !ar ? SP_WHITE : ex ? SP_AMBER : el ? SP_BLUE : ab ? SP_VIOLET : SP_GREY;
+            int col = !ar ? SP_WHITE : ex ? SP_AMBER : el ? SP_BLUE : ab ? SP_VIOLET : SP_GREEN;   // (c3giro6) the normal arrow green, as the crosshair's arcs
             float rr = R * 0.92f * (pr ? 1.06f : 1.f), d = fmaxf(1.5f, R * 0.045f), lw = fmaxf(2.f, R * 0.09f);
             for (int k = 0; k < 48; k++) { float an = (float)k * 6.2831853f / 48.f; ov_block(cb, SP_WHITE, b[0] + rr * cosf(an) - d, b[1] + rr * sinf(an) - d, b[0] + rr * cosf(an) + d, b[1] + rr * sinf(an) + d, a); }
             if (!ar) {   // a bullet: the case and the tip
                 float bw = R * 0.13f; ov_block(cb, col, b[0] - bw, b[1] - R * 0.08f, b[0] + bw, b[1] + R * 0.42f, a);
                 ov_block(cb, col, b[0] - bw * 0.7f, b[1] - R * 0.28f, b[0] + bw * 0.7f, b[1] - R * 0.12f, a); ov_block(cb, col, b[0] - bw * 0.35f, b[1] - R * 0.40f, b[0] + bw * 0.35f, b[1] - R * 0.28f, a);
-            } else {   // (c3giro5) the bow: an arrowhead in the arrow's colour (normal grey, explosive amber, electric blue, air burst violet)
+            } else {   // (c3giro5) the bow: an arrowhead in the arrow's colour (normal green, explosive amber, electric blue, air burst violet)
                 static const float h1[] = {-.34f, .20f, 0, -.34f, .34f, .20f}, h2[] = {-.34f, .20f, 0, .02f, .34f, .20f}, sh[] = {0, .02f, 0, .48f};
                 ov_c3_poly(cb, col, b[0], b[1], R, h1, 3, lw * 1.2f, a); ov_c3_poly(cb, col, b[0], b[1], R, h2, 3, lw * 1.2f, a); ov_c3_poly(cb, col, b[0], b[1], R, sh, 2, lw, a);
             }
