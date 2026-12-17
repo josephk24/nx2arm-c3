@@ -1050,7 +1050,7 @@ static int c3_icon_for(const char *act, const char *key) {
     { int g = c3_wm_grp_of(act); if (g) { static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_ICONS"); if (en) return 48 + g; } }   // (patch-c3wm2) the weapon menu's groups: their colour (49 scope 50 barrel 51 bottom 52 ammo), the same for every weapon (the menu asks for its icons before PushData names the weapon: wm1's drawings were one weapon late)
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
     if (!strcmp(act, "use")) return 46;          // the USA pop-up's hand
-    if (dm_c3_sw && dm_c3_sw(9) && strstr(act, "ickup")) return 46;   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
+    if (dm_c3_sw && dm_c3_sw(9) && (strstr(act, "ickup") || !strcmp(act, "special"))) return 46;   // (c3giro2) one hand for every action: R3 "special" (kick, silent kill) too   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
     if (0) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
     if (!strcmp(act, "visor_hacking") || (!strncmp(act, "minigame_", 9) && !strcmp(key, "nx_y"))) return 48;   // (patch-c3pop2 / c3pop3) the VIOLA pop-up's padlock
@@ -1139,6 +1139,7 @@ int dm_c3_r3bow(void) {
     if (!on || dm_c3_ctx_mask() != ~0u) return 0;
     int64_t now = now_ns(), t = g_c3h_t[5]; uint32_t dm_c3_touch_btn(void);
     if (!t || now - t > 4000000000LL || (dm_c3_touch_btn() >> 5 & 1) || now - g_c3h_press[5] < 700000000LL) return 0;
+    if (!(dm_c3_touch_btn() >> 9 & 1)) return 0;   // (c3giro2) the bow drawn = fire (ZR) held: otherwise it is a kick or a silent kill (log 224157: the same "special")
     char nm[48]; dm_c3_ammo_name(nm, sizeof nm); return strstr(nm, "Arrow") != NULL;
 }
 // (patch-c3use1) the pop-up USA / PRENDI button beside Y: shown while the game's last request for Y was an interaction (use = 1, an "on hold" pickup = 2)
