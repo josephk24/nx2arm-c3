@@ -2190,6 +2190,7 @@ static void touch_event(const struct dm_front_input *in) {
         static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0;
         if (raw && !raw_prev) g_zl_latched = !g_zl_latched;
         raw_prev = raw; if (g_run) g_zl_latched = 0;
+        if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u && g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] weapon menu (−): aim off first"); }   // (c3wmzl1) aiming, − opened the suit menu
         {   // (patch-c3zoom1) the aim switch goes off when the weapon changes or a reload finishes (the game drops the zoom itself; with the switch held it came back). DM_C3_ZL_RELOADOFF=0: not
             static int pwp = -1, pcl = -1, off = -1; int cl, sz, rs, wp; int dm_c3_ammo(int *, int *, int *, int *) __attribute__((weak));
             if (off < 0) { const char *e = getenv("DM_C3_ZL_RELOADOFF"); off = !(e && !atoi(e)); }
@@ -2207,6 +2208,7 @@ static void touch_event(const struct dm_front_input *in) {
             zr_prev = zr;
         }
         btn = (btn & ~(uint64_t)DM_BTN_ZL) | (g_zl_latched ? (uint64_t)DM_BTN_ZL : 0); }
+    if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u) btn &= ~(uint64_t)DM_BTN_ZL;   // (c3wmzl1) − with the aim held (not the switch): the aim let go, else the game opens the suit menu
     {   // (patch-c3act1) the action buttons are not the game's: out of btn, played on their touch
         static uint64_t prev_mac; uint64_t mac = btn & DM_C3_MACROS, md = mac & ~prev_mac; prev_mac = mac; btn &= ~(uint64_t)(DM_C3_MACROS | DM_C3_BTN_USE);
         static uint64_t prev_minus; uint64_t mi = btn & DM_BTN_MINUS, mdown = mi & ~prev_minus; prev_minus = mi;

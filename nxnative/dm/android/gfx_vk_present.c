@@ -579,7 +579,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -1107,6 +1107,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
                 if (a > 0.01f) cv_blend(&strip, pxx, py, cy, a);
             }
         }
+        else if (i == SP_BLUE) { static const uint8_t bl[4] = {70, 150, 255, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, bl); }   // (c3wmhex1) X in the weapon menu
         else if (i == SP_MINT) { static const uint8_t mi[4] = {135, 210, 185, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, mi); }   // (c3hudbar3) the theme icons' mint: the energy bar
         else if (i == SP_VIOLET) { static const uint8_t vi[4] = {175, 90, 255, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, vi); }   // (patch-c3hud3) solid violet: the air burst arrow
         else if (i >= SP_GREEN && i <= SP_GREY) { static const uint8_t k[4][4] = {{80, 220, 100, 255}, {255, 210, 40, 255}, {240, 70, 60, 255}, {120, 140, 160, 255}}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, k[i - SP_GREEN]); }
@@ -1306,6 +1307,8 @@ static float ov_band_h(float W, float H) { float y0, bh; return ov_band(W, H, &y
 int dm_c3_energy(void) __attribute__((weak));   // (patch-c3en2) loader.c: the suit's energy 0..100, -1 not known
 #define DM_C3_EN_LOW 25   // (patch-c3en3) below this energy (percent) the cloak's button blinks
 static int g_c3_drawedit;   // (patch-c3sep2) ov_render: the layout editor is open (the usa control is drawn only there)
+static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a);   // (c3wmhex1)
+int dm_c3_ctx_set(void) __attribute__((weak));   // (loader.c: 2 = the weapon customisation menu)
 static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) {   // (alpha: the player's opacity; each control at its own size factor)
     uint32_t dm_c3_hint_mask(void); uint32_t c3hm = dm_c3_hint_mask();   // (patch-c3hint)
     static int soft = -1; if (soft < 0) { const char *e = getenv("DM_C3_SOFT"); soft = !(e && !strcmp(e, "0")); }   // (patch-c3pop4) a soft pulse instead of the hard blink; DM_C3_SOFT=0: as before
@@ -1376,6 +1379,22 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
                 if (fk == 1 && !pon) { ov_tsp(cb, t, fp, b[0], b[1], k * ov_cscale(c), alpha); continue; }   // (2f) a loading screen: steady, no blink (the game asks at its start, not at its end)
                 if (soft && hm && !pon) { ov_tsp(cb, t, fp, b[0], b[1], kc, alpha); if (fh) ov_tsp(cb, t, fh, b[0], b[1], kc, pz); continue; }
                 ov_tsp(cb, t, held && fh ? fh : fp, b[0], b[1], kc, alpha_c); continue;
+            }
+        }
+        {   // nx2arm-c3 (c3wmhex1, DM_C3_WM_HEX=0 off): in the weapon customisation menu A/B/X/Y are hexagons like the menu's, each in its group's colour
+            // (X blue the barrel, Y green the underbarrel, A red the scope, B violet), the theme's letter on top: the same letter, the same colour, for every weapon
+            static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
+            int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
+            if (hx && c3cm != ~0u && dm_c3_ctx_set && dm_c3_ctx_set() == 2 && (bt == DM_BTN_A || bt == DM_BTN_B || bt == DM_BTN_X || bt == DM_BTN_Y)) {
+                int st = c3plain[i] ? OVT_PLAIN : OVT_IDLE, cj = -1; float R = 0;
+                for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == st) { cj = j; R = t->sp[j].w / t->scale * kc / 2; break; }
+                if (cj < 0) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { cj = j; st = OVT_IDLE; R = t->sp[j].w / t->scale * kc / 2; break; }
+                if (R > 0) {
+                    int col = bt == DM_BTN_A ? SP_RED : bt == DM_BTN_B ? SP_VIOLET : bt == DM_BTN_X ? SP_BLUE : SP_GREEN;
+                    ov_c3_hexkey(cb, b[0], b[1], R * 1.05f, col, dm_overlay_pressed(i, 0) != 0, alpha_c);
+                    for (int j = 0; j < t->n; j++) if (j != cj && t->sp[j].ctl == i && t->sp[j].state == st) ov_tsp(cb, t, &t->sp[j], b[0], b[1], kc, alpha_c);   // the letter
+                    continue;
+                }
             }
         }
         for (int j = 0; j < t->n; j++) {
@@ -1681,6 +1700,11 @@ static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, flo
 static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float lw, float a) {   // a thin line of small blocks (c3tab1)
     float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy); int n = (int)(len / (lw * 0.5f)) + 1;
     for (int k = 0; k <= n; k++) { float t = (float)k / n, x = x0 + dx * t, y = y0 + dy * t; ov_block(cb, sp, x - lw / 2, y - lw / 2, x + lw / 2, y + lw / 2, a); }
+}
+static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a) {   // (c3wmhex1) a flat-topped hexagon key: dark, a veil and an edge in col
+    float hh = R * 0.8660254f, lw = fmaxf(2.0f, R * 0.09f);
+    for (float dy = -hh; dy < hh; dy += 1.0f) { float hw = R - fabsf(dy + 0.5f) / 1.7320508f; ov_block(cb, SP_BLACK, x - hw, y + dy, x + hw, y + dy + 1.0f, 0.62f * a); ov_block(cb, col, x - hw, y + dy, x + hw, y + dy + 1.0f, (pressed ? 0.55f : 0.26f) * a); }
+    for (int k = 0; k < 6; k++) { float a0 = 60.f * k * 0.0174533f, a1 = 60.f * (k + 1) * 0.0174533f; ov_c3_line(cb, col, x + R * cosf(a0), y + R * sinf(a0), x + R * cosf(a1), y + R * sinf(a1), lw, a); }
 }
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text) {   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
     float r[4]; ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
