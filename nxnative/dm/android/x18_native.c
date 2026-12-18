@@ -6,6 +6,7 @@
 // 1 = native where no library has a shadow call stack, else the slot with shorter stubs; 2 = the shorter stubs; 3 = native whatever the libraries; 0 = as the rewriter wrote them
 #include "dm.h"
 #include "hle.h"
+#include "game_profile.h"
 #include <fcntl.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -16,7 +17,7 @@
 #include <unistd.h>
 #include "x18_native.h"
 #ifndef X18_NATIVE_DEFAULT
-#define X18_NATIVE_DEFAULT 1
+#define X18_NATIVE_DEFAULT (DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull)   // Crysis 3 Remastered only: each Crysis is changed on its own (the player's rule)
 #endif
 void dm_x18_module(module_t *m); int dm_x18_reg(void);
 static int g_mode = -1, g_slots;   // g_slots: modules whose x18 is still in the thread slot

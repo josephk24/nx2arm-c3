@@ -17,6 +17,7 @@
 #include <sys/uio.h>
 #include <unistd.h>
 #include "dm.h"
+#include "game_profile.h"
 #ifndef C3_LOADLOG_DEFAULT
 #define C3_LOADLOG_DEFAULT 0
 #endif
@@ -27,7 +28,7 @@ uint64_t vk_cur_frame(void) __attribute__((weak));   // gfx_vk_core.c
 static _Atomic unsigned g_load;   // odd while a load runs; counts up at each start and end
 static _Atomic uint64_t g_rb, g_rn, g_rns;
 static int frames(void) { return vk_cur_frame ? (int)vk_cur_frame() : 0; }
-static int on(void) { const char *e = getenv("DM_C3_LOADLOG"); return e && *e ? atoi(e) > 0 : C3_LOADLOG_DEFAULT; }
+static int on(void) { if (DM_GAME_PROGRAM_ID != 0x0100CD3010AE2000ull) return 0; const char *e = getenv("DM_C3_LOADLOG"); return e && *e ? atoi(e) > 0 : C3_LOADLOG_DEFAULT; }
 
 typedef struct { int tid; uint64_t u, s; } task_t_;
 typedef struct { uint64_t pc, up[UP]; int n, sec; } place_t;   // n: in the whole load; sec: in this second

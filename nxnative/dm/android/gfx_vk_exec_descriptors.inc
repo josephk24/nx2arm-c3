@@ -310,7 +310,7 @@ extern uint64_t g_cbpath[3];
 // whole at 0x50 bytes, came now and then in a block given as 0x40 or 0x10 bytes. Bound at that size the rest did not reach the shader and the video was missing for that frame: the black
 // flashes of its menus (34 of 34 presents with such a size, 0 of 355 others, log 140616; docs/c3/black-flash-investigation.md). DM_VK_UBO_ROUND=0 (start-up, A/B): the size as given
 #ifndef UBO_ROUND_DEFAULT
-#define UBO_ROUND_DEFAULT 1
+#define UBO_ROUND_DEFAULT (DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull)   // Crysis 3 Remastered only; another game asks for it in its env.txt
 #endif
 static uint64_t ubo_extent(const p_bind_buf *u) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_VK_UBO_ROUND"); on = e && *e ? atoi(e) != 0 : UBO_ROUND_DEFAULT; }

@@ -40,3 +40,5 @@ Status: **fixed for the main cause: 30.2 s -> 19.8 s** (log 005722, 2026-12-18; 
 - What is left: that thread still works mostly at `main+0x123af00` (the game's own unpacking, presumably); the main thread 45.8% in a libc sleep or wait, 13.6% reading the clock. Not looked into. Whether play gained CPU time is not measured.
 - patch-c3carica3 (2026-12-18): `[c3load]` no longer keeps threads on the fastest cores (it changed nothing) and says, for each second, where the main thread and the busiest other one were and which of the
   game's functions called them there: to tell waiting from work in the 19.8 s left. Seconds 15-16 of log 005722 are one busy main thread without a read, 4 and 18-19 almost no work at all.
+- 2026-12-18: the two Crysis games share this source tree on the phone, and a change for one must not reach the other (the player's rule). x18 in place, the rounded uniform buffers (`DM_VK_UBO_ROUND`) and the
+  loading log are now on by default only for title 0100CD3010AE2000. Patches force a build by deleting `libdmhost.so`, no longer `build.json`, which holds the RomFS path the APK export needs.
