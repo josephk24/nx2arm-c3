@@ -2274,7 +2274,8 @@ static void touch_event(const struct dm_front_input *in) {
     if (c3_det() && g_zl_latched) { g_zl_latched = 0; LOG("[c3det] detonator in hand: aim switch off"); }   // (c3det1) the detonator: the aim button is a plain button (it fires the charges)
     (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL) && !c3_det()) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
         static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0;
-        if (raw && !raw_prev) g_zl_latched = !g_zl_latched;
+        if (raw && !raw_prev) { int dm_c3_hp(void); int was = g_zl_latched; g_zl_latched = !g_zl_latched;
+            static int zn; if (zn++ < 400) LOG("[c3zl] tap: latch %d -> %d (run %d, hp %d)", was, g_zl_latched, (int)g_run, dm_c3_hp()); }   // (c3zldiag1) one line per press of the aim button, to tell a double tap from a stale latch
         raw_prev = raw; if (g_run) g_zl_latched = 0;
         if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u && g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] weapon menu (−): aim off first"); }   // (c3wmzl1) aiming, − opened the suit menu
         {   // (patch-c3zoom1) the aim switch goes off when the weapon changes or a reload finishes (the game drops the zoom itself; with the switch held it came back). DM_C3_ZL_RELOADOFF=0: not
