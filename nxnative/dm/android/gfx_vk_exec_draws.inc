@@ -445,7 +445,11 @@ static int prepare_draw(int prim, int indexed) {
     return 1;
 }
 // quads without an index buffer: one buffer of 0 1 2 0 2 3, 4 5 6 4 6 7, ... for up to QUAD_MAX quads (more are drawn as the first QUAD_MAX)
+#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull
+#define QUAD_MAX 131072u   // Crysis Remastered only: it draws a grid of 81000 quads in its first outdoor scene
+#else
 #define QUAD_MAX 65536u
+#endif
 static VkBuffer quad_index_buffer(uint32_t *nq) {
     static VkBuffer b; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     if (*nq > QUAD_MAX) { VKRED_ONCE(58, "quad draw of %u quads: the first %u drawn", *nq, QUAD_MAX); *nq = QUAD_MAX; }

@@ -153,6 +153,35 @@ static void driver_row(void) {
 
 static void zc_coherent_init(void);   // gfx_vk_zc_coherent.inc
 void c3_drv_init(void) __attribute__((weak));   // gfx_vk_c3_drv.c
+#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull
+// Crysis Remastered only, DM_C1_WIDE=1: the game's 16:9 constant (float 1.7777778, 3fe38e39) becomes the 20:9 of a 2400x1080 screen (2.2222223, 400e38e4) in its read-only part, in memory:
+// main.patched.bin is not touched. Crysis 3 has the same constant, there changed in the file by the port. Also where the code builds it from two halves (movz / movk into one W register).
+// The picture still has to fill the window (the pause menu's Fill screen)
+static int c1_put(module_t *m, uint64_t o, uint32_t v) {   // the code's pages are sealed up to the 16 KB its end falls in
+    if (dm_module_avoided(m, o, 4)) return 0;
+    return o < ((m->text_end + 0x3FFF) & ~0x3FFFull) ? dm_module_code_write(m, o, &v, 4) : dm_module_write(m, o, &v, 4);
+}
+static void c1_wide(void) {
+    static int done; const char *e = getenv("DM_C1_WIDE"); if (done++ || !e || atoi(e) <= 0) return;
+    module_t *m = NULL; for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) m = &g_mod[i];
+    if (!m) { VKLOG("[RED] [c1wide] no main module"); return; }
+    uint64_t end = m->data_off && m->data_off < m->size ? m->data_off : m->size; const uint32_t *w = (const uint32_t *)m->base; int lit = 0, imm = 0, bad = 0, data = 0;
+    for (uint64_t o = 0; o + 4 <= end; o += 4) {
+        uint32_t v = w[o / 4];
+        if (v == 0x3fe38e39u) {
+            if (c1_put(m, o, 0x400e38e4u)) lit++; else bad++;
+            if (lit + bad <= 12) VKLOG("[c1wide] constant at main+%#llx%s", (unsigned long long)o, o < m->text_end ? " (in the code)" : ""); }
+        else if (o < m->text_end && (v & ~31u) == (0x52800000u | 0x8e39u << 5)) {   // movz w, #0x8e39 ... movk w, #0x3fe3, lsl #16
+            uint32_t rd = v & 31; for (int k = 1; k <= 8 && o + 4 * (uint64_t)k + 4 <= m->text_end; k++) if (w[o / 4 + k] == (0x72a00000u | 0x3fe3u << 5 | rd)) {
+                uint32_t lo = 0x52800000u | 0x38e4u << 5 | rd, hi = 0x72a00000u | 0x400eu << 5 | rd; uint64_t o2 = o + 4 * (uint64_t)k;
+                if (!dm_module_avoided(m, o, 4) && !dm_module_avoided(m, o2, 4) && c1_put(m, o, lo) && c1_put(m, o2, hi)) imm++; else bad++;
+                if (imm + bad <= 12) VKLOG("[c1wide] built in the code at main+%#llx and +%#llx", (unsigned long long)o, (unsigned long long)o2);
+                break; } }
+    }
+    for (uint64_t o = end; o + 4 <= m->size; o += 4) if (w[o / 4] == 0x3fe38e39u && data++ < 12) VKLOG("[c1wide] also in the data at main+%#llx (left alone)", (unsigned long long)o);
+    VKLOG("%s[c1wide] 16:9 to 20:9: %d constants, %d built in the code, %d refused, %d in the data", lit + imm ? "" : "[RED] ", lit, imm, bad, data);
+}
+#endif
 void vk_init(void) {
     static int done; if (done) return; done = 1;
     if (c3_drv_init) c3_drv_init();   // nx2arm-c3 (DM_C3_DRVTEST): before the driver is loaded
@@ -237,6 +266,9 @@ void vk_init(void) {
     { uint32_t d = V.props.driverVersion;
       VKLOG("GPU %s (vendor %#x, device %#x), Vulkan %u.%u.%u, driver %u.%u.%u (%#x)", V.props.deviceName, V.props.vendorID, V.props.deviceID, VK_API_VERSION_MAJOR(V.props.apiVersion),
             VK_API_VERSION_MINOR(V.props.apiVersion), VK_API_VERSION_PATCH(V.props.apiVersion), d >> 22, d >> 12 & 0x3ff, d & 0xfff, d); }
+#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull
+    c1_wide();   // once, before the game draws anything
+#endif
     vk_quirks_init(V.pd, &V.props);   // the driver and its quirk table (gfx_vk_quirks.c), before anything that depends on them
     driver_row();
     uint32_t qn = 0; vkGetPhysicalDeviceQueueFamilyProperties(V.pd, &qn, NULL);
@@ -2080,7 +2112,16 @@ static void *completion_main(void *a) {
             if (o->q >= 0 && tend && vkGetQueryPoolResults(V.dev, g_cq, (uint32_t)o->q, 1, 8, &tq, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && tq && tq <= tend)
                 ts = g_ts_o + (uint64_t)((double)tq * V.props.limits.timestampPeriod * DM_GAME_GPU_TICK_NUM / 625);
             // render_cond: a timestamp report's counter field is 0, as on the GPU (gfx_vk_exec.c render_cond evaluates conditions on it)
-            uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? (1u << 20) : 0, ts}; memcpy((void *)(uintptr_t)o->addr, rec, sizeof rec);
+#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull
+            // Crysis Remastered only. Samples passed is a running count on the queue (nvn_mtl.m "Occlusion queries"), and this game takes the difference of a report before and one after each
+            // box (hundreds in a row over its 288x180 depth). One fixed value made every difference 0, "hidden": rocks, plants and terrain gone until close. Nothing is counted here, so each
+            // report is 2^20 above the one before it: every query says "visible"
+            static uint64_t samples; if (o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED) samples += 1u << 20;
+            uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? samples | 1 : 0, ts};
+#else
+            uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? (1u << 20) : 0, ts};
+#endif
+            memcpy((void *)(uintptr_t)o->addr, rec, sizeof rec);
         }
         pthread_mutex_lock(&g_cmu); g_ch = c->next; if (!g_ch) g_ct = NULL; pthread_mutex_unlock(&g_cmu);
         if (g_prereset > 0 && c->rslot >= 0) { vksub_t *s = &g_slot[c->rslot];   // its command buffers reset here (slot_recycle); the slot is not taken before g_done passes this fence
