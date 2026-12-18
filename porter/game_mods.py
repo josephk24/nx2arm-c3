@@ -24,6 +24,11 @@
 #       a Flash file (CFX/CWS, zlib) rebuilt from the game's own copy in src_pak and our changes (the delta: the
 #       ranges kept from the original and the bytes we added), written into pak under each name of entries. The
 #       delta checks the original it was made against (length + CRC) and the result: a mismatch changes nothing.
+#   {"op": "gfx_move", "src_pak": "<RomFS path>", "src_entry": "<path>", "pak": "<RomFS path>", "entries": [...],
+#    "depths": [...], "dx": <twips>, "dy": <twips>}
+#       a Flash file from the game's own copy in src_pak with the top-level PlaceObject2 at each of depths moved by
+#       dx, dy (twips, 20 per pixel), written into pak under each name of entries. Every depth must be found, or
+#       nothing changes. (Crysis 3: the HUD's weapon / ammo box out of the way, our own counter stands for it.)
 #   {"op": "carry", "pak": "<RomFS path>"}
 #       the player's own changes to the pak survive a new Port: after every Port the pak's entries are recorded
 #       (<pak>.base.json, name -> CRC); before the next extraction every entry that differs from that record is
@@ -120,6 +125,65 @@ def _gfx_delta(romfs, op, base):
     return f'{op["pak"]}: {", ".join(op["entries"])} ' + ('rebuilt' if changed else 'already there')
 
 
+def _swf_move(body: bytes, depths, dx, dy):
+    """The SWF body (after the 8-byte header, uncompressed) with the top-level PlaceObject2 at depths moved."""
+    import struct
+    class R:
+        def __init__(s, b, pos): s.b = b; s.p = pos * 8
+        def u(s, n):
+            v = 0
+            for _ in range(n): v = (v << 1) | ((s.b[s.p >> 3] >> (7 - (s.p & 7))) & 1); s.p += 1
+            return v
+        def sg(s, n): v = s.u(n); return v - (1 << n) if n and v & (1 << (n - 1)) else v
+    def nbits(*vals):
+        n = 1
+        for v in vals:
+            while not (-(1 << (n - 1)) <= v < (1 << (n - 1))): n += 1
+        return n
+    def matrix(t, i):
+        r = R(t, i); sc = ro = None
+        if r.u(1): n = r.u(5); sc = (r.sg(n), r.sg(n))
+        if r.u(1): n = r.u(5); ro = (r.sg(n), r.sg(n))
+        n = r.u(5); tx, ty = r.sg(n) + dx, r.sg(n) + dy; end = (r.p + 7) >> 3
+        bits = []
+        def put(v, n): bits.extend((v >> (n - 1 - k)) & 1 for k in range(n))
+        for pair in (sc, ro):
+            put(1 if pair else 0, 1)
+            if pair: n = nbits(*pair); put(n, 5); put(pair[0] & ((1 << n) - 1), n); put(pair[1] & ((1 << n) - 1), n)
+        n = nbits(tx, ty); put(n, 5); put(tx & ((1 << n) - 1), n); put(ty & ((1 << n) - 1), n)
+        bits += [0] * (-len(bits) % 8)
+        return bytes(int(''.join(map(str, bits[k:k + 8])), 2) for k in range(0, len(bits), 8)), end
+    nb = body[0] >> 3; pos = (5 + 4 * nb + 7) // 8 + 4; out = bytearray(body[:pos]); moved = set()
+    while pos < len(body):
+        h = struct.unpack('<H', body[pos:pos + 2])[0]; code, L = h >> 6, h & 63; long_ = L == 63; p = pos + 2
+        if long_: L = struct.unpack('<I', body[p:p + 4])[0]; p += 4
+        t = body[p:p + L]; pos = p + L
+        if code == 26 and len(t) >= 3 and t[0] & 4 and struct.unpack('<H', t[1:3])[0] in depths:
+            i = 3 + (2 if t[0] & 2 else 0); m, end = matrix(t, i); t = t[:i] + m + t[end:]; moved.add(struct.unpack('<H', t[1:3])[0])
+        L2 = len(t)
+        out += struct.pack('<H', (code << 6) | 63) + struct.pack('<I', L2) if (long_ or L2 >= 63) else struct.pack('<H', (code << 6) | L2)
+        out += t
+        if code == 0: break
+    return bytes(out), moved
+
+
+def _gfx_move(romfs, op):
+    import struct, zlib
+    src, pak = romfs / op['src_pak'], romfs / op['pak']
+    for f in (src, pak):
+        if not f.is_file(): return f'{f.name}: not found'
+    with zipfile.ZipFile(src) as z:
+        info = next((i for i in z.infolist() if i.filename.replace('\\', '/').lower() == op['src_entry'].lower()), None)
+    if info is None: return f'[RED] {op["src_entry"]}: not in {op["src_pak"]}'
+    orig = _raw_read(src, info)
+    if orig[:3] not in (b'CFX', b'CWS'): return f'[RED] {op["src_entry"]}: not a compressed Flash file, left alone'
+    body, moved = _swf_move(zlib.decompress(orig[8:]), set(op['depths']), int(op['dx']), int(op['dy']))
+    if moved != set(op['depths']): return f'[RED] {op["src_entry"]}: depths {sorted(set(op["depths"]) - moved)} not found, left alone'
+    gfx = orig[:4] + struct.pack('<I', len(body) + 8) + zlib.compress(body, 9)
+    changed = _put_entries(pak, {e: gfx for e in op['entries']})
+    return f'{op["pak"]}: {", ".join(op["entries"])} ' + ('moved' if changed else 'already there')
+
+
 def _cfg(romfs, op):
     p = romfs / op['file']
     if not p.is_file(): return f'{op["file"]}: not found'
@@ -197,6 +261,7 @@ def apply_romfs(tid, romfs: Path):
             elif kind == 'pak_attr': r = _pak_attr(romfs, op)
             elif kind == 'pak_files': r = _pak_files(romfs, op, d)
             elif kind == 'gfx_delta': r = _gfx_delta(romfs, op, d)
+            elif kind == 'gfx_move': r = _gfx_move(romfs, op)
             elif kind in ('carry', 'pack_replace', 'pack_copy'): continue
             else: r = f'[RED] unknown operation {kind!r}'
         except Exception as e: r = f'[RED] {op.get("op")}: {e}'

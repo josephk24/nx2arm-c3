@@ -33,6 +33,24 @@
   "delta": "buttons.gfxdelta"
  },
  {
+  "op": "gfx_move",
+  "src_pak": "c3/libs.pak",
+  "src_entry": "Libs/UI/AllInOne_HUD_3D.gfx",
+  "pak": "patch/patch4.pak",
+  "entries": [
+   "Libs/UI/AllInOne_HUD_3D.gfx"
+  ],
+  "depths": [
+   400,
+   420,
+   394,
+   265,
+   212
+  ],
+  "dx": -5620,
+  "dy": -6400
+ },
+ {
   "op": "carry",
   "pak": "patch/patch4.pak"
  },
