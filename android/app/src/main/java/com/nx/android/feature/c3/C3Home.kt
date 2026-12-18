@@ -289,7 +289,7 @@ fun C3Home(
 
         if (gearOpen) {
             BackHandler { gearOpen = false }
-            C3Gear(ital, packDir) { gearOpen = false }
+            C3Gear(ital, packDir, onAdvanced = { gearOpen = false; onAdvanced() }) { gearOpen = false }   // (c3adv1) ADVANCED back: nx2Arm's own library, the other games (Crysis 1)
         }
     }
     }
@@ -332,7 +332,7 @@ fun C3Home(
 
 /** The gear: the in-game menu's four tabs, on the same settings.txt; a tap steps a row to its next value. */
 @Composable
-private fun C3Gear(ital: Boolean, packDir: File?, onClose: () -> Unit) {
+private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClose: () -> Unit) {
     fun t(en: String, itText: String) = if (ital) itText else en
     var tab by remember { mutableIntStateOf(0) }
     var ver by remember { mutableIntStateOf(0) }
@@ -394,6 +394,9 @@ private fun C3Gear(ital: Boolean, packDir: File?, onClose: () -> Unit) {
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).height(46.dp).border(1.5.dp, Color(0xFFFF4D4D)).clickable(onClick = onAdvanced), contentAlignment = Alignment.Center) {
+                    Text(t("ADVANCED (nx2Arm)", "AVANZATE (nx2Arm)"), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
                 Box(Modifier.weight(1f).height(46.dp).background(CYAN).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Text(t("CLOSE", "CHIUDI"), color = BG, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 }
