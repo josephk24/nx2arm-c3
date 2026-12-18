@@ -1885,8 +1885,14 @@ static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text
             for (const char *q = t; *q; q++) { ch[0] = *q; ov_fps_text(cb, 0, ch, tx, ty, kk); tx += ov_fps_len(ch, kk) + sp; }
         }
     } else {
-        float bx0 = x0 + H * 0.035f, bx1 = x1 - H * 0.035f, th = h * 0.40f, yc = h * 0.5f, hl = fmaxf(1.0f, H * 0.0012f); enum { N = 26 }; float step = (bx1 - bx0) / N;
-        for (int k = 0; k < N; k++) ov_block(cb, SP_MINT, bx0 + k * step, yc - th / 2, bx0 + (k + 1) * step - hl, yc + th / 2, (float)k < frac * N ? 0.60f : 0.15f);
+        // (c3barra1) the energy fills the whole tab from the left, no segments: lit up to frac, the rest dim (inside the frame, the cut corners followed row by row)
+        float in0 = lw * 2.0f, fx = x0 + in0 + (x1 - x0 - 2 * in0) * (frac < 0 ? 0 : frac > 1 ? 1 : frac);
+        float ya = in0, yb = h - cut, ye = h - in0;
+        if (fx > x0 + in0) ov_block(cb, SP_MINT, x0 + in0, ya, fminf(fx, x1 - in0), yb, 0.55f);
+        if (fx < x1 - in0) ov_block(cb, SP_MINT, fmaxf(fx, x0 + in0), ya, x1 - in0, yb, 0.12f);
+        for (float y = yb; y < ye; y += 1.0f) { float l = x0 + in0 + (y - yb), r = x1 - in0 - (y - yb); if (r <= l) break;
+            if (fx > l) ov_block(cb, SP_MINT, l, y, fminf(fx, r), y + 1.0f, 0.55f);
+            if (fx < r) ov_block(cb, SP_MINT, fmaxf(fx, l), y, r, y + 1.0f, 0.12f); }
     }
 }
 static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar3) the suit's energy beside the gear, in the theme icons' mint:
