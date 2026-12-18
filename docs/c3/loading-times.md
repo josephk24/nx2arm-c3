@@ -38,3 +38,5 @@ Status: **fixed for the main cause: 30.2 s -> 19.8 s** (log 005722, 2026-12-18; 
 - **Log 005722 (phone charged, 8 cores, patch-c3x18 + patch-c3carica2): 19.8 s** for the same 938 MB, one load. The thread that prepares the level's graphics reads 126-148 MB/s in place of 50-58 and is done in
   about 7 s in place of 15. No crash, and still no shadow call stack a minute on.
 - What is left: that thread still works mostly at `main+0x123af00` (the game's own unpacking, presumably); the main thread 45.8% in a libc sleep or wait, 13.6% reading the clock. Not looked into. Whether play gained CPU time is not measured.
+- patch-c3carica3 (2026-12-18): `[c3load]` no longer keeps threads on the fastest cores (it changed nothing) and says, for each second, where the main thread and the busiest other one were and which of the
+  game's functions called them there: to tell waiting from work in the 19.8 s left. Seconds 15-16 of log 005722 are one busy main thread without a read, 4 and 18-19 almost no work at all.
