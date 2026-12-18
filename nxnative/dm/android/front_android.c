@@ -2300,7 +2300,7 @@ static void touch_event(const struct dm_front_input *in) {
             if (zr_prev && !zr && g_zl_latched && on && dm_c3_sw(C3SW_BOW) && dm_c3_bow_now && dm_c3_bow_now() == 1) { pthread_t t; if (!pthread_create(&t, NULL, c3_bow_aimoff, NULL)) pthread_detach(t); }
             zr_prev = zr;
         }
-        btn = (btn & ~(uint64_t)DM_BTN_ZL) | (g_zl_latched ? (uint64_t)DM_BTN_ZL : 0); }
+        btn = (btn & ~(uint64_t)DM_BTN_ZL) | ((g_zl_latched || zr_hold()) ? (uint64_t)DM_BTN_ZL : 0); }   // (c3zrsw3) the aim held by sliding out of the ring is not dropped by the switch's own state
     if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u) btn &= ~(uint64_t)DM_BTN_ZL;   // (c3wmzl1) − with the aim held (not the switch): the aim let go, else the game opens the suit menu
     {   // (patch-c3act1) the action buttons are not the game's: out of btn, played on their touch
         static uint64_t prev_mac; uint64_t mac = btn & DM_C3_MACROS, md = mac & ~prev_mac; prev_mac = mac; btn &= ~(uint64_t)(DM_C3_MACROS | DM_C3_BTN_USE);
