@@ -1049,7 +1049,7 @@ static void menu_opacity(int v) {   // the slider: a new value is drawn at once 
     v = v < OV_OPACITY_MIN ? OV_OPACITY_MIN : v > OV_OPACITY_MAX ? OV_OPACITY_MAX : v;
     if (atomic_exchange(&g_set_opacity, v) != v) { dm_haptics_android_tap(); dm_overlay_redraw(); }
 }
-static void menu_tab(int t) { t = (t % OVM_TABS + OVM_TABS) % OVM_TABS; if (atomic_exchange(&g_menu_tab, t) != t) { atomic_store(&g_menu_scroll, 0); dm_haptics_android_tap(); } dm_overlay_redraw(); }
+static void menu_tab(int t) { int n = ovm_tabs(); t = (t % n + n) % n; if (atomic_exchange(&g_menu_tab, t) != t) { atomic_store(&g_menu_scroll, 0); dm_haptics_android_tap(); } dm_overlay_redraw(); }
 static void menu_set_fg_choice(int choice) {
     if (choice < 0) return;
     int target = choice ? 0 : 60;
@@ -1861,7 +1861,7 @@ int dm_c3_r3left(float W, float H, float out[3]) {   // (c3giro1) the bow's R3 k
     for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_STICK_L) { float b[4]; ov_box(&OV_CTLS[i], W, H, b); out[0] = b[0] + dx * b[2]; out[1] = b[1] + dy * b[2]; out[2] = b[2] * 0.36f; return 1; }
     return 0;
 }
-int dm_c3_jcswipe_on(void) { return c3_jcswipe() && atomic_load(&g_cset) == 0; }   // (c3giro1) gfx_vk_present.c draws the jump button as arrows
+int dm_c3_jcswipe_on(void) { return dm_is_c3() && c3_jcswipe() && atomic_load(&g_cset) == 0; }   // (c3giro1) gfx_vk_present.c draws the jump button as arrows
 static int g_c3_zltog = -1, g_c3_dtap = -1, g_jump_id = -1; static int64_t g_dt_down[32], g_tap_up_t; static float g_tap_x, g_tap_y;
 static int c3_opt(int *v, const char *name) { if (*v < 0) { const char *e = getenv(name); *v = e && atoi(e) ? 1 : 0; if (*v) LOG("[c3] %s on", name); } return *v; }
 // patch-c3hint6 (NxBridge): when the game asks to HOLD a button (raccogli un'arma, salta il filmato) a tap holds it for DM_C3_HOLD_MS (default 1500):

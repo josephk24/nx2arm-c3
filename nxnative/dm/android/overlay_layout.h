@@ -290,8 +290,11 @@ enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_STRE
             // OVM_PAD: a controller's face buttons by their position or by their label (front_android.c pad_labels)
 #ifdef DM_LINUX
 #define OVM_TABS 5   // (ov_menu_item takes the tab modulo it)
+static inline int ovm_tabs(void) { return OVM_TABS; }
 #else
 #define OVM_TABS 4   // nx2arm-c3: Gioco, Grafica, Crysis, HUD (the Tests tab is gone: the settings.txt tst_ rows still apply)
+int dm_is_c3(void);   // c3_game.c
+static inline int ovm_tabs(void) { return dm_is_c3() ? OVM_TABS : 2; }   // (2026-12-18) the CRYSIS and HUD tabs in Crysis 3's runtime only
 #endif
 #define OVM_PER_TAB 11   // (a tab's rows: as many for every tab, the panel keeps its size; Audio output sits with the gamepad's settings)
 #ifdef DM_LINUX
@@ -362,7 +365,7 @@ static inline int fpso_step(int o, int item) {   // the options after a press on
 int dm_menu_audio_available(void);
 int dm_menu_lossless_import_available(void);
 static inline int ov_menu_item(int tab, int row) {
-    int item = row == 0 ? OVM_TAB : row == OVM_ROWS - 1 ? OVM_RESUME : row > 0 && row < OVM_ROWS - 1 ? OVM_TAB_ITEMS[(tab % OVM_TABS + OVM_TABS) % OVM_TABS][row - 1] : -1;
+    int item = row == 0 ? OVM_TAB : row == OVM_ROWS - 1 ? OVM_RESUME : row > 0 && row < OVM_ROWS - 1 ? OVM_TAB_ITEMS[(tab % ovm_tabs() + ovm_tabs()) % ovm_tabs()][row - 1] : -1;
     if (item == OVM_FG_IMPORT && !dm_menu_lossless_import_available()) return -1;
     return item == OVM_AUDIO && !dm_menu_audio_available() ? -1 : item;
 }
@@ -441,7 +444,7 @@ static inline int ov_menu_scroll_drag(int tab, int start, float delta_rows) {
     int value = start + (int)lroundf(delta_rows * OVM_SCROLL_UNITS), limit = ov_menu_scroll_limit(tab) * OVM_SCROLL_UNITS;
     return value < 0 ? 0 : value > limit ? limit : value;
 }
-static inline int ov_menu_tab_at(float x, const float p[4]) { float r[4]; ov_menu_rowrect(p, 0, r); int t = (int)((x - r[0]) / (r[2] / OVM_TABS)); return t < 0 ? 0 : t >= OVM_TABS ? OVM_TABS - 1 : t; }
+static inline int ov_menu_tab_at(float x, const float p[4]) { float r[4]; ov_menu_rowrect(p, 0, r); int n = ovm_tabs(), t = (int)((x - r[0]) / (r[2] / n)); return t < 0 ? 0 : t >= n ? n - 1 : t; }
 static inline int ov_menu_fg_choice(int item) { return item == OVM_FG_TARGET; }
 static inline float ov_menu_fg_choice_width(const float row[4]) { return row[2] * 0.30f; }
 static inline int ov_menu_fg_choice_at(float x, const float panel[4], float index) {

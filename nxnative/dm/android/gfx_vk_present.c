@@ -893,17 +893,17 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
         if (it < 0) continue;
         if (row == sel) cv_rrect(target, r[0], r[1] + rh * 0.08f, r[0] + rw, r[1] + rh * 0.92f, rh * 0.14f, C_HI);
         if (it == OVM_TAB) {   // the tabs: a segmented bar, the open one filled
-            float th = rh * 0.70f, tw = rw / OVM_TABS, tg = rh * 0.12f;   // nx2arm-c3: one box per tab, the open one cyan
+            int OVM_TABS_N = ovm_tabs(); float th = rh * 0.70f, tw = rw / OVM_TABS_N, tg = rh * 0.12f;   // nx2arm-c3: one box per tab, the open one cyan
             static const uint8_t TB[4] = {40, 52, 62, 255}, TBO[4] = {0, 110, 135, 255};
-            for (int k = 0; k < OVM_TABS; k++) {
-                float a0 = r[0] + k * tw + (k ? tg / 2 : 0), a1 = r[0] + (k + 1) * tw - (k < OVM_TABS - 1 ? tg / 2 : 0);
+            for (int k = 0; k < OVM_TABS_N; k++) {
+                float a0 = r[0] + k * tw + (k ? tg / 2 : 0), a1 = r[0] + (k + 1) * tw - (k < OVM_TABS_N - 1 ? tg / 2 : 0);
                 cv_rrect(target, a0, cy - th / 2, a1, cy + th / 2, th * 0.18f, k == tab ? C_ACCENT : C_LINE);
                 cv_rrect(target, a0 + 2, cy - th / 2 + 2, a1 - 2, cy + th / 2 - 2, th * 0.16f, k == tab ? TBO : TB);
             }
             int ts = is;
-            for (int k = 0; k < OVM_TABS; k++)
+            for (int k = 0; k < OVM_TABS_N; k++)
                 while (ts > 1 && cv_text_w(OVM_TAB_NAMES[k], ts) > tw - sh) ts--;
-            for (int k = 0; k < OVM_TABS; k++) cv_text(target, r[0] + k * tw + (tw - cv_text_w(OVM_TAB_NAMES[k], ts)) / 2, cy, OVM_TAB_NAMES[k], ts, k == tab ? C_WHITE : C_DIM);
+            for (int k = 0; k < OVM_TABS_N; k++) cv_text(target, r[0] + k * tw + (tw - cv_text_w(OVM_TAB_NAMES[k], ts)) / 2, cy, OVM_TAB_NAMES[k], ts, k == tab ? C_WHITE : C_DIM);
             cv_rrect(target, r[0], r[1] + rh - 1, r[0] + rw, r[1] + rh, 0.5f, C_LINE);
             continue;
         }
@@ -1321,7 +1321,7 @@ static int ov_c3_own(const ov_ctl *c);   // (c3giro1, below)
 // (c3giro4) the explosives key (the d-pad's Right: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (half JAW, half detonator, coloured) is queued here
 // and drawn once the procedural texture is bound again (ov_c3_expl_icons). DM_C3_EXPL_ICON=0: the theme's own icon
 static float g_xq[8][4]; static int g_xn;
-static int ov_c3_isexpl(const ov_ctl *c) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_EXPL_ICON"); on = !(e && !strcmp(e, "0")); } return on && c->kind == OV_BUTTON && c->btn == DM_BTN_RIGHT; }   // (c3giro5: Right selects the explosives, Left the fire mode)
+static int ov_c3_isexpl(const ov_ctl *c) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_EXPL_ICON"); on = !(e && !strcmp(e, "0")); } return on && dm_is_c3() && c->kind == OV_BUTTON && c->btn == DM_BTN_RIGHT; }   // (c3giro5: Right selects the explosives, Left the fire mode)
 static void ov_c3_expl_q(float x, float y, float d, float a) { if (g_xn < 8) { g_xq[g_xn][0] = x; g_xq[g_xn][1] = y; g_xq[g_xn][2] = d; g_xq[g_xn][3] = a; g_xn++; } }
 static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off) A/B/X/Y in the weapon customisation menu (set 2): coloured hexagons
     static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
@@ -1521,8 +1521,9 @@ static void ov_c3_wmhex_under(VkCommandBuffer cb, const ov_theme *t) {   // (c3w
 uint32_t dm_c3_hint_mask(void) __attribute__((weak));
 int dm_c3_jcswipe_on(void) __attribute__((weak)), dm_c3_r3left(float, float, float *) __attribute__((weak)); void dm_c3_ammo_name(char *, int) __attribute__((weak));
 static int ov_c3_envon(const char *n, int *v) { if (*v < 0) { const char *e = getenv(n); *v = !(e && !strcmp(e, "0")); } return *v; }
+int dm_is_c3(void);   // c3_game.c: Crysis 3's runtime
 static int ov_c3_own(const ov_ctl *c) {   // 1: this key is drawn by ov_c3_own_under, not by the theme
-    if (g_c3_drawedit || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u) return 0;
+    if (!dm_is_c3() || g_c3_drawedit || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u) return 0;
     static int cd = -1, ja = -1, fi = -1;
     if (c->btn == DM_BTN_R) return ov_c3_envon("DM_C3_CLOAK_DOT", &cd);
     if (c->btn == DM_BTN_B) return ov_c3_envon("DM_C3_JUMP_ARROWS", &ja) && dm_c3_jcswipe_on && dm_c3_jcswipe_on();
