@@ -1969,6 +1969,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
         float glow = 0; if (ask_t && nowns - ask_t < 8000000000LL) { double tt = (double)nowns / 1e9; glow = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307)); if (glow < 0.02f) glow = 0; }
         { int dm_c3_hub(int *item) __attribute__((weak)); int it; if (dm_c3_hub && dm_c3_hub(&it) == 2) { ov_c3_tab(cb, W, H, 0, -1, glow); } else   // (c3tabrow1) the row open in the tab: the frame only, the icons over it
         ov_c3_tab(cb, W, H, en > 100 ? 1.f : en / 100.f, en >= 99 && su != 2, glow); } } }   // (c3tab1) the tab: CRYSIS 3 when full, else the bar
+    else if (en >= 0 && dm_c3_top && (dm_c3_top() == 1 || dm_c3_top() == 2)) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);   // (c3menu5) Bars: the energy alone, on the right, the health bar's twin
     else if (en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
     else if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
     {   // ammo under the centre, red when the clip is nearly empty
