@@ -1959,7 +1959,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     }
     int hp = dm_c3_hp(), en = dm_c3_energy ? dm_c3_energy() : -1, su = dm_c3_suit ? dm_c3_suit() : -1;
     static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
-    if ((hpon || (dm_c3_top && dm_c3_top() == 2)) && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
+    if ((hpon || (dm_c3_top && (dm_c3_top() == 2 || dm_c3_top() == 3))) && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
     int fl2 = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1;   // (c3menu1: live)
     if (en < 0 && dm_c3_ctx_mask() == ~0u) en = 100;   // (c3giro1) not known yet (the game sends it at its first change): full, the tab shows at once
     if (dm_c3_tab_on && dm_c3_tab_on()) { if (en >= 0) {
