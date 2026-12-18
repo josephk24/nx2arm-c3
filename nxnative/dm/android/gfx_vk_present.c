@@ -1747,6 +1747,30 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
     { int dm_c3_wheel_show(void) __attribute__((weak)); if (open && dm_c3_wheel_show && !dm_c3_wheel_show()) open = 0; }   // (patch-c3swipe1) a quick swipe: the wheel stays shut on screen
     const ov_tsprite *bg = NULL, *ring = NULL; for (int j = 0; j < t->n; j++) { if (t->sp[j].ctl == OV_N + 11) bg = &t->sp[j]; else if (t->sp[j].ctl == OV_N + 12) ring = &t->sp[j]; }
     float W = (float)g_sext.width, H = (float)g_sext.height;
+    // (c3croce1) a cross, after Crysis 2's powers: the actions always shown, small and coloured round the wheel's button; the finger down, they spread out and grow
+    // in 0.12 s (no dark disc), the one the finger points at bigger and ringed; DM_C3_CROSS=0: the old wheel (a disc, only the chosen one lit, the last action at the corner)
+    static int cross = -1; if (cross < 0) { const char *e = getenv("DM_C3_CROSS"); cross = !(e && !strcmp(e, "0")); }
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double tt = (double)ts.tv_sec + ts.tv_nsec / 1e9;
+    float pz = 0.5f - 0.5f * cosf((float)(fmod(tt, 1.2) / 1.2 * 6.283185307));   // the asked one's pulse, 0 → 1 → 0 every 1.2 s
+    uint32_t dm_c3_hint_mask(void); uint32_t hm = dm_c3_hint_mask();
+    if (cross) {
+        static double t_open; static int was_open; if (open && !was_open) t_open = tt; was_open = open;
+        float k = open ? fminf(1.f, (float)((tt - t_open) / 0.12)) : 0.f; k = k * (2.f - k);   // eased out
+        float b[4]; ov_box(wc, W, H, b); float half = fmaxf(b[2], b[3]), D0 = 0.62f * half, R0 = half + 0.62f * D0, g[4]; ov_c3_wheel_geom(wc, W, H, g);
+        float cx = b[0] + (g[0] - b[0]) * k, cy = b[1] + (g[1] - b[1]) * k, R = R0 + (g[2] - R0) * k, D = D0 + (g[3] - D0) * k, al = open ? 1.f : fminf(1.f, op + 0.3f);
+        for (int i = 0; i < n; i++) {
+            if (ci[i] < 0) continue;
+            float a = ov_c3_wheel_angle(i, n), x = cx + cosf(a) * R, y = cy + sinf(a) * R; int s2 = open && i == sel;
+            uint32_t ask = (uint32_t)L[ci[i]].btn & 0xffffu;
+            if (s2) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.55f, 1.f);
+            else if (ask & hm) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.4f, 0.25f + 0.75f * pz);
+            ov_c3_wheel_look(cb, t, ci[i], 1, 0, x, y, D * (s2 ? 1.2f : 1.f), al);   // every one in its lit (coloured) look
+        }
+        if (!open) return;
+        g[0] = cx; g[1] = cy; g[2] = R; g[3] = D;
+        g_c3w_open = 1; g_c3w_sel = sel; for (int q = 0; q < 4; q++) g_c3w_g[q] = g[q];
+        return;
+    }
     if (!open) {   // the last action, small, at the button's lower right corner, on a bit of the dark disc
         int in = 0; for (int i = 0; i < n; i++) if (ci[i] >= 0 && ci[i] == last) in = 1;
         if (last < 0 || last >= OV_N || !in) return;
@@ -1757,9 +1781,6 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
     }
     float g[4]; ov_c3_wheel_geom(wc, W, H, g);
     ov_c3_wheel_disc(cb, t, bg, g[0], g[1], 2 * ov_c3_wheel_outer(g), 0.93f);
-    uint32_t dm_c3_hint_mask(void); uint32_t hm = dm_c3_hint_mask();
-    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double tt = (double)ts.tv_sec + ts.tv_nsec / 1e9;
-    float pz = 0.5f - 0.5f * cosf((float)(fmod(tt, 1.2) / 1.2 * 6.283185307));   // the asked one's pulse, 0 → 1 → 0 every 1.2 s
     for (int i = 0; i < n; i++) {   // (patch-c3wsel1) the player's controls, clockwise from the top (wsel2: 6 places, an empty one shows nothing)
         if (ci[i] < 0) continue;
         float a = ov_c3_wheel_angle(i, n), x = g[0] + cosf(a) * g[2], y = g[1] + sinf(a) * g[2]; int s = i == sel;
