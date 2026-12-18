@@ -808,7 +808,7 @@ static const char *ovm_label(int it) {
     case OVM_C3_HUDSZ: return TR("Minimap size", "小地图大小");
     case OVM_C3_HUDPOS: return TR("Minimap place (experimental)", "小地图位置 (实验)");
     case OVM_C3_ACT: return TR("Actions", "动作");
-    case OVM_C3_HSTYLE: return TR("Centre HUD", "中央 HUD");
+    case OVM_C3_HSTYLE: return TR("Top HUD", "顶部 HUD");
     case OVM_C3_TABST: return TR("Top tab", "顶部标签");
     case OVM_C3_AMMO: return TR("Ammo in the centre", "中央弹药");
     case OVM_C3_CTL: return TR("Physical controller", "实体手柄");
@@ -843,8 +843,8 @@ static int ov_motion_cur(void) { const char *e = getenv("DM_MOTION"); return !(e
 static int ov_use_mode(void) { return !dm_c3_sw || !dm_c3_sw(C3SW_USEFIX) ? 0 : dm_c3_sw(C3SW_USEKEY) ? 3 : dm_c3_sw(C3SW_USERING) ? 2 : 1; }   // nx2arm-c3: pop-up, fixed hand, white circle, key
 int dm_hapt_on(void) __attribute__((weak)), dm_c3_slow_level(void) __attribute__((weak));   // nx2arm-c3: front_android.c
 int dm_c3_mapkey(void) __attribute__((weak)), dm_c3_hudsz_idx(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));   // nx2arm-c3 (c3hud1): front_android.c
-int dm_c3_act(void) __attribute__((weak)), dm_c3_hstyle(void) __attribute__((weak)), dm_c3_tabst(void) __attribute__((weak)), dm_c3_ammo_on(void) __attribute__((weak)), dm_c3_ctl_mode(void) __attribute__((weak)), dm_c3_cloakst(void) __attribute__((weak));   // nx2arm-c3 (c3menu1): front_android.c, the menu style rows (live)
-static int ov_val_n(int it) { return it == OVM_C3_CLOAKST ? 3 : it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
+int dm_c3_act(void) __attribute__((weak)), dm_c3_hstyle(void) __attribute__((weak)), dm_c3_tabst(void) __attribute__((weak)), dm_c3_ammo_on(void) __attribute__((weak)), dm_c3_ctl_mode(void) __attribute__((weak)), dm_c3_cloakst(void) __attribute__((weak)), dm_c3_top(void) __attribute__((weak));   // nx2arm-c3 (c3menu1): front_android.c, the menu style rows (live)
+static int ov_val_n(int it) { return it == OVM_C3_HSTYLE ? 5 : it == OVM_C3_CLOAKST ? 3 : it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_PIN) return v == 1 ? "40" : v == 2 ? "60" : "30";
     if (it == OVM_C3_MAPKEY) return v == 1 ? TR("Cloak", "隐身") : v == 2 ? TR("None", "无") : TR("Visor", "夜视");
@@ -852,7 +852,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Original", "原始") : TR("High", "高");
     if (it == OVM_C3_CLOAKST) return v == 1 ? TR("Circle", "圆圈") : v == 2 ? TR("Classic", "经典") : TR("Eye", "眼睛");   // (c3menu2)
     if (it == OVM_C3_ACT) return v ? TR("Wheel", "轮盘") : TR("Cross", "十字");   // (c3menu1)
-    if (it == OVM_C3_HSTYLE) return v == 1 ? TR("Arcs", "弧形") : v == 2 ? TR("Off", "关") : TR("Flat", "平直");
+    if (it == OVM_C3_HSTYLE) return v == 1 ? TR("Bars", "条") : v == 2 ? TR("Bars + health", "条 + 生命") : v == 3 ? TR("Arcs", "弧形") : v == 4 ? TR("Off", "关") : TR("Tab", "标签");   // (c3menu3)
     if (it == OVM_C3_TABST) return v ? TR("Gear", "齿轮") : "CRYSIS 3";
     if (it == OVM_C3_AMMO) return v ? TR("No", "否") : TR("Yes", "是");
     if (it == OVM_C3_CTL) return v == 1 ? TR("Yes", "是") : v == 2 ? TR("No", "否") : TR("Automatic", "自动");
@@ -860,7 +860,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_USE) return v ? TR("Fixed", "固定") : TR("Pop-up", "弹出");   // (c3use2026-12-18) two only   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
-static int ov_val_cur(int it, int o) { return it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_act ? dm_c3_act() : 0) : it == OVM_C3_HSTYLE ? (dm_c3_hstyle ? dm_c3_hstyle() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
+static int ov_val_cur(int it, int o) { return it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_act ? dm_c3_act() : 0) : it == OVM_C3_HSTYLE ? (dm_c3_top ? dm_c3_top() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
 static float ov_val_w(int it, int is) {   // the widest value's width
     float w = 0; for (int v = 0; v < ov_val_n(it); v++) w = fmaxf(w, cv_text_w(ov_val_name(it, v), is)); return w;
 }
@@ -1330,6 +1330,7 @@ static int g_c3_drawedit;   // (patch-c3sep2) ov_render: the layout editor is op
 int dm_c3_ctx_set(void) __attribute__((weak));   // (loader.c: 2 = the weapon customisation menu)
 static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L);   // (c3wmhex1)
 static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float lw, float a);   // (c3giro1, below)
+static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, int bow);   // (c3menu3, below)
 static int ov_c3_own(const ov_ctl *c);   // (c3giro1, below)
 // (c3giro4) the explosives key (the d-pad's Right: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (half JAW, half detonator, coloured) is queued here
 // and drawn once the procedural texture is bound again (ov_c3_expl_icons). DM_C3_EXPL_ICON=0: the theme's own icon
@@ -1957,7 +1958,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     }
     int hp = dm_c3_hp(), en = dm_c3_energy ? dm_c3_energy() : -1, su = dm_c3_suit ? dm_c3_suit() : -1;
     static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
-    if (hpon && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
+    if ((hpon || (dm_c3_top && dm_c3_top() == 2)) && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
     int fl2 = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1;   // (c3menu1: live)
     if (en < 0 && dm_c3_ctx_mask() == ~0u) en = 100;   // (c3giro1) not known yet (the game sends it at its first change): full, the tab shows at once
     if (dm_c3_tab_on && dm_c3_tab_on()) { if (en >= 0) {
@@ -1978,14 +1979,23 @@ static void ov_c3_hud(VkCommandBuffer cb) {
             static int seg = -1; if (seg < 0) { const char *e = getenv("DM_C3_HUD_SEG"); seg = !(e && !atoi(e)); }   // (c3giro8) segment digits; DM_C3_HUD_SEG=0: the counter's font and bullets as before
             char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
             int nb = ov_c3_ammo_bullets(nm), low = (sz > 0 && cl * 4 <= sz) || rs <= 0;
+            { static char was[48]; if (strcmp(was, nm)) { snprintf(was, sizeof was, "%s", nm); VKLOG("[c3wpn] the weapon's ammo is now '%s'", nm); } }   // (c3menu3) to learn the names for the icons
             if (seg) {
                 char a[16], b2[24]; float h = H * 0.036f, ty = ytip + H * 0.010f;
                 if (sz > 0) { snprintf(a, sizeof a, "%d", cl); snprintf(b2, sizeof b2, " / %d", rs); } else { a[0] = 0; snprintf(b2, sizeof b2, "%d", rs); }
                 float wa = ov_c3_seg(cb, 0, 0, 0, h, a, 0), wb = ov_c3_seg(cb, 0, 0, 0, h, b2, 0), x = cx - (wa + wb) / 2;
+                int top = dm_c3_top ? dm_c3_top() : 0, bow = strstr(nm, "Arrow") != NULL;   // (c3menu3) Bars: the weapon's icon and the counter left of the gear; Bars + health: under the health bar
+                if (top == 1 || top == 2) {
+                    float iw = h * 2.4f, ix;
+                    if (top == 1) { x = cx - W * 0.045f - (wa + wb); ty = ytop + H * 0.008f - h * 0.5f; ix = x - iw - h * 0.3f; }
+                    else { ix = cx - W * 0.255f; x = ix + iw + h * 0.3f; ty = ytop + H * 0.016f + H * 0.014f; }
+                    ov_c3_wicon(cb, ix, ty, iw, h, bow);
+                }
+                float bcx = x + (wa + wb) / 2;
                 if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
                 ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
                 float by = ty + h + H * 0.012f, lw = fmaxf(1.5f, h * 0.07f);
-                for (int k = 0; k < nb; k++) { float bx = cx + (k - (nb - 1) / 2.f) * H * 0.014f; ov_c3_line(cb, SP_MINT, bx, by, bx, by + H * 0.016f, lw, 1.f); }
+                for (int k = 0; k < nb; k++) { float bx = bcx + (k - (nb - 1) / 2.f) * H * 0.014f; ov_c3_line(cb, SP_MINT, bx, by, bx, by + H * 0.016f, lw, 1.f); }
             } else {
             char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
             float kk = H * 0.034f / (float)g_ov.gl, w = ov_fps_len(t, kk), x = cx - w / 2, ty = ytip + H * 0.012f;
@@ -2004,6 +2014,22 @@ static void ov_c3_hud(VkCommandBuffer cb) {
             }
         }
     }
+}
+static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, int bow) {   // (c3menu3) the weapon's icon, in lines, in the box x, y, w x h: a bow, else a rifle
+    float lw = fmaxf(2.f, h * 0.09f), my = y + h * 0.5f;
+    if (bow) {   // a bow standing up: the limbs (a flat arc) and the string
+        float cx2 = x + w * 0.55f, r = h * 0.55f; enum { NB = 8 };
+        for (int q = 0; q < NB; q++) { float a0 = -1.2f + 2.4f * q / NB, a1 = -1.2f + 2.4f * (q + 1) / NB;
+            ov_c3_line(cb, SP_MINT, cx2 - r * 0.6f * cosf(a0), my + r * sinf(a0), cx2 - r * 0.6f * cosf(a1), my + r * sinf(a1), lw, 1.f); }
+        ov_c3_line(cb, SP_MINT, cx2 - r * 0.6f * cosf(-1.2f), my + r * sinf(-1.2f), cx2 - r * 0.6f * cosf(1.2f), my + r * sinf(1.2f), lw * 0.6f, 0.9f);
+        ov_c3_line(cb, SP_MINT, x + w * 0.05f, my, x + w * 0.95f, my, lw * 0.8f, 0.9f);   // the arrow
+        return;
+    }
+    ov_c3_line(cb, SP_MINT, x + w * 0.22f, my - h * 0.12f, x + w * 0.80f, my - h * 0.12f, lw * 1.6f, 1.f);   // the body
+    ov_c3_line(cb, SP_MINT, x + w * 0.80f, my - h * 0.10f, x + w, my - h * 0.10f, lw * 0.8f, 1.f);   // the barrel
+    ov_c3_line(cb, SP_MINT, x + w * 0.22f, my - h * 0.12f, x, my + h * 0.20f, lw * 1.6f, 1.f);   // the stock
+    ov_c3_line(cb, SP_MINT, x + w * 0.42f, my - h * 0.05f, x + w * 0.38f, my + h * 0.35f, lw * 1.2f, 1.f);   // the grip
+    ov_c3_line(cb, SP_MINT, x + w * 0.56f, my - h * 0.05f, x + w * 0.58f, my + h * 0.38f, lw * 1.2f, 1.f);   // the clip
 }
 static void ov_c3_swipe_arrows(VkCommandBuffer cb) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SWIPE_ARROWS"); on = !(e && !strcmp(e, "0")); }

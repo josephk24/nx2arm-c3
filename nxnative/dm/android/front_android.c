@@ -158,8 +158,9 @@ int dm_c3_hudpos(void) { return atomic_load(&g_c3hpos); }
 static _Atomic int g_c3act = -1, g_c3hst = -1, g_c3tabst = -1, g_c3ammo = -1, g_c3ctl = -1, g_c3clk = -1; static _Atomic int g_pads;
 static int envoff(const char *k) { const char *e = getenv(k); return e && !strcmp(e, "0"); }
 int dm_c3_act(void) { int v = atomic_load(&g_c3act); if (v < 0) { v = envoff("DM_C3_CROSS"); atomic_store(&g_c3act, v); } return v; }   // 0 the cross, 1 the old wheel
-int dm_c3_hstyle(void) { int v = atomic_load(&g_c3hst); if (v < 0) { v = envoff("DM_C3_HUD") ? 2 : envoff("DM_C3_HUD_FLAT") ? 1 : 0; atomic_store(&g_c3hst, v); } return v; }   // 0 flat, 1 arcs, 2 off
-int dm_c3_tabst(void) { int v = atomic_load(&g_c3tabst); if (v < 0) { v = envoff("DM_C3_TAB"); atomic_store(&g_c3tabst, v); } return v; }   // 0 the CRYSIS 3 tab, 1 the gear
+int dm_c3_top(void) { int v = atomic_load(&g_c3hst); if (v < 0) { v = envoff("DM_C3_HUD") ? 4 : envoff("DM_C3_HUD_FLAT") ? 3 : envoff("DM_C3_TAB") ? 1 : 0; atomic_store(&g_c3hst, v); } return v; }   // (c3menu3) the Top HUD row: 0 the tab, 1 bars, 2 bars + health, 3 arcs, 4 off
+int dm_c3_hstyle(void) { int v = dm_c3_top(); return v <= 2 ? 0 : v == 3 ? 1 : 2; }   // 0 flat, 1 arcs, 2 off
+int dm_c3_tabst(void) { return dm_c3_top() == 0 ? 0 : 1; }   // 0 the CRYSIS 3 tab, 1 the gear
 int dm_c3_ammo_on(void) { int v = atomic_load(&g_c3ammo); if (v < 0) { v = envoff("DM_C3_HUD_AMMO"); atomic_store(&g_c3ammo, v); } return !v; }
 int dm_c3_cloakst(void) { int v = atomic_load(&g_c3clk); if (v < 0) { v = envoff("DM_C3_CLOAK_DOT") ? 2 : 0; atomic_store(&g_c3clk, v); } return v; }   // (c3menu2) the cloak key: 0 a crossed eye, 1 the small circle, 2 the theme's icon
 int dm_c3_ctl_mode(void) { int v = atomic_load(&g_c3ctl); return v < 0 ? 0 : v; }   // 0 automatic, 1 yes, 2 no
@@ -283,8 +284,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
         else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) atomic_store(&g_c3hpos, v >= 1 ? 1 : 0);
         else if (sscanf(line, "c3act=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3act, v);   // (c3menu1)
-        else if (sscanf(line, "c3hst=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3hst, v);
-        else if (sscanf(line, "c3tabst=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3tabst, v);
+        else if (sscanf(line, "c3top=%d", &v) == 1 && v >= 0 && v < 5) atomic_store(&g_c3hst, v);   // (c3menu3: the Top HUD row; c3menu1's c3hst / c3tabst are not read)
         else if (sscanf(line, "c3ammo=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ammo, v);
         else if (sscanf(line, "c3ctl=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3ctl, v);
         else if (sscanf(line, "c3clk=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3clk, v);   // (c3menu2)   // (c3hud3: 0 high, 1 the game's own; the older middle / low / original read as the game's own)
@@ -352,7 +352,7 @@ static void settings_save(void) {
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
     fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos));
     { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
-      if (a >= 0) fprintf(f, "c3act=%d\n", a); if (h >= 0) fprintf(f, "c3hst=%d\n", h); if (t >= 0) fprintf(f, "c3tabst=%d\n", t); if (m >= 0) fprintf(f, "c3ammo=%d\n", m); if (c >= 0) fprintf(f, "c3ctl=%d\n", c); if (atomic_load(&g_c3clk) >= 0) fprintf(f, "c3clk=%d\n", atomic_load(&g_c3clk)); }   // nx2arm-c3 (c3hud1)
+      if (a >= 0) fprintf(f, "c3act=%d\n", a); if (h >= 0) fprintf(f, "c3top=%d\n", h); (void)t; if (m >= 0) fprintf(f, "c3ammo=%d\n", m); if (c >= 0) fprintf(f, "c3ctl=%d\n", c); if (atomic_load(&g_c3clk) >= 0) fprintf(f, "c3clk=%d\n", atomic_load(&g_c3clk)); }   // nx2arm-c3 (c3hud1)
     // (nx2arm-c3: the Tests rows tst_ are no longer written: env.txt decides)
     fprintf(f, "framegen=%d\nframegen_target=%d\n", atomic_load(&g_set_framegen), atomic_load(&g_set_fg_target));
     fprintf(f, "wheel=");   // (patch-c3wsel1) the wheel's controls, clockwise from the top
@@ -1185,8 +1185,8 @@ static void menu_do(int item) {
     }
     else if (item == OVM_C3_ACT || item == OVM_C3_HSTYLE || item == OVM_C3_TABST || item == OVM_C3_AMMO || item == OVM_C3_CTL || item == OVM_C3_CLOAKST) {   // nx2arm-c3 (c3menu1): the style rows, live
         _Atomic int *a = item == OVM_C3_ACT ? &g_c3act : item == OVM_C3_HSTYLE ? &g_c3hst : item == OVM_C3_TABST ? &g_c3tabst : item == OVM_C3_AMMO ? &g_c3ammo : item == OVM_C3_CLOAKST ? &g_c3clk : &g_c3ctl;
-        int n = item == OVM_C3_HSTYLE || item == OVM_C3_CTL || item == OVM_C3_CLOAKST ? 3 : 2; (void)dm_c3_cloakst();
-        (void)dm_c3_act(); (void)dm_c3_hstyle(); (void)dm_c3_tabst(); (void)dm_c3_ammo_on(); if (atomic_load(&g_c3ctl) < 0) atomic_store(&g_c3ctl, 0);
+        int n = item == OVM_C3_HSTYLE ? 5 : item == OVM_C3_CTL || item == OVM_C3_CLOAKST ? 3 : 2; (void)dm_c3_cloakst();
+        (void)dm_c3_act(); (void)dm_c3_top(); (void)dm_c3_ammo_on(); if (atomic_load(&g_c3ctl) < 0) atomic_store(&g_c3ctl, 0);
         atomic_store(a, (atomic_load(a) + 1) % n);
         if (item == OVM_C3_CTL) atomic_store(&g_overlay, !dm_c3_ctl_on());   // the touch gamepad goes with a controller, back without
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
