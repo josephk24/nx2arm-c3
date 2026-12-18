@@ -2049,7 +2049,7 @@ static void ov_c3_hub_draw(VkCommandBuffer cb, const ov_theme *t) {
     // (patch-c3hub3) asked for + or −: the gear blinks 8 s (the game asks once; the hint lasts 4 s), two rings, the outer one growing, fully on and off every 0.6 s
     static int64_t ask_t; int64_t nowns = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; static uint32_t was;
     if (hm && !was) ask_t = nowns; was = hm;
-    int blink = st != 2 && ask_t && nowns - ask_t < 8000000000LL;
+    int blink = st != 2 && ask_t && nowns - ask_t < 8000000000LL && !ov_c3_hub_in_tab();   // (c3tabrow5: in the tab only its frame blinks)
     if (st == 2 && !ov_c3_hub_in_tab()) ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.5f, 0.9f);   // (c3tabrow1: in the tab, no disc round the gear)
     else if (blink) { float bz = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307));
         ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.4f, 0.15f + 0.85f * bz);
@@ -2059,7 +2059,7 @@ static void ov_c3_hub_draw(VkCommandBuffer cb, const ov_theme *t) {
         int i = its[p]; float o[3]; ov_c3_hub_item(m, W, H, p, n, o); for (int k = 0; k < 3; k++) g_c3h_o[p][k] = o[k]; g_c3h_id[p] = i;
         int on = i == item;
         ov_c3_wheel_disc(cb, t, bg, o[0], o[1], o[2] * 1.35f, 0.9f);
-        if (C3H_ASK[i] & hm) ov_c3_wheel_disc(cb, t, ring, o[0], o[1], o[2] * 1.45f, 0.25f + 0.75f * pz);
+        if ((C3H_ASK[i] & hm) && !ov_c3_hub_in_tab()) ov_c3_wheel_disc(cb, t, ring, o[0], o[1], o[2] * 1.45f, 0.25f + 0.75f * pz);
         if (!ov_c3_hub_in_tab()) ov_c3_wheel_disc(cb, t, cap[on && cap[1] ? 1 : 0], o[0], o[1], o[2] * (on ? 1.1f : 1.f), 1.f);   // (c3tabrow3: in the tab, no square key cap)
         if (ci[i] >= 0 && i != 2) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == ci[i] && t->sp[j].state == OVT_IDLE) { ov_c3_wheel_disc(cb, t, &t->sp[j], o[0], o[1], o[2] * 0.78f, 1.f); break; }
     }
@@ -2144,8 +2144,8 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
     { int hit; if (th && menu < 0 && mode == 1 && ov_c3_hub_in_tab() && dm_c3_hub && dm_c3_hub(&hit) == 2) {   // (c3tabrow3) the open tab's ground, full, under its icons: the game's HUD (the ammo) does not show through
         if (tbound) { vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL); tbound = 0; }
         float r[4]; ov_c3_tab_rect_open(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f;
-        ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.94f);
-        for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.94f); } } }
+        ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.70f);
+        for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); } } }
     if (th && menu < 0 && mode == 1) {   // (patch-c3hub1) the gear's row, over everything
         if (!tbound) { vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL); tbound = 1; }
         ov_c3_hub_draw(cb, th);
