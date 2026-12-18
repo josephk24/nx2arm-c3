@@ -578,20 +578,6 @@ static int quad_indirect(uint64_t ind, int n, int stride, VkBuffer *ob, VkDevice
     *ob = g_qi.b; *oo = QI_DST; return 1;
 }
 static void draw(const p_draw *d) {
-    // nx2arm-c3: DM_VK_BIGQUAD_LOG=1: a quad grid of more than 65536 quads (Crysis Remastered: 81000, in its first outdoor scene; what it draws is not known yet) is traced in full the
-    // 1st, 300th and 1500th time: target, viewport, state, shaders, textures, uniform buffers, first vertices; and counted at every power of two
-    if (!g_bigq && !d->ind && d->prim == 7 && (uint32_t)d->count / 4 > 65536) {
-        static int on = -1; static unsigned n; if (on < 0) { const char *e = getenv("DM_VK_BIGQUAD_LOG"); on = e && atoi(e) > 0; }
-        if (on) { n++;
-            if (!(n & (n - 1))) VKLOG("[bigquad] %u so far (present %llu)", n, (unsigned long long)g_tex_frame);
-            if ((n == 1 || n == 300 || n == 1500) && S.sh[0]) {
-                int tp = g_x_tracepass, un = g_ubolog_n; uint64_t uk = g_ubolog_key;
-                VKLOG("[bigquad] #%u begins: present %llu, %d vertices from %d, %d instances; vs %016llx fs %016llx; viewport %.1f %.1f %.1f %.1f depth %.6g %.6g; cull %d front %d; depth test %d write %d func %d; discard %d; targets %d (has colour %d, depth aspect %#x)",
-                      n, (unsigned long long)g_tex_frame, (int)d->count, (int)d->first, (int)d->instances, (unsigned long long)S.sh[0]->key, (unsigned long long)(S.sh[1] ? S.sh[1]->key : 0),
-                      S.vp[0][0], S.vp[0][1], S.vp[0][2], S.vp[0][3], S.dnear, S.dfar, (int)S.poly.cull, (int)S.poly.front, (int)S.ds.dt, (int)S.ds.dw, (int)S.ds.df, (int)S.rast_discard, (int)S.ncol, (int)S.rt_has_col[0], (unsigned)S.daspect);
-                g_bigq = 1; g_ubolog_key = S.sh[0]->key; g_ubolog_n = 8; draw(d);
-                g_bigq = 0; g_ubolog_key = uk; g_ubolog_n = un; g_x_tracepass = tp; g_tracing = 0;
-                VKLOG("[bigquad] #%u ends: pass %d, %ux%u, formats %d %d, depth format %d", n, g_sub_pass - 1, S.pass_w, S.pass_h, S.cfmt[0], S.cfmt[1], S.dfmt); return; } } }
     if (gs_split_draw(d->prim, d->ind, 0, 0)) {
         vkshader_t *gs = vk_shader_gs_topo(S.sh[2], topo(d->prim == 7 ? 4 : d->prim));
         int batch = gs_batch_can(gs, 0, 0);

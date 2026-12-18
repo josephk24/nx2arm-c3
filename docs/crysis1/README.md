@@ -1,11 +1,15 @@
 # Crysis Remastered (Crysis 1, 0100E66010ADE000)
 
-Notes for Crysis 1 only. Crysis 3 is in `docs/c3/`. This branch (`crysis1`) starts from the Crysis 3 branch because both games use the same runtime; nothing here changes a Crysis 3 file of
-settings or layout. Patches for the phone and the notes in Italian: josephk24/gamehub, branch `nxbridge`, `crysis1/`.
+Notes for Crysis 1 only. Crysis 3 is in `docs/c3/`. This branch (`crysis1`) starts from the Crysis 3 branch because both games use the same runtime sources. Patches for the phone and the notes in Italian: josephk24/gamehub, branch `nxbridge`, `crysis1/`.
+
+## Rule: the two games must not affect each other
+Every change of the runtime made for Crysis 1 is compiled only for it: `#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull`, the other branch being the code as it was. Each file must also build beside
+the Crysis 3 branch's version of the others (the phone has one source tree, and a patch replaces single files). Check: preprocess the changed files with a Crysis 3 profile header before and after; the
+output has to be the same (done for `gfx_vk_core.c` and `gfx_vk_exec.c` on 2026-12-18).
 
 ## State, 2026-12-18 (log of 01:25)
 - The level shows: terrain, rocks, plants, far islands. 8 minutes of play, no crash, no skipped draw, about 30 fps with the game's own nx.cfg.
-- Base on the phone: `patch-c1vis1` (gamehub).
+- That run had `patch-c1vis1`. `patch-c1vis2` holds the same two fixes, for this title only; not run on the phone yet.
 
 ## What was wrong
 - **Objects and terrain appeared only from close by**: the occlusion reports. The game reads the samples-passed counter before and after each box (hundreds in a row over its 288x180 depth) and takes

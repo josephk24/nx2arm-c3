@@ -2080,11 +2080,16 @@ static void *completion_main(void *a) {
             if (o->q >= 0 && tend && vkGetQueryPoolResults(V.dev, g_cq, (uint32_t)o->q, 1, 8, &tq, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && tq && tq <= tend)
                 ts = g_ts_o + (uint64_t)((double)tq * V.props.limits.timestampPeriod * DM_GAME_GPU_TICK_NUM / 625);
             // render_cond: a timestamp report's counter field is 0, as on the GPU (gfx_vk_exec.c render_cond evaluates conditions on it)
-            // Samples passed is a running count on the queue (nvn_mtl.m "Occlusion queries"): a game may reset it and read one report, or report before and after and take the difference.
-            // Nothing is counted here, every query says "visible"; one fixed value said so only to the first kind, and a difference of 0, "hidden", to the second (Crysis Remastered:
-            // hundreds of reports in a row over its 288x180 depth, one after each box: rocks, plants and terrain gone until close). So each report is 2^20 above the one before it
+#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull
+            // Crysis Remastered only. Samples passed is a running count on the queue (nvn_mtl.m "Occlusion queries"), and this game takes the difference of a report before and one after each
+            // box (hundreds in a row over its 288x180 depth). One fixed value made every difference 0, "hidden": rocks, plants and terrain gone until close. Nothing is counted here, so each
+            // report is 2^20 above the one before it: every query says "visible"
             static uint64_t samples; if (o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED) samples += 1u << 20;
-            uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? samples | 1 : 0, ts}; memcpy((void *)(uintptr_t)o->addr, rec, sizeof rec);
+            uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? samples | 1 : 0, ts};
+#else
+            uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? (1u << 20) : 0, ts};
+#endif
+            memcpy((void *)(uintptr_t)o->addr, rec, sizeof rec);
         }
         pthread_mutex_lock(&g_cmu); g_ch = c->next; if (!g_ch) g_ct = NULL; pthread_mutex_unlock(&g_cmu);
         if (g_prereset > 0 && c->rslot >= 0) { vksub_t *s = &g_slot[c->rslot];   // its command buffers reset here (slot_recycle); the slot is not taken before g_done passes this fence
