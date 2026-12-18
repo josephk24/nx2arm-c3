@@ -153,12 +153,15 @@ def build(dst, *, profile, version, display, patched, romfs, shaders, aoc=None, 
     shutil.rmtree(keep, ignore_errors=True)
     exported = dst / 'saves'
     if exported.is_dir(): shutil.move(str(exported), str(keep))
+    # nx2arm-c3: the player's own choices (KEEP_ON_DEVICE: settings.txt, the gamepad's layout and the menu's rows) outlive a new Port as on an install
+    kept = {n: (dst / n).read_bytes() for n in KEEP_ON_DEVICE if (dst / n).is_file()}
     shutil.rmtree(dst, ignore_errors=True)   # the pack of the last port: it may be gone already (the player deleted it), and the files it holds are the build's own (hard links)
     for i in range(20):   # Windows: a folder just removed can stay delete-pending while another process (an indexer, a virus scan) holds it, and the rename is refused meanwhile
         try: tmp.rename(dst); break
         except PermissionError:
             if i == 19: raise
             time.sleep(0.5)
+    for n, body in kept.items(): (dst / n).write_bytes(body)
     if keep.is_dir():
         shutil.move(str(keep), str(dst / 'saves'))   # the backups are back where the save manager looks for them
     shutil.rmtree(keep, ignore_errors=True)
