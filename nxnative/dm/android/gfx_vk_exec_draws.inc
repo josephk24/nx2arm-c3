@@ -400,7 +400,15 @@ static int prepare_draw(int prim, int indexed) {
                 static float ref = 0; if (ref <= 0) { const char *e = getenv("DM_C3_HUDSHIFT_REF"); ref = e && atof(e) > 0 ? (float)atof(e) : 720.f; }   // (c3mapdock1) dx, dy are pixels of a pass this tall
                 float rs = ph / ref;   // (the handheld HUD pass is 1152x720, the docked one 1440x900: the same place in both)
                 float x0 = c3ox * hsc + hdx * rs, y0 = c3oy * hsc + hdy * rs;   // the viewport's corner at DM_C3_HUDSHIFT's scale
-                S.vp[0][0] = ax + (x0 - ax) * ls / hsc; S.vp[0][1] = ay + (y0 - ay) * ls / hsc + ex; S.vp[0][2] = vw * ls; S.vp[0][3] = vh * ls; S.sc_set = 0; }
+                S.vp[0][0] = ax + (x0 - ax) * ls / hsc; S.vp[0][1] = ay + (y0 - ay) * ls / hsc + ex; S.vp[0][2] = vw * ls; S.vp[0][3] = vh * ls; S.sc_set = 0;
+                {   // (c3hsdiag1, diagnostic) every ~2 s: the viewport before and after the move, the pass, the HUD tab's size and place, the anchor
+                    static unsigned long long dfr; unsigned long long fr = (unsigned long long)g_tex_frame;
+                    if (fr - dfr >= 120) { dfr = fr; LOG("[c3hs] moved F%llu n%d: pass %.0fx%.0f, viewport %.1f,%.1f %.1fx%.1f -> %.1f,%.1f %.1fx%.1f, scissor was %d, size %d, place %d, anchor %.3f,%.3f, offset %.1f,%.1f x%.2f",
+                        fr, g_c3_dc, pw, ph, c3ox, c3oy, c3ow, c3oh, S.vp[0][0], S.vp[0][1], S.vp[0][2], S.vp[0][3], c3osc, dm_c3_hudsz ? dm_c3_hudsz() : -1, dm_c3_hudpos ? dm_c3_hudpos() : -1, ax / pw, ay / ph, hdx * rs, hdy * rs, hsc); } } }
+        }
+        else if (hs && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1) {   // (c3hsdiag1) a draw of the pair that is not moved: every ~2 s, why (the place, the count wanted)
+            static unsigned long long nfr; unsigned long long fr = (unsigned long long)g_tex_frame;
+            if (fr - nfr >= 120) { nfr = fr; LOG("[c3hs] not moved F%llu n%d (wanted n%d), place %d", fr, g_c3_dc, hn, dm_c3_hudpos ? dm_c3_hudpos() : -1); }
         }
     }
     set_dynamic(cb);
