@@ -154,6 +154,15 @@ static _Atomic int g_c3mk = 0, g_c3hsz = 0, g_c3hpos = 0;
 int dm_c3_mapkey(void) { return atomic_load(&g_c3mk); }
 int dm_c3_hudsz(void) { return 70 + 10 * atomic_load(&g_c3hsz); }   // percent (the HUDSHIFT draw reads it live)
 int dm_c3_hudpos(void) { return atomic_load(&g_c3hpos); }
+// nx2arm-c3 (c3menu1): the menu's style rows, live; -1 until chosen: env.txt's value at the start (settings.txt keeps the choice)
+static _Atomic int g_c3act = -1, g_c3hst = -1, g_c3tabst = -1, g_c3ammo = -1, g_c3ctl = -1; static _Atomic int g_pads;
+static int envoff(const char *k) { const char *e = getenv(k); return e && !strcmp(e, "0"); }
+int dm_c3_act(void) { int v = atomic_load(&g_c3act); if (v < 0) { v = envoff("DM_C3_CROSS"); atomic_store(&g_c3act, v); } return v; }   // 0 the cross, 1 the old wheel
+int dm_c3_hstyle(void) { int v = atomic_load(&g_c3hst); if (v < 0) { v = envoff("DM_C3_HUD") ? 2 : envoff("DM_C3_HUD_FLAT") ? 1 : 0; atomic_store(&g_c3hst, v); } return v; }   // 0 flat, 1 arcs, 2 off
+int dm_c3_tabst(void) { int v = atomic_load(&g_c3tabst); if (v < 0) { v = envoff("DM_C3_TAB"); atomic_store(&g_c3tabst, v); } return v; }   // 0 the CRYSIS 3 tab, 1 the gear
+int dm_c3_ammo_on(void) { int v = atomic_load(&g_c3ammo); if (v < 0) { v = envoff("DM_C3_HUD_AMMO"); atomic_store(&g_c3ammo, v); } return !v; }
+int dm_c3_ctl_mode(void) { int v = atomic_load(&g_c3ctl); return v < 0 ? 0 : v; }   // 0 automatic, 1 yes, 2 no
+int dm_c3_ctl_on(void) { int m = dm_c3_ctl_mode(); return m == 1 || (m == 0 && atomic_load(&g_pads) > 0); }   // a physical controller plays: the touch helpers are off
 int dm_c3_hudsz_idx(void) { return atomic_load(&g_c3hsz); }
 static _Atomic int g_back_fx, g_back_fy;   // nx2arm-c3: the menus' back key's place, 1/10000 of the window (0: the default; settings.txt back_xy=)
 int dm_c3_back_pos(float *fx, float *fy) { int x = atomic_load(&g_back_fx), y = atomic_load(&g_back_fy); if (!x || !y) return 0; *fx = x / 10000.f; *fy = y / 10000.f; return 1; }
@@ -173,6 +182,7 @@ static int c3sw_env(void) {   // the starting mask: what env.txt says (every swi
     return m;
 }
 int dm_c3_sw(int bit) { int m = atomic_load(&g_c3sw); if (m < 0) { m = c3sw_env(); atomic_store(&g_c3sw, m); }
+    if ((bit == C3SW_ZL || bit == C3SW_SLOW || bit == C3SW_SWIPE || bit == C3SW_HAND) && dm_c3_ctl_on()) return 0;   // (c3menu1) a physical controller: the touch helpers off
     if (bit == C3SW_HAND) return 1; if (bit == C3SW_USERING || bit == C3SW_USEKEY) return 0;   // (c3use2026-12-18) one hand for every action, always; the USE button only pop-up or fixed (the circle and the key are gone)
     return bit >= 0 && bit < C3SW_N && (m >> bit & 1); }
 static _Atomic int g_ui_it;   // nx2arm-c3: the menu in Italian (settings.txt lang_it=1), English by default
@@ -270,7 +280,12 @@ static void settings_load(void) {
         else if (sscanf(line, "c3sw=%d", &v) == 1 && v >= 0) atomic_store(&g_c3sw, v & ((1 << C3SW_N) - 1));   // nx2arm-c3
         else if (sscanf(line, "c3mapkey=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3mk, v);   // nx2arm-c3 (c3hud1)
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
-        else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) atomic_store(&g_c3hpos, v >= 1 ? 1 : 0);   // (c3hud3: 0 high, 1 the game's own; the older middle / low / original read as the game's own)
+        else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) atomic_store(&g_c3hpos, v >= 1 ? 1 : 0);
+        else if (sscanf(line, "c3act=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3act, v);   // (c3menu1)
+        else if (sscanf(line, "c3hst=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3hst, v);
+        else if (sscanf(line, "c3tabst=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3tabst, v);
+        else if (sscanf(line, "c3ammo=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ammo, v);
+        else if (sscanf(line, "c3ctl=%d", &v) == 1 && v >= 0 && v < 3) atomic_store(&g_c3ctl, v);   // (c3hud3: 0 high, 1 the game's own; the older middle / low / original read as the game's own)
         else if (!strncmp(line, "wheel=", 6)) {   // (patch-c3wsel1) wheel=<control>,<control>,... (empty: none)
             seen_wheel = 1; int n = 0; for (int k = 0; k < OV_C3_WHEEL_N; k++) atomic_store(&g_whl[0][k], 0);
             for (char *q = line + 6; *q && n < OV_C3_WHEEL_N; ) {
@@ -333,7 +348,9 @@ static void settings_save(void) {
     fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), atomic_load(&g_c3_aspect), C3SLOW_X[atomic_load(&g_c3slow) % 5]);
     if (atomic_load(&g_back_fx)) fprintf(f, "back_xy=%d,%d\n", atomic_load(&g_back_fx), atomic_load(&g_back_fy));   // nx2arm-c3   // nx2arm-c3
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
-    fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos));   // nx2arm-c3 (c3hud1)
+    fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos));
+    { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
+      if (a >= 0) fprintf(f, "c3act=%d\n", a); if (h >= 0) fprintf(f, "c3hst=%d\n", h); if (t >= 0) fprintf(f, "c3tabst=%d\n", t); if (m >= 0) fprintf(f, "c3ammo=%d\n", m); if (c >= 0) fprintf(f, "c3ctl=%d\n", c); }   // nx2arm-c3 (c3hud1)
     // (nx2arm-c3: the Tests rows tst_ are no longer written: env.txt decides)
     fprintf(f, "framegen=%d\nframegen_target=%d\n", atomic_load(&g_set_framegen), atomic_load(&g_set_fg_target));
     fprintf(f, "wheel=");   // (patch-c3wsel1) the wheel's controls, clockwise from the top
@@ -626,7 +643,7 @@ static _Atomic uint64_t g_touch_btn;   // the overlay buttons held, cleared by t
 uint32_t dm_c3_touch_btn(void) { return (uint32_t)atomic_load(&g_touch_btn); }   // (patch-c3hint3: i tasti tenuti premuti non lampeggiano)
 static int64_t mono_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; }
 // A system input device can report itself as an active controller (issues #22, #210). The saved choice must still work, and the menu must stay reachable.
-int dm_overlay_visible(void) { return atomic_load(&g_set_overlay) && atomic_load(&g_overlay) ? 1 : 2; }
+int dm_overlay_visible(void) { return atomic_load(&g_set_overlay) && atomic_load(&g_overlay) && dm_c3_ctl_mode() != 1 ? 1 : 2; }   // (c3menu1: the controller row on Yes hides the touch gamepad)
 int dm_overlay_layout(void) {   // the phone's layout in a window at least OV_PHONE_ASPECT wide for its height (overlay_layout.h)
     static int last_w = -1, last_h = -1, last_x = -1, phone;
     ANativeWindow *w = phone_window(); int ww = w ? ANativeWindow_getWidth(w) : 0, wh = w ? ANativeWindow_getHeight(w) : 0, ext = dm_external_active();
@@ -782,9 +799,8 @@ static int g_ptr_ctl[32];   // pointer id → control index + 1 (0 = the touch s
 static float g_ptr_origin[32][2];
 int dm_c3_tab_on(void) {   // nx2arm-c3 (c3tab1): in play, with our flat HUD and no health bar (DM_C3_TAB=0 off): the tab at the top centre is the menu button
     static int on = -1;
-    if (on < 0) { const char *e = getenv("DM_C3_TAB"), *h = getenv("DM_C3_HUD"), *f = getenv("DM_C3_HUD_FLAT"), *p = getenv("DM_C3_HUD_HP");
-        on = !(e && !atoi(e)) && !(h && !strcmp(h, "0")) && !(f && !atoi(f)) && !(p && atoi(p)); }
-    return on && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
+    if (on < 0) { const char *p = getenv("DM_C3_HUD_HP"); on = !(p && atoi(p)); }   // (c3menu1: the tab and the HUD's style are the menu's, live)
+    return on && dm_c3_tabst() == 0 && dm_c3_hstyle() == 0 && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
 }
 int dm_c3_jcswipe_on(void);
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
@@ -1163,6 +1179,14 @@ static void menu_do(int item) {
     else if (item == OVM_C3_SLOW) {   // nx2arm-c3: off -> light -> medium -> strong -> off, live (the switch bit follows: on unless off)
         int l = (atomic_load(&g_c3slow) + 1) % 5; atomic_store(&g_c3slow, l); (void)dm_c3_sw(0);
         if (l) atomic_fetch_or(&g_c3sw, 1 << C3SW_SLOW); else atomic_fetch_and(&g_c3sw, ~(1 << C3SW_SLOW));
+        atomic_fetch_add(&g_fps_ver, 1); settings_save();
+    }
+    else if (item == OVM_C3_ACT || item == OVM_C3_HSTYLE || item == OVM_C3_TABST || item == OVM_C3_AMMO || item == OVM_C3_CTL) {   // nx2arm-c3 (c3menu1): the style rows, live
+        _Atomic int *a = item == OVM_C3_ACT ? &g_c3act : item == OVM_C3_HSTYLE ? &g_c3hst : item == OVM_C3_TABST ? &g_c3tabst : item == OVM_C3_AMMO ? &g_c3ammo : &g_c3ctl;
+        int n = item == OVM_C3_HSTYLE || item == OVM_C3_CTL ? 3 : 2;
+        (void)dm_c3_act(); (void)dm_c3_hstyle(); (void)dm_c3_tabst(); (void)dm_c3_ammo_on(); if (atomic_load(&g_c3ctl) < 0) atomic_store(&g_c3ctl, 0);
+        atomic_store(a, (atomic_load(a) + 1) % n);
+        if (item == OVM_C3_CTL) atomic_store(&g_overlay, !dm_c3_ctl_on());   // the touch gamepad goes with a controller, back without
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the HUD tab's rows, one value on with each press, live
