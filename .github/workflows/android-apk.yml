@@ -105,6 +105,7 @@ jobs:
         # the app carries only its manifest; this step puts the package in the run's artifact.
         run: ls -la packaging/android-apk/.cache/profiles/
       - uses: actions/upload-artifact@v7
+        continue-on-error: true   # nx2arm-c3: a full artifact storage must not stop the APK
         with:
           name: nx2arm-game-profiles
           path: packaging/android-apk/.cache/profiles/*.zip
@@ -124,10 +125,21 @@ jobs:
       - name: the APK
         run: ls -la android/app/build/outputs/apk/release/*.apk
       - uses: actions/upload-artifact@v7
+        continue-on-error: true   # nx2arm-c3: a full artifact storage must not stop the test build below
         with:
           name: nx2arm-c3-apk
           path: android/app/build/outputs/apk/release/app-release.apk
           retention-days: 14
+      - if: github.event_name == 'workflow_dispatch'
+        # nx2arm-c3: a branch build also goes to a DRAFT release (c3-test-build): only the repository's owner sees it, no tag
+        # is made, and release storage is not the artifacts' quota. The APK is replaced at every test build.
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk nx2arm-c3-test.apk
+          gh release view c3-test-build >/dev/null 2>&1 || gh release create c3-test-build --draft --target "$GITHUB_SHA" \
+            --title "C3 test build (draft, not public)" --notes "A test build of the branch ${GITHUB_REF_NAME}, not a release."
+          gh release upload c3-test-build nx2arm-c3-test.apk --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
       - if: startsWith(github.ref, 'refs/tags/')
         run: |
           # The release is made right after the tag is pushed, so it may not be there yet: wait for it, then
