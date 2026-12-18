@@ -1753,12 +1753,14 @@ static void ov_c3_zl_hints(VkCommandBuffer cb, const ov_theme *t) {   // nx2arm-
     ov_c3_wheel_look(cb, t, vc, s, 0, x, y, d, s ? 1.f : 0.85f);
 }
 int dm_c3_zr(int *pct) __attribute__((weak));
+float dm_c3_zr_r(void) __attribute__((weak));
 static void ov_c3_zr_hint(VkCommandBuffer cb, const ov_theme *t) {   // nx2arm-c3 (c3zr1): the finger pushing up on the fire button: the aim's icon grows above it, ringed once on
     int pct = 0; if (!dm_c3_zr || !dm_c3_zr(&pct)) return;
     const ov_ctl *L = OV_LAYOUTS[t->layout]; int zr = -1, zl = -1; for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON) { if (L[i].btn == DM_BTN_ZR) zr = i; else if (L[i].btn == DM_BTN_ZL) zl = i; }
     if (zr < 0 || zl < 0) return;
     const ov_tsprite *bg = NULL, *ring = NULL; for (int j = 0; j < t->n; j++) { if (t->sp[j].ctl == OV_N + 11) bg = &t->sp[j]; else if (t->sp[j].ctl == OV_N + 12) ring = &t->sp[j]; }
     float W = (float)g_sext.width, H = (float)g_sext.height, b[4]; ov_box(&L[zr], W, H, b); float r = fminf(b[2], b[3]), p = (float)pct / 100.f, on = pct >= 100;
+    if (ring && dm_c3_zr_r) ov_c3_wheel_disc(cb, t, ring, b[0], b[1], 2.f * dm_c3_zr_r() * fmaxf(b[2], b[3]), on ? 1.f : 0.3f + 0.5f * p);   // (c3zrsw2) the slide's ring round the fire button: faint while sliding, full once the aim is on
     float x = b[0], y = b[1] - r * 2.3f, d = r * (0.7f + 0.5f * p);
     ov_c3_wheel_disc(cb, t, bg, x, y, d * 1.05f, 0.5f + 0.45f * p);
     if (on) ov_c3_wheel_disc(cb, t, ring, x, y, d * 1.35f, 1.f);
