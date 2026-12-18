@@ -222,7 +222,7 @@ class PatchActivity : Activity() {
         try {
             ZipOutputStream(out.outputStream()).use { zo ->
                 dir.listFiles()?.filter { f ->
-                    f.isFile && (f.name in setOf("log.txt", "log.prev.txt", "rebuild.log", "env.txt", "pixel_history.tsv")
+                    f.isFile && (f.name in setOf("log.txt", "log.prev.txt", "rebuild.log", "env.txt", "settings.txt", "pixel_history.tsv")   // nx2arm-c3 (c3upd2): settings.txt too, a copy of the player's layout in every log
                         || (f.name.startsWith("pass_") && f.name.endsWith(".ppm")) || (f.name.startsWith("shot_") && f.name.endsWith(".png")))
                 }?.forEach { f -> zo.putNextEntry(ZipEntry(f.name)); f.inputStream().use { it.copyTo(zo) }; zo.closeEntry(); n++ }
                 val ls = StringBuilder()
