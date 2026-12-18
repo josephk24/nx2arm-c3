@@ -141,6 +141,7 @@ static void texbind(const pkey *k) {
         }
     }
 }
+static int g_bigq;   // nx2arm-c3 (DM_VK_BIGQUAD_LOG): the draw being prepared is a traced big quad grid
 static int g_c3_dc = -1, g_c3_df = -1; static unsigned g_c3_db;   // nx2arm-c3 (c3maplog4): the draw being prepared: its vertex / index count and first (set by draw and draw_idx)
 static int prepare_draw(int prim, int indexed) {
     // DM_VK_CB_DRAWS (read every submission, default 128, 0 = never): the replay is cut every that many draws and what is recorded goes to the GPU at once
@@ -190,6 +191,7 @@ static int prepare_draw(int prim, int indexed) {
     { uint64_t fs = S.sh[1] ? S.sh[1]->key : 0; if (g_x_cutfs && S.pass_open == 1 && (fs == g_x_cutfs || g_prev_fs == g_x_cutfs)) vk_end_pass(); g_prev_fs = fs; }
     if (g_order_pending) { g_order_pending = 0; g_order_check = S.pass_open == 1; }   // an order-only barrier kept the pass open: decided below, once the draw's images are known
     if (!begin_pass() || !pass_commit()) { g_vkst.skip_rt++; return 0; }
+    if (g_bigq) g_x_tracepass = g_sub_pass - 1;
     if (g_x_tracepass >= 0 && g_sub_pass - 1 == g_x_tracepass) g_tracing = 1;
     uint64_t t0 = tick();
     VkCommandBuffer cb = vk_cmd();
@@ -437,7 +439,7 @@ static int prepare_draw(int prim, int indexed) {
     return 1;
 }
 // quads without an index buffer: one buffer of 0 1 2 0 2 3, 4 5 6 4 6 7, ... for up to QUAD_MAX quads (more are drawn as the first QUAD_MAX)
-#define QUAD_MAX 65536u
+#define QUAD_MAX 131072u   // (was 65536; Crysis Remastered draws a grid of 81000 quads in its first outdoor scene)
 static VkBuffer quad_index_buffer(uint32_t *nq) {
     static VkBuffer b; static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
     if (*nq > QUAD_MAX) { VKRED_ONCE(58, "quad draw of %u quads: the first %u drawn", *nq, QUAD_MAX); *nq = QUAD_MAX; }
