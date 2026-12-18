@@ -1834,8 +1834,9 @@ static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col,
 }
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text, float glow) {   // glow 0..1: the frame blinks (c3tabask1)   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
     float r[4]; ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
+    if (text >= 0) {   // (c3tabrow1: the hub's row open, drawn before this: no dark ground over its icons)
     ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.70f);
-    for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); }
+    for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); } }
     ov_c3_line(cb, SP_MINT, x0, 0, x0, h - cut, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, 0, x1, h - cut, lw, 0.90f);
     ov_c3_line(cb, SP_MINT, x0, h - cut, x0 + cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, h - cut, x1 - cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x0 + cut, h, x1 - cut, h, lw, 0.90f);
     if (glow > 0) {   // (c3tabask1) the game asks for + or −: the frame again, thicker and a little outside, fading in and out
@@ -1843,6 +1844,7 @@ static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text
         ov_c3_line(cb, SP_MINT, x0 - o, 0, x0 - o, h - cut, g, glow); ov_c3_line(cb, SP_MINT, x1 + o, 0, x1 + o, h - cut, g, glow);
         ov_c3_line(cb, SP_MINT, x0 - o, h - cut, x0 + cut - o, h + o, g, glow); ov_c3_line(cb, SP_MINT, x1 + o, h - cut, x1 - cut + o, h + o, g, glow);
         ov_c3_line(cb, SP_MINT, x0 + cut - o, h + o, x1 - cut + o, h + o, g, glow); }
+    if (text < 0) return;   // (c3tabrow1) the hub's row is drawn inside
     if (text) {
         float lx = x0 + r[2] * 0.14f, ly = h * 0.5f, R = h * 0.30f;   // the mark: a hexagon with a chevron in it
         for (int k = 0; k < 6; k++) { float a0 = (60.f * k + 30.f) * 0.0174533f, a1 = (60.f * (k + 1) + 30.f) * 0.0174533f; ov_c3_line(cb, SP_MINT, lx + R * cosf(a0), ly + R * sinf(a0), lx + R * cosf(a1), ly + R * sinf(a1), lw, 0.95f); }
@@ -1907,7 +1909,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); int64_t nowns = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; static int64_t ask_t; static uint32_t was;
         if (hm && !was) ask_t = nowns; was = hm;
         float glow = 0; if (ask_t && nowns - ask_t < 8000000000LL) { double tt = (double)nowns / 1e9; glow = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307)); if (glow < 0.02f) glow = 0; }
-        ov_c3_tab(cb, W, H, en > 100 ? 1.f : en / 100.f, en >= 99 && su != 2, glow); } }   // (c3tab1) the tab: CRYSIS 3 when full, else the bar
+        { int dm_c3_hub(int *item) __attribute__((weak)); int it; if (dm_c3_hub && dm_c3_hub(&it) == 2) { ov_c3_tab(cb, W, H, 0, -1, glow); } else   // (c3tabrow1) the row open in the tab: the frame only, the icons over it
+        ov_c3_tab(cb, W, H, en > 100 ? 1.f : en / 100.f, en >= 99 && su != 2, glow); } } }   // (c3tab1) the tab: CRYSIS 3 when full, else the bar
     else if (en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
     else if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
     {   // ammo under the centre, red when the clip is nearly empty
@@ -2046,7 +2049,7 @@ static void ov_c3_hub_draw(VkCommandBuffer cb, const ov_theme *t) {
     static int64_t ask_t; int64_t nowns = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; static uint32_t was;
     if (hm && !was) ask_t = nowns; was = hm;
     int blink = st != 2 && ask_t && nowns - ask_t < 8000000000LL;
-    if (st == 2) ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.5f, 0.9f);
+    if (st == 2 && !ov_c3_hub_in_tab()) ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.5f, 0.9f);   // (c3tabrow1: in the tab, no disc round the gear)
     else if (blink) { float bz = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307));
         ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.4f, 0.15f + 0.85f * bz);
         ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * (2.8f + 0.8f * bz), 0.8f * bz); }

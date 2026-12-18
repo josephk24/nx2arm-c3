@@ -615,7 +615,11 @@ static inline int ov_c3_hub_on(void) { static int v = -1; if (v < 0) { const cha
 static inline const ov_ctl *ov_c3_hub_ctl(const ov_ctl *L) { for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_MENU) return &L[i]; return NULL; }
 // item i's centre and an icon's width, in pixels: in a row under the gear (above it when the gear is in the lower half), kept on the screen
 // (patch-c3hub2) n icons in the row (the game's pad 3; the menus' pads fewer), i its place
+static inline int ov_c3_hub_in_tab(void) { return dm_c3_tab_on && dm_c3_tab_on(); }   // (c3tabrow1) the tab stands for the gear: the row sits inside the tab
 static inline void ov_c3_hub_item(const ov_ctl *m, float W, float H, int i, int n, float o[3]) {
+    if (ov_c3_hub_in_tab() && n > 0) {   // (c3tabrow1) n icons side by side inside the CRYSIS 3 tab, nothing drops below it
+        float r[4]; ov_c3_tab_rect(W, H, r); float cw = r[2] / (float)n;
+        o[0] = r[0] + cw * ((float)i + 0.5f); o[1] = r[1] + r[3] * 0.45f; o[2] = fminf(r[3] * 0.62f, cw * 0.55f); return; }
     float b[4], y0 = 0, h = H, bh; ov_box(m, W, H, b); if (ov_band(W, H, &y0, &bh)) h = bh;
     // nx2arm-c3: a half-moon round the gear, which stays in the middle: the icons on an arc under it (over it when the gear is low), 120 degrees for three
     float D = 0.13f * h, half = fmaxf(b[2], b[3]), R = 1.25f * half + 0.95f * D, down = b[1] < y0 + h / 2 ? 1.f : -1.f;
@@ -624,6 +628,9 @@ static inline void ov_c3_hub_item(const ov_ctl *m, float W, float H, int i, int 
     o[0] = cx + R * cosf(a); o[1] = b[1] + down * R * sinf(a); o[2] = D;
 }
 static inline int ov_c3_hub_at(const ov_ctl *m, float W, float H, float x, float y, int n) {   // the place under (x, y), -1 none
+    if (ov_c3_hub_in_tab() && n > 0) {   // (c3tabrow1) the tab split in n equal cells, a little room under it for the finger
+        float r[4]; ov_c3_tab_rect(W, H, r); if (x < r[0] || x >= r[0] + r[2] || y < r[1] || y >= r[1] + r[3] + H * 0.02f) return -1;
+        int c = (int)((x - r[0]) / (r[2] / (float)n)); return c < 0 ? 0 : c >= n ? n - 1 : c; }
     for (int i = 0; i < n; i++) { float o[3]; ov_c3_hub_item(m, W, H, i, n, o); if (hypotf(x - o[0], y - o[1]) < o[2] * 0.68f) return i; }
     return -1;
 }
