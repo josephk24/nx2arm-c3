@@ -851,9 +851,10 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_HUDSZ) return v == 1 ? "80%" : v == 2 ? "90%" : v == 3 ? "100%" : "70%";
     if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Original", "原始") : TR("High", "高");
     if (it == OVM_C3_CLOAKST) return v == 1 ? TR("Circle", "圆圈") : v == 2 ? TR("Classic", "经典") : TR("Eye", "眼睛");   // (c3menu2)
-    if (it == OVM_C3_ACT) return v ? TR("Wheel", "轮盘") : TR("Cross", "十字");   // (c3menu1)
-    if (it == OVM_C3_HSTYLE) return v == 1 ? TR("Bars", "条") : v == 2 ? TR("Bars + health", "条 + 生命") : v == 3 ? TR("Arcs", "弧形") : v == 4 ? TR("Off", "关") : TR("Tab", "标签");   // (c3menu3)
+    if (it == OVM_C3_ACT) return v ? TR("Wheel", "轮盘") : TR("Cross (beta)", "十字 (beta)");   // (c3menu1)
+    if (it == OVM_C3_HSTYLE) return v == 1 ? TR("Bars", "条") : v == 2 ? TR("Bars + health (beta)", "条 + 生命 (beta)") : v == 3 ? TR("Arcs (beta)", "弧形 (beta)") : v == 4 ? TR("Off", "关") : TR("Tab", "标签");   // (c3menu3)
     if (it == OVM_C3_TABST) return v ? TR("Gear", "齿轮") : "CRYSIS 3";
+    if (it == OVM_C3_CTL) return v == 1 ? TR("Yes", "是") : v == 2 ? TR("No", "否") : TR("Automatic (beta)", "自动 (beta)");
     if (it == OVM_C3_AMMO) return v ? TR("No", "否") : TR("Yes", "是");
     if (it == OVM_C3_CTL) return v == 1 ? TR("Yes", "是") : v == 2 ? TR("No", "否") : TR("Automatic", "自动");
     if (it == OVM_C3_SLOW) return v == 0 ? TR("Off", "关") : v == 1 ? "2x" : v == 2 ? "3x" : v == 3 ? "5x" : "10x";
@@ -2105,6 +2106,7 @@ static void ov_c3_wheel_edit_draw(VkCommandBuffer cb, const ov_theme *t) {
 static void ov_c3_wheel_name(VkCommandBuffer cb) {   // (the procedural texture bound) the chosen action's name in the middle of the open wheel
     int ci[OV_C3_WHEEL_N], n = ov_c3_wheel_list(ci);
     if (!g_c3w_open || g_c3w_sel < 0 || g_c3w_sel >= n || !g_ov.gl) return;
+    if (!dm_c3_act || dm_c3_act() == 0) return;   // (c3menu6) the cross: icons only, no names (the old wheel keeps them)
     if (ci[g_c3w_sel] < 0) return;
     const char *s = ov_c3_wheel_label(ci[g_c3w_sel]); if (!*s) return; float inner = 2 * (g_c3w_g[2] - 0.55f * g_c3w_g[3]), kk = g_c3w_g[3] * 0.30f / (float)g_ov.gl, w = ov_fps_len(s, kk);
     if (w > inner * 0.95f && w > 0) { kk *= inner * 0.95f / w; w = ov_fps_len(s, kk); }
@@ -2164,8 +2166,8 @@ static void ov_c3_hub_names(VkCommandBuffer cb) {   // (the procedural texture b
         const char *s = C3H_NAME[g_c3h_id[i]]; float D = g_c3h_o[i][2], kk = D * 0.27f / (float)g_ov.gl, w = ov_fps_len(s, kk);   // (nx2arm-c3: larger, on a dark plate)
         if (w > D * 1.9f && w > 0) { kk *= D * 1.9f / w; w = ov_fps_len(s, kk); }
         float x = g_c3h_o[i][0] - w / 2, y = g_c3h_o[i][1] + D * 0.74f, th = (float)g_ov.gl * kk;
-        ov_block(cb, SP_BLACK, x - D * 0.10f, y - th * 0.18f, x + w + D * 0.10f, y + th * 1.18f, 0.70f);
-        ov_fps_text(cb, 2, s, x, y, kk); ov_fps_text(cb, 0, s, x, y, kk);
+        if (!ov_c3_hub_in_tab()) { ov_block(cb, SP_BLACK, x - D * 0.10f, y - th * 0.18f, x + w + D * 0.10f, y + th * 1.18f, 0.70f);   // (c3menu6: in the tab, icons only)
+        ov_fps_text(cb, 2, s, x, y, kk); ov_fps_text(cb, 0, s, x, y, kk); }
         if (g_c3h_id[i] == 2) {   // nx2arm-c3: nx2Arm's own icon, the letters NX in the key cap (the gear's icon is the button that opens this row)
             float k2 = D * 0.42f / (float)g_ov.gl, w2 = ov_fps_len("NX", k2), x2 = g_c3h_o[i][0] - w2 / 2, y2 = g_c3h_o[i][1] - (float)g_ov.gl * k2 / 2;
             ov_fps_text(cb, 2, "NX", x2, y2, k2); ov_fps_text(cb, 0, "NX", x2, y2, k2);
