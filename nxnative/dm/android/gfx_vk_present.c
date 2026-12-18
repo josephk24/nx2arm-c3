@@ -837,14 +837,14 @@ static int ov_motion_cur(void) { const char *e = getenv("DM_MOTION"); return !(e
 static int ov_use_mode(void) { return !dm_c3_sw || !dm_c3_sw(C3SW_USEFIX) ? 0 : dm_c3_sw(C3SW_USEKEY) ? 3 : dm_c3_sw(C3SW_USERING) ? 2 : 1; }   // nx2arm-c3: pop-up, fixed hand, white circle, key
 int dm_hapt_on(void) __attribute__((weak)), dm_c3_slow_level(void) __attribute__((weak));   // nx2arm-c3: front_android.c
 int dm_c3_mapkey(void) __attribute__((weak)), dm_c3_hudsz_idx(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));   // nx2arm-c3 (c3hud1): front_android.c
-static int ov_val_n(int it) { return it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 4 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
+static int ov_val_n(int it) { return it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_PIN) return v == 1 ? "40" : v == 2 ? "60" : "30";
     if (it == OVM_C3_MAPKEY) return v == 1 ? TR("Cloak", "隐身") : v == 2 ? TR("None", "无") : TR("Visor", "夜视");
     if (it == OVM_C3_HUDSZ) return v == 1 ? "80%" : v == 2 ? "90%" : v == 3 ? "100%" : "70%";
     if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Original", "原始") : TR("High", "高");
     if (it == OVM_C3_SLOW) return v == 0 ? TR("Off", "关") : v == 1 ? "2x" : v == 2 ? "3x" : v == 3 ? "5x" : "10x";
-    if (it == OVM_C3_USE) return v == 1 ? TR("Fixed (beta)", "固定 (beta)") : v == 2 ? TR("Circle (beta)", "圆圈 (beta)") : v == 3 ? TR("Key (beta)", "按键 (beta)") : TR("Pop-up", "弹出");   // nx2arm-c3: the three new ones are still being refined
+    if (it == OVM_C3_USE) return v ? TR("Fixed", "固定") : TR("Pop-up", "弹出");   // (c3use2026-12-18) two only   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
 static int ov_val_cur(int it, int o) { return it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }

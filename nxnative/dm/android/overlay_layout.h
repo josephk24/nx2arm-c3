@@ -316,7 +316,7 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 // (the approved mock-up, crysis2/layout/menu_*.png: only these rows; the rest of nx2Arm's rows are gone from the menu, their settings stay as they are)
 static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1, -1},
                                                          {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1},
-                                                         {OVM_C3_USE, OVM_C3_HAND, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, -1, -1, -1},
+                                                         {OVM_C3_USE, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, -1, -1, -1, -1},   // (2026-12-18) one hand for every action is always on: no row
                                                          {OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, -1, -1, -1, -1, -1, -1, -1, -1}};   // c3hud1: the HUD tab
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start

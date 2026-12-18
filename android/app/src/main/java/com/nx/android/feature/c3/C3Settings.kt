@@ -58,11 +58,10 @@ object C3Rows {
         { s -> mask(s) shr b and 1 }, OFF_ON,
         { s, v -> s.set("c3sw", (mask(s) and (1 shl b).inv()) or (v shl b)) })
 
-    private val useRow = C3Row("Use button", "Tasto usa",
-        { s -> val m = mask(s); if (m shr 6 and 1 == 0) 0 else if (m shr 8 and 1 == 1) 3 else if (m shr 7 and 1 == 1) 2 else 1 },
-        listOf("Pop-up" to "A comparsa", "Fixed (beta)" to "Fisso (beta)", "Circle (beta)" to "Cerchio (beta)", "Key (beta)" to "Tasto (beta)"),
-        { s, v -> val m = mask(s) and ((1 shl 6) or (1 shl 7) or (1 shl 8)).inv()
-            s.set("c3sw", m or ((if (v != 0) 1 else 0) shl 6) or ((if (v == 2) 1 else 0) shl 7) or ((if (v == 3) 1 else 0) shl 8)) })
+    private val useRow = C3Row("Use button", "Tasto usa",   // pop-up or fixed only; one hand for every action is always on (2026-12-18)
+        { s -> mask(s) shr 6 and 1 },
+        listOf("Pop-up" to "A comparsa", "Fixed" to "Fisso"),
+        { s, v -> s.set("c3sw", (mask(s) and ((1 shl 6) or (1 shl 7) or (1 shl 8)).inv()) or (v shl 6)) })
 
     private val pinRow = C3Row("Frame rate", "Frame rate",
         { s -> when (s.get("fps_pin")) { 40 -> 1; 60 -> 2; else -> 0 } },
@@ -86,7 +85,6 @@ object C3Rows {
         )),
         Triple("CRYSIS", "CRYSIS", listOf(
             useRow,
-            bit("One hand for every action (beta)", "Una mano per ogni azione (beta)", 9),
             bit("Auto armour", "Armatura automatica", 0),
             bit("Aim toggle (ZL)", "Mira a interruttore (ZL)", 1),
             bit("Bow: aim off after shot", "Arco: esci dalla mira dopo il tiro", 2),

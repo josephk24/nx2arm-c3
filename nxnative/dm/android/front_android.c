@@ -172,7 +172,9 @@ static int c3sw_env(void) {   // the starting mask: what env.txt says (every swi
     e = getenv("DM_C3_FIXEDUSE"); if (!(e && !strcmp(e, "0"))) m |= 1 << C3SW_USEFIX;
     return m;
 }
-int dm_c3_sw(int bit) { int m = atomic_load(&g_c3sw); if (m < 0) { m = c3sw_env(); atomic_store(&g_c3sw, m); } return bit >= 0 && bit < C3SW_N && (m >> bit & 1); }
+int dm_c3_sw(int bit) { int m = atomic_load(&g_c3sw); if (m < 0) { m = c3sw_env(); atomic_store(&g_c3sw, m); }
+    if (bit == C3SW_HAND) return 1; if (bit == C3SW_USERING || bit == C3SW_USEKEY) return 0;   // (c3use2026-12-18) one hand for every action, always; the USE button only pop-up or fixed (the circle and the key are gone)
+    return bit >= 0 && bit < C3SW_N && (m >> bit & 1); }
 static _Atomic int g_ui_it;   // nx2arm-c3: the menu in Italian (settings.txt lang_it=1), English by default
 static _Atomic int g_set_labels = -1;   // a controller's face buttons by their label (1) or their position (0); -1: as env.txt says (pad_labels)
 // the player's own layout (overlay_layout.h dm_overlay_custom): [0] the saved one (settings.txt ui= rows), [1] the layout editor's while it is open; per layout
@@ -1154,7 +1156,7 @@ static void menu_do(int item) {
     }
     else if (item == OVM_C3_USE) {   // nx2arm-c3: the USE button: pop-up -> fixed hand -> white circle -> pop-up
         (void)dm_c3_sw(0); int m = atomic_load(&g_c3sw), fx = m >> C3SW_USEFIX & 1, rg = m >> C3SW_USERING & 1, ky = m >> C3SW_USEKEY & 1;
-        int mode = !fx ? 0 : ky ? 3 : rg ? 2 : 1; mode = (mode + 1) % 4;   // pop-up -> fixed hand -> white circle -> key -> pop-up
+        int mode = !fx ? 0 : ky ? 3 : rg ? 2 : 1; mode = mode ? 0 : 1;   // (c3use2026-12-18) pop-up <-> fixed only
         fx = mode != 0; rg = mode == 2; ky = mode == 3;
         m = (m & ~(1 << C3SW_USEFIX | 1 << C3SW_USERING | 1 << C3SW_USEKEY)) | fx << C3SW_USEFIX | rg << C3SW_USERING | ky << C3SW_USEKEY; atomic_store(&g_c3sw, m); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
