@@ -11,6 +11,7 @@
 // Command list format (SDK 16): header +0x04 command count, +0x08 mix buffer address, +0x10 buffer count, +0x14 samples per frame, +0x18 sample rate, commands from +0x20;
 //   each command +0x00 magic 0xcafebabe, +0x04 enabled, +0x05 command ID (DeviceSink = 0x13), +0x06 size; DeviceSink +0x128 upsampler buffer, +0x130 input count, +0x134 input indices (s16).
 #include "hle.h"
+#include "game_profile.h"   // DM_GAME_PROGRAM_ID (c3slowaudio1)
 #include <math.h>
 #include <stdatomic.h>
 #include <time.h>
@@ -110,6 +111,9 @@ static void ev_check(void) {
                  LOG("audren: the renderer's event %p is no longer an event (state %d): the SDK signals one of the host's instead (%#x)", *slot, st, rc); }
     *slot = own;
 }
+#if defined(DM_GAME_PROGRAM_ID) && DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+int dm_c3_slow_audio(void);   // loader.c (Crysis 3): 1 while the weapon menu's slow-down is on
+#endif
 static void render_main(void *arg) {
     (void)arg;
     void (*exec)(void *, void *) = gsym("_ZN2nn5audio29ExecuteAudioRendererRenderingENS0_19AudioRendererHandleE");
@@ -149,6 +153,25 @@ static void render_main(void *arg) {
           if (on < 0) { const char *e = getenv("DM_AUDREN_DUMP"); on = e && *e; if (on && !(df = fopen(e, "wb"))) { LOG("[RED] DM_AUDREN_DUMP cannot open %s", e); on = 0; } }
           if (df) { fwrite(b->ptr, 1, (size_t)b->size, df); nb++; nzero += !got; nq += popped;
                     if (nb % 12000 == 0) { fflush(df); LOG("audren dump: %llu blocks, %llu rendered nothing (zero-filled), %llu from the catch-up queue", (unsigned long long)nb, (unsigned long long)nzero, (unsigned long long)nq); } } }
+#if defined(DM_GAME_PROGRAM_ID) && DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+        {   // (c3slowaudio1) Crysis 3 only (compiled for no other title): while the weapon menu slows the game down the sound is muffled (low-pass + quieter), eased in and out over ~50 ms
+            static float amt, lp_l, lp_r; int sa = 1;
+            if (sa) {
+                float tgt = dm_c3_slow_audio() ? 1.f : 0.f;
+                if (amt != tgt || amt > 0.f) {
+                    int16_t *pcm = (int16_t *)b->ptr; int fr = (int)(b->size / 4); float a0 = amt, a1 = amt + (tgt > amt ? 0.1f : -0.1f);
+                    if (a1 < 0.f) a1 = 0.f; if (a1 > 1.f) a1 = 1.f;
+                    for (int i = 0; i < fr; i++) {
+                        float m = a0 + (a1 - a0) * (float)(i + 1) / (float)(fr ? fr : 1), l = (float)pcm[2 * i], r = (float)pcm[2 * i + 1];
+                        lp_l += 0.12f * (l - lp_l); lp_r += 0.12f * (r - lp_r);
+                        float g = 1.f - 0.45f * m;
+                        pcm[2 * i] = (int16_t)((l + (lp_l - l) * m) * g); pcm[2 * i + 1] = (int16_t)((r + (lp_r - r) * m) * g);
+                    }
+                    amt = a1;
+                } else { lp_l = lp_r = 0.f; }
+            }
+        }
+#endif
         if (!dm_pcmout_append(out, b)) free_list[nfree++] = b;
     }
     dm_pcmout_close(out);   // the output would otherwise keep its sound card callback or silent sink running and hold one of the AudioOut slots after the renderer closes

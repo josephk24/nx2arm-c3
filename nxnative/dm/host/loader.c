@@ -888,6 +888,8 @@ static void c3_ctx_hint(const char *act, int b, uint64_t w) {
 // DM_C3_WM_SLOW_MS: from the menu's first prompts to the slow-down (default 250: the weapon's raise at full speed). Back to normal when the menu's
 // prompts are released, or at once when MENU ARMA lets − go (dm_c3_wm_minus from front_android.c)
 static volatile int g_c3s_letgo;
+static _Atomic int g_c3s_audio;   // (c3slowaudio1) 1 while the weapon menu's slow-down is on: hle_audren.c muffles the sound then (DM_C3_WM_SLOW_AUDIO=0: not)
+int dm_c3_slow_audio(void) { static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_WM_SLOW_AUDIO"); en = !(e && !atoi(e)); } return en && atomic_load(&g_c3s_audio); }
 static float *c3_tscale_ptr(void) {
     uint64_t b = g_c3h_base; if (!b) return NULL;
     uint64_t t = *(volatile uint64_t *)(b + 0x2d8b328);
@@ -921,13 +923,13 @@ static void c3_slow_tick(int ctx) {
     if (want && !on) {
         float *p = c3_tscale_ptr();
         float k = dm_c3_slow && dm_c3_slow() > 0 && dm_c3_slow() < 1 ? dm_c3_slow() : tgt; if (k < 0.02f) k = 0.02f;   // nx2arm-c3: the Crysis tab's level, live (read at each opening)
-        if (p) { saved = *p; if (!(saved > 0 && saved <= 4)) saved = 1; mine = saved * k; c3_tscale_set(p, mine); on = 1;
+        if (p) { saved = *p; if (!(saved > 0 && saved <= 4)) saved = 1; mine = saved * k; c3_tscale_set(p, mine); on = 1; atomic_store(&g_c3s_audio, 1);
             LOG("[c3slow] weapon menu open: game time x%.2f (was x%.2f)", mine, saved); }
         else { static int n; if (n++ < 3) LOG("[c3slow] [RED] the game's timer is not where expected (main+0x2d8b328): no slow-down"); }
     } else if (!want && on) {
         float *p = c3_tscale_ptr(); float c = p ? *p : 0;
         if (p && c > mine - 0.0001f && c < mine + 0.0001f) c3_tscale_set(p, saved);   // (left alone if the game set its own scale meanwhile)
-        on = 0; LOG("[c3slow] weapon menu %s: game time x%.2f", g_c3s_letgo ? "let go" : "closed", p ? *p : 0.0f);
+        on = 0; atomic_store(&g_c3s_audio, 0); LOG("[c3slow] weapon menu %s: game time x%.2f", g_c3s_letgo ? "let go" : "closed", p ? *p : 0.0f);
     }
     pthread_mutex_unlock(&mu);
 }
