@@ -1842,7 +1842,7 @@ static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, flo
     // (patch-c3hud5) Crysis look: a dark, thin-edged band with many narrow ticks, the lit ones in the colour, a pointed end at the inner tip
     int flat = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1;   // (c3menu1: live) (c3hudflat1) straight bars beside the gear, white and bright as the game's; DM_C3_HUD_FLAT=0: the curved coloured ones
     // (c3hudcol1) the flat bars too in the menus' colour (cyan; amber with armour, violet with cloak, as the curved ones)
-    enum { NS = 44 }; float x_in = (flat ? 0.045f : 0.05f) * W, x_out = (flat ? 0.255f : 0.25f) * W, drop = flat ? 0.0f : H * 0.085f, th = H * 0.016f, pad = H * 0.006f, g = H * 0.0018f, ln = fmaxf(1.5f, H * 0.0014f), py = 0, px = 0;
+    enum { NS = 44 }; float x_in = (flat ? 0.045f : 0.05f) * W, x_out = (flat ? 0.19f : 0.25f) * W, drop = flat ? 0.0f : H * 0.085f, th = H * 0.016f, pad = H * 0.006f, g = H * 0.0018f, ln = fmaxf(1.5f, H * 0.0014f), py = 0, px = 0;
     for (int pass = 0; pass < 2; pass++) {
         py = 0; px = 0;
         for (int k = 0; k <= NS; k++) {
@@ -1984,11 +1984,11 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 char a[16], b2[24]; float h = H * 0.036f, ty = ytip + H * 0.010f;
                 if (sz > 0) { snprintf(a, sizeof a, "%d", cl); snprintf(b2, sizeof b2, " / %d", rs); } else { a[0] = 0; snprintf(b2, sizeof b2, "%d", rs); }
                 float wa = ov_c3_seg(cb, 0, 0, 0, h, a, 0), wb = ov_c3_seg(cb, 0, 0, 0, h, b2, 0), x = cx - (wa + wb) / 2;
-                int top = dm_c3_top ? dm_c3_top() : 0, bow = strstr(nm, "Arrow") != NULL;   // (c3menu3) Bars: the weapon's icon and the counter left of the gear; Bars + health: under the health bar
+                int top = dm_c3_top ? dm_c3_top() : 0, bow = strstr(nm, "Arrow") ? 1 : strstr(nm, "Pistol") ? 2 : (strstr(nm, "grenade") || strstr(nm, "Grenade")) ? 3 : 0;   // (c3menu4: names from log 163747: HPistolBullet, SMGBullet, ScarBullet, explosivegrenade)   // (c3menu3) Bars: the weapon's icon and the counter left of the gear; Bars + health: under the health bar
                 if (top == 1 || top == 2) {
                     float iw = h * 2.4f, ix;
                     if (top == 1) { x = cx - W * 0.045f - (wa + wb); ty = ytop + H * 0.008f - h * 0.5f; ix = x - iw - h * 0.3f; }
-                    else { ix = cx - W * 0.255f; x = ix + iw + h * 0.3f; ty = ytop + H * 0.016f + H * 0.014f; }
+                    else { ix = cx - W * 0.19f; x = ix + iw + h * 0.3f; ty = ytop + H * 0.016f + H * 0.014f; }
                     ov_c3_wicon(cb, ix, ty, iw, h, bow);
                 }
                 float bcx = x + (wa + wb) / 2;
@@ -2015,9 +2015,9 @@ static void ov_c3_hud(VkCommandBuffer cb) {
         }
     }
 }
-static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, int bow) {   // (c3menu3) the weapon's icon, in lines, in the box x, y, w x h: a bow, else a rifle
+static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, int bow) {   // (c3menu3) the weapon's icon, in lines, in the box x, y, w x h: bow 1 a bow, 2 a pistol, 3 a grenade, else a rifle
     float lw = fmaxf(2.f, h * 0.09f), my = y + h * 0.5f;
-    if (bow) {   // a bow standing up: the limbs (a flat arc) and the string
+    if (bow == 1) {   // a bow standing up: the limbs (a flat arc) and the string
         float cx2 = x + w * 0.55f, r = h * 0.55f; enum { NB = 8 };
         for (int q = 0; q < NB; q++) { float a0 = -1.2f + 2.4f * q / NB, a1 = -1.2f + 2.4f * (q + 1) / NB;
             ov_c3_line(cb, SP_MINT, cx2 - r * 0.6f * cosf(a0), my + r * sinf(a0), cx2 - r * 0.6f * cosf(a1), my + r * sinf(a1), lw, 1.f); }
@@ -2025,6 +2025,12 @@ static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, 
         ov_c3_line(cb, SP_MINT, x + w * 0.05f, my, x + w * 0.95f, my, lw * 0.8f, 0.9f);   // the arrow
         return;
     }
+    if (bow == 2) {   // (c3menu4) a pistol: a short slide and a grip, at the right of the box
+        ov_c3_line(cb, SP_MINT, x + w * 0.40f, my - h * 0.18f, x + w * 0.95f, my - h * 0.18f, lw * 1.8f, 1.f);
+        ov_c3_line(cb, SP_MINT, x + w * 0.48f, my - h * 0.10f, x + w * 0.42f, my + h * 0.38f, lw * 1.6f, 1.f); return; }
+    if (bow == 3) {   // (c3menu4) a grenade: a body and its lever
+        ov_sprite(cb, SP_RING, x + w * 0.6f, my + h * 0.06f, h * 0.36f, 1.f);
+        ov_c3_line(cb, SP_MINT, x + w * 0.6f, my - h * 0.30f, x + w * 0.78f, my - h * 0.42f, lw * 1.2f, 1.f); return; }
     ov_c3_line(cb, SP_MINT, x + w * 0.22f, my - h * 0.12f, x + w * 0.80f, my - h * 0.12f, lw * 1.6f, 1.f);   // the body
     ov_c3_line(cb, SP_MINT, x + w * 0.80f, my - h * 0.10f, x + w, my - h * 0.10f, lw * 0.8f, 1.f);   // the barrel
     ov_c3_line(cb, SP_MINT, x + w * 0.22f, my - h * 0.12f, x, my + h * 0.20f, lw * 1.6f, 1.f);   // the stock
