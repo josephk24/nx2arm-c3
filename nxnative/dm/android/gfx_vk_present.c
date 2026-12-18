@@ -812,6 +812,7 @@ static const char *ovm_label(int it) {
     case OVM_C3_TABST: return TR("Top tab", "顶部标签");
     case OVM_C3_AMMO: return TR("Ammo in the centre", "中央弹药");
     case OVM_C3_CTL: return TR("Physical controller", "实体手柄");
+    case OVM_C3_CLOAKST: return TR("Cloak key", "隐身键");
     case OVM_T_ASYNC: return TR("Background pipelines", "后台管线");
     case OVM_T_ORDER: return TR("Keep the draw order", "保持绘制顺序");
     case OVM_T_NAN: return TR("Fix NaN pixels (restart)", "修复 NaN 像素 (重启)");
@@ -842,13 +843,14 @@ static int ov_motion_cur(void) { const char *e = getenv("DM_MOTION"); return !(e
 static int ov_use_mode(void) { return !dm_c3_sw || !dm_c3_sw(C3SW_USEFIX) ? 0 : dm_c3_sw(C3SW_USEKEY) ? 3 : dm_c3_sw(C3SW_USERING) ? 2 : 1; }   // nx2arm-c3: pop-up, fixed hand, white circle, key
 int dm_hapt_on(void) __attribute__((weak)), dm_c3_slow_level(void) __attribute__((weak));   // nx2arm-c3: front_android.c
 int dm_c3_mapkey(void) __attribute__((weak)), dm_c3_hudsz_idx(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));   // nx2arm-c3 (c3hud1): front_android.c
-int dm_c3_act(void) __attribute__((weak)), dm_c3_hstyle(void) __attribute__((weak)), dm_c3_tabst(void) __attribute__((weak)), dm_c3_ammo_on(void) __attribute__((weak)), dm_c3_ctl_mode(void) __attribute__((weak));   // nx2arm-c3 (c3menu1): front_android.c, the menu style rows (live)
-static int ov_val_n(int it) { return it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
+int dm_c3_act(void) __attribute__((weak)), dm_c3_hstyle(void) __attribute__((weak)), dm_c3_tabst(void) __attribute__((weak)), dm_c3_ammo_on(void) __attribute__((weak)), dm_c3_ctl_mode(void) __attribute__((weak)), dm_c3_cloakst(void) __attribute__((weak));   // nx2arm-c3 (c3menu1): front_android.c, the menu style rows (live)
+static int ov_val_n(int it) { return it == OVM_C3_CLOAKST ? 3 : it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_PIN) return v == 1 ? "40" : v == 2 ? "60" : "30";
     if (it == OVM_C3_MAPKEY) return v == 1 ? TR("Cloak", "隐身") : v == 2 ? TR("None", "无") : TR("Visor", "夜视");
     if (it == OVM_C3_HUDSZ) return v == 1 ? "80%" : v == 2 ? "90%" : v == 3 ? "100%" : "70%";
     if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Original", "原始") : TR("High", "高");
+    if (it == OVM_C3_CLOAKST) return v == 1 ? TR("Circle", "圆圈") : v == 2 ? TR("Classic", "经典") : TR("Eye", "眼睛");   // (c3menu2)
     if (it == OVM_C3_ACT) return v ? TR("Wheel", "轮盘") : TR("Cross", "十字");   // (c3menu1)
     if (it == OVM_C3_HSTYLE) return v == 1 ? TR("Arcs", "弧形") : v == 2 ? TR("Off", "关") : TR("Flat", "平直");
     if (it == OVM_C3_TABST) return v ? TR("Gear", "齿轮") : "CRYSIS 3";
@@ -858,7 +860,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_USE) return v ? TR("Fixed", "固定") : TR("Pop-up", "弹出");   // (c3use2026-12-18) two only   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
-static int ov_val_cur(int it, int o) { return it == OVM_C3_ACT ? (dm_c3_act ? dm_c3_act() : 0) : it == OVM_C3_HSTYLE ? (dm_c3_hstyle ? dm_c3_hstyle() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
+static int ov_val_cur(int it, int o) { return it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_act ? dm_c3_act() : 0) : it == OVM_C3_HSTYLE ? (dm_c3_hstyle ? dm_c3_hstyle() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
 static float ov_val_w(int it, int is) {   // the widest value's width
     float w = 0; for (int v = 0; v < ov_val_n(it); v++) w = fmaxf(w, cv_text_w(ov_val_name(it, v), is)); return w;
 }
@@ -1538,7 +1540,7 @@ int dm_is_c3(void);   // c3_game.c: Crysis 3's runtime
 static int ov_c3_own(const ov_ctl *c) {   // 1: this key is drawn by ov_c3_own_under, not by the theme
     if (!dm_is_c3() || g_c3_drawedit || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u) return 0;
     static int cd = -1, ja = -1, fi = -1;
-    if (c->btn == DM_BTN_R) return ov_c3_envon("DM_C3_CLOAK_DOT", &cd);
+    if (c->btn == DM_BTN_R) { (void)cd; return dm_c3_cloakst ? dm_c3_cloakst() != 2 : ov_c3_envon("DM_C3_CLOAK_DOT", &cd); }   // (c3menu2: the menu's Cloak key row; Classic: the theme's)
     if (c->btn == DM_BTN_B) return ov_c3_envon("DM_C3_JUMP_ARROWS", &ja) && dm_c3_jcswipe_on && dm_c3_jcswipe_on();
     if (c->btn == DM_BTN_ZR) return ov_c3_envon("DM_C3_FIRE_ICON", &fi);
     return 0;
@@ -1589,7 +1591,16 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
         if (c->btn == DM_BTN_R) {   // the cloak: a small white circle, blinking when the suit's energy is nearly gone
             static float k = 0; if (k <= 0) { const char *e = getenv("DM_C3_CLOAK_DOT_K"); k = e && atof(e) > 0 ? (float)atof(e) : 0.4f; }
             int en = dm_c3_energy ? dm_c3_energy() : -1; if (!pr && en >= 0 && en < DM_C3_EN_LOW) a *= 0.2f + 0.8f * beat;
-            ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a);
+            if (dm_c3_cloakst && dm_c3_cloakst() == 0) {   // (c3menu2) a crossed eye in a white ring, the ring as big as the circle's key
+                float r = R * 0.55f, lw = fmaxf(2.f, R * 0.07f), ex = r * 0.62f, ey = r * 0.34f; enum { NE = 8 };
+                ov_sprite(cb, SP_RING, b[0], b[1], r, a);
+                for (int q = 0; q < NE; q++) { float t0 = 3.14159265f * q / NE, t1 = 3.14159265f * (q + 1) / NE;   // the eye: two arcs, top and bottom
+                    ov_c3_line(cb, SP_WHITE, b[0] - ex * cosf(t0), b[1] - ey * sinf(t0), b[0] - ex * cosf(t1), b[1] - ey * sinf(t1), lw, a);
+                    ov_c3_line(cb, SP_WHITE, b[0] - ex * cosf(t0), b[1] + ey * sinf(t0), b[0] - ex * cosf(t1), b[1] + ey * sinf(t1), lw, a); }
+                ov_sprite(cb, SP_RING, b[0], b[1], r * 0.16f, a);
+                ov_c3_line(cb, SP_WHITE, b[0] - r * 0.62f, b[1] + r * 0.62f, b[0] + r * 0.62f, b[1] - r * 0.62f, lw * 1.2f, a);   // the bar
+                if (pr) ov_sprite(cb, SP_RING, b[0], b[1], r * 0.86f, a);
+            } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B) {   // the jump: a dot, 4 arrows up (jump, mint) and 4 down (crouch, amber), the nearest the brightest
             float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.34f, hh = R * 0.22f, st = R * 0.42f, y0 = R * 0.40f;
             ov_sprite(cb, SP_RING, b[0], b[1], R * 0.12f, fmaxf(a, 0.6f));
