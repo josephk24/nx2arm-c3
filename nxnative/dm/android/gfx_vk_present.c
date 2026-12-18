@@ -1352,6 +1352,8 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
         if (dm_overlay_gone && dm_overlay_gone(t->layout, i)) continue;   // (patch-c3gone1) in the wheel, or gone from the game's pad: not drawn, in play nor in the editor
         const ov_ctl *c = &L[i]; uint32_t hm = c3hm & (c->kind == OV_DPAD ? (uint32_t)(DM_BTN_LEFT | DM_BTN_UP | DM_BTN_RIGHT | DM_BTN_DOWN) : (c->kind == OV_BUTTON ? (uint32_t)c->btn : 0u));
         if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_USE && !g_c3_drawedit) continue;   // (patch-c3sep2) the USA hand's place: the pop-up draws there
+        { static int cross = -1; if (cross < 0) { const char *e = getenv("DM_C3_CROSS"); cross = !(e && !strcmp(e, "0")); }   // (c3croce2) the cross draws its own round centre
+          if (cross && whl && c3cm == ~0u && c->kind == OV_BUTTON && c->btn == DM_C3_BTN_WHEEL) continue; }
         if (c3cm != ~0u && ov_c3_arrow(c)) hm = 0;   // (patch-c3sep2) in a menu the asked arrow shows on the d-pad, not as a button of its own
         if (c3cm == ~0u && whl) {   // (patch-c3wheel1) the wheel shown: an asked Up, Left or Right whose own arrow is hidden pulses on the wheel, not on a hidden button
             uint32_t wd = whl_bits;   // (patch-c3wsel1) the wheel's buttons: asked, they pulse on the wheel, not on their hidden button
@@ -1765,6 +1767,12 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
             if (s2) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.55f, 1.f);
             else if (ask & hm) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.4f, 0.25f + 0.75f * pz);
             ov_c3_wheel_look(cb, t, ci[i], 1, 0, x, y, D * (s2 ? 1.2f : 1.f), al);   // every one in its lit (coloured) look
+        }
+        {   // (c3croce2) the button itself: a round key, the last action's icon in it (a quick tap does it again), the bare ring when there is none yet
+            float d0 = 2.f * half * 0.92f; int in = 0; for (int i = 0; i < n; i++) if (ci[i] >= 0 && ci[i] == last) in = 1;
+            ov_c3_wheel_disc(cb, t, bg, b[0], b[1], d0, fminf(1.f, op + 0.25f));
+            ov_c3_wheel_disc(cb, t, ring, b[0], b[1], d0, open ? 1.f : fminf(1.f, op + 0.2f));
+            if (in && last >= 0 && last < OV_N) ov_c3_wheel_look(cb, t, last, 1, 1, b[0], b[1], half * 1.25f, fminf(1.f, op + 0.3f));
         }
         if (!open) return;
         g[0] = cx; g[1] = cy; g[2] = R; g[3] = D;
