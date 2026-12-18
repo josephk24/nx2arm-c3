@@ -1916,7 +1916,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     {   // ammo under the centre, red when the clip is nearly empty
         static int am = -1; if (am < 0) { const char *e = getenv("DM_C3_HUD_AMMO"); am = !(e && !atoi(e)); }
         int cl, sz, rs, wp;
-        if (am && g_ov.gl && dm_c3_ammo && dm_c3_ammo(&cl, &sz, &rs, &wp)) {
+        int dm_c3_hub(int *item) __attribute__((weak)); int hit, tabopen = ov_c3_hub_in_tab() && dm_c3_hub && dm_c3_hub(&hit) == 2;   // (c3tabrow4) the open tab covers the counter: not drawn over it
+        if (am && !tabopen && g_ov.gl && dm_c3_ammo && dm_c3_ammo(&cl, &sz, &rs, &wp)) {
             static int seg = -1; if (seg < 0) { const char *e = getenv("DM_C3_HUD_SEG"); seg = !(e && !atoi(e)); }   // (c3giro8) segment digits; DM_C3_HUD_SEG=0: the counter's font and bullets as before
             char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
             int nb = ov_c3_ammo_bullets(nm), low = (sz > 0 && cl * 4 <= sz) || rs <= 0;
