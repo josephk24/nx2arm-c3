@@ -1833,7 +1833,7 @@ static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col,
     #undef LN
 }
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text, float glow) {   // glow 0..1: the frame blinks (c3tabask1)   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
-    float r[4]; ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
+    float r[4]; if (text < 0) ov_c3_tab_rect_open(W, H, r); else ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
     if (text >= 0) {   // (c3tabrow1: the hub's row open, drawn before this: no dark ground over its icons)
     ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.70f);
     for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); } }
