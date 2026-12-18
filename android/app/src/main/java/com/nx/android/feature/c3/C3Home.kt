@@ -132,7 +132,11 @@ fun C3Home(
 
     fun patch(action: String, text: String = "") = ctx.startActivity(
         Intent(ctx, PatchActivity::class.java).putExtra(PatchActivity.EXTRA_ACTION, action)
-            .putExtra(PatchActivity.EXTRA_TEXT, text).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            .putExtra(PatchActivity.EXTRA_TEXT, text).putExtra(PatchActivity.EXTRA_IT, ital).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    // nx2arm-c3 (c3upd1): a newer patch on the fork's releases, offered once per opening
+    var avail by remember { mutableStateOf<C3PatchCheck.Patch?>(null) }
+    LaunchedEffect(Unit) { avail = C3PatchCheck.newest(ctx) }
 
     val running = port.running
     val failed = port.phase == PortPhase.FAILED || port.phase == PortPhase.INTERRUPTED
@@ -160,6 +164,20 @@ fun C3Home(
                 Chip("⚙") { gearOpen = true }
             }
             Spacer(Modifier.height(8.dp))
+            avail?.let { p ->   // (c3upd1) Patch available: Apply downloads and applies it (then Run as always), Later hides it until the next opening
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF123A3A)).border(1.dp, CYAN, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(t("Patch available", "Patch disponibile") + "  ·  ${p.tag}" + (if (p.date.isNotEmpty()) "  ·  ${p.date}" else ""), color = CYAN, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        if (p.notes.isNotEmpty()) Text(p.notes, color = TEXT, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    SmallButton(t("Apply", "Applica"), !running, Modifier.width(110.dp)) { avail = null; patch("url", "${p.url}|${p.n}") }
+                    Spacer(Modifier.width(8.dp))
+                    SmallButton(t("Later", "Dopo"), true, Modifier.width(90.dp)) { avail = null }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 // setup
                 Panel(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {

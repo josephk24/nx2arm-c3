@@ -42,28 +42,32 @@ class PatchActivity : Activity() {
     companion object {
         const val EXTRA_ACTION = "com.nx.arm.c3.ACTION"
         const val EXTRA_TEXT = "com.nx.arm.c3.TEXT"
+        const val EXTRA_IT = "com.nx.arm.c3.IT"   // nx2arm-c3 (c3upd1): the start page's language (English unless Italian is chosen)
     }
     private val ui = Handler(Looper.getMainLooper())
     private lateinit var status: TextView
     private lateinit var packField: EditText
     private val prefs by lazy { getSharedPreferences("c3patch", MODE_PRIVATE) }
     private val root by lazy { File(applicationInfo.dataDir) }
+    private val ital get() = prefs.getBoolean("it", false)
+    private fun t(en: String, itText: String) = if (ital) itText else en
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        if (intent.hasExtra(EXTRA_IT)) prefs.edit().putBoolean("it", intent.getBooleanExtra(EXTRA_IT, false)).apply()
         val pad = (16 * resources.displayMetrics.density).toInt()
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
         col.addView(TextView(this).apply { text = "C3 Patch"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD })
-        col.addView(TextView(this).apply { text = "Cartella del gioco (in files/ports):" })
+        col.addView(TextView(this).apply { text = t("Game folder (in files/ports):", "Cartella del gioco (in files/ports):") })
         packField = EditText(this).apply { setText(prefs.getString("pack", "Crysis3Remastered-data")); isSingleLine = true }
         col.addView(packField)
-        col.addView(button("Applica patch (scegli zip)") { pickZip() })
-        col.addView(button("Invia log a Claude") { bg { sendLogs() } })
-        col.addView(button("Apri nx2Arm C3") { startActivity(Intent(this, MainActivity::class.java)); finish() })
+        col.addView(button(t("Apply patch (choose a zip)", "Applica patch (scegli zip)")) { pickZip() })
+        col.addView(button(t("Send log to Claude", "Invia log a Claude")) { bg { sendLogs() } })
+        col.addView(button(t("Open nx2Arm C3", "Apri nx2Arm C3")) { startActivity(Intent(this, MainActivity::class.java)); finish() })
         status = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 12f; setPadding(0, pad, 0, 0) }
         col.addView(status)
         setContentView(ScrollView(this).apply { addView(col) })
-        say("Pronto. Chiudi il gioco prima di applicare una patch.")
+        say(t("Ready. Close the game before applying a patch.", "Pronto. Chiudi il gioco prima di applicare una patch."))
         handle(intent)
     }
 
@@ -83,6 +87,7 @@ class PatchActivity : Activity() {
             when (act) {
                 "pick" -> pickZip()
                 "send" -> bg { sendLogs() }
+                "url" -> { val a = (i.getStringExtra(EXTRA_TEXT) ?: "").split("|"); if (a.size == 2) bg { fromUrl(a[0], a[1].toIntOrNull() ?: 0) } }   // (c3upd1) the start page's "Patch available"
             }
             return
         }
@@ -117,10 +122,28 @@ class PatchActivity : Activity() {
     private fun safe(rel: String): File? =
         if (rel.contains("..") || rel.startsWith("/")) null else File(root, rel)
 
-    private fun apply(zipUri: Uri) {
+    // nx2arm-c3 (c3upd1): a patch from the fork's releases: downloaded, applied, its number kept (the start page then stops offering it)
+    private fun fromUrl(url: String, n: Int) {
+        say(t("Downloading the patch...", "Scarico la patch..."))
+        val f = File(cacheDir, "patch-dl.zip")
+        try {
+            var u = url; var hops = 0
+            while (true) {   // GitHub's download answers with a redirect to its storage
+                val conn = (java.net.URL(u).openConnection() as java.net.HttpURLConnection).apply { instanceFollowRedirects = true; connectTimeout = 20000; readTimeout = 60000; setRequestProperty("User-Agent", "nx2arm") }
+                val c = conn.responseCode
+                if (c in 300..399 && hops++ < 5) { val loc = conn.getHeaderField("Location"); conn.disconnect(); if (loc == null) throw java.io.IOException("HTTP $c"); u = loc; continue }
+                if (c != 200) { conn.disconnect(); throw java.io.IOException("HTTP $c") }
+                conn.inputStream.use { i -> f.outputStream().use { i.copyTo(it) } }
+                conn.disconnect(); break
+            }
+        } catch (e: Exception) { say(t("[!] Download failed: ", "[!] Download non riuscito: ") + e.message); return }
+        if (apply(Uri.fromFile(f)) && n > 0) File(filesDir, "c3patch.txt").writeText("$n\n")
+    }
+
+    private fun apply(zipUri: Uri): Boolean {
         val tmp = File(cacheDir, "patch.zip")
         try { contentResolver.openInputStream(zipUri)!!.use { i -> tmp.outputStream().use { i.copyTo(it) } } }
-        catch (e: Exception) { say("[!] Non riesco a leggere lo zip: ${e.message}"); return }
+        catch (e: Exception) { say(t("[!] Cannot read the zip: ", "[!] Non riesco a leggere lo zip: ") + e.message); return false }
         val rep = StringBuilder("== Patch ==\n")
         try {
             ZipFile(tmp).use { z ->
@@ -132,12 +155,12 @@ class PatchActivity : Activity() {
                         when {
                             p[0] == "delete" && p.size >= 2 -> {
                                 val f = safe(p[1])
-                                rep.append(if (f == null) "[!] percorso rifiutato " else if (!f.exists()) "(già assente) " else if (f.delete()) "cancellato " else "[!] NON cancellato ").append(p[1]).append('\n')
+                                rep.append(if (f == null) t("[!] path refused ", "[!] percorso rifiutato ") else if (!f.exists()) t("(already gone) ", "(già assente) ") else if (f.delete()) t("deleted ", "cancellato ") else t("[!] NOT deleted ", "[!] NON cancellato ")).append(p[1]).append('\n')
                             }
                             p[0] == "deleteprefix" && p.size >= 3 -> {
                                 var k = 0
                                 safe(p[1])?.listFiles()?.forEach { if (it.isFile && it.name.startsWith(p[2]) && it.delete()) k++ }
-                                rep.append("cancellati $k file ${p[2]}* in ${p[1]}\n")
+                                rep.append(t("deleted $k files ${p[2]}* in ${p[1]}\n", "cancellati $k file ${p[2]}* in ${p[1]}\n"))
                             }
                             p[0] == "copydir" && p.size >= 3 -> {
                                 val s = safe(p[1]); val d = safe(p[2]); var k = 0; var same = 0
@@ -148,43 +171,44 @@ class PatchActivity : Activity() {
                                         if (t.isFile && t.length() == f.length()) same++ else { f.copyTo(t, true); k++ }
                                     }
                                 }
-                                rep.append("copiati $k file ($same già presenti) da ${p[1]} a ${p[2]}\n")
+                                rep.append(t("copied $k files ($same already there) from ${p[1]} to ${p[2]}\n", "copiati $k file ($same già presenti) da ${p[1]} a ${p[2]}\n"))
                             }
                             (p[0] == "getpak" || p[0] == "lspak") && p.size >= 2 -> {   // nx2arm-c3: inside a .pak (a zip): lspak <pak> lists it, getpak <pak> <part> [<part>...] sends the entries whose name has a part
                                 val want = LinkedHashSet(prefs.getString("want", "")!!.split("\n").filter { it.isNotEmpty() })
                                 want.add(p.joinToString(" ")); prefs.edit().putString("want", want.joinToString("\n")).apply()
-                                rep.append("da inviare con i log: ${p.joinToString(" ")}\n")
+                                rep.append(t("to send with the logs: ", "da inviare con i log: ") + p.joinToString(" ") + "\n")
                             }
                             (p[0] == "get" || p[0] == "ls") && p.size >= 2 -> {
                                 val want = LinkedHashSet(prefs.getString("want", "")!!.split("\n").filter { it.isNotEmpty() })
                                 want.add("${p[0]} ${p[1]}"); prefs.edit().putString("want", want.joinToString("\n")).apply()
-                                rep.append("da inviare con i log: ${p[0]} ${p[1]}\n")
+                                rep.append(t("to send with the logs: ", "da inviare con i log: ") + "${p[0]} ${p[1]}\n")
                             }
                             p[0] == "pack" && p.size >= 2 -> {
                                 prefs.edit().putString("pack", p[1]).apply(); ui.post { packField.setText(p[1]) }
-                                rep.append("cartella gioco: ${p[1]}\n")
+                                rep.append(t("game folder: ", "cartella gioco: ") + p[1] + "\n")
                             }
-                            else -> rep.append("[?] azione sconosciuta: $line\n")
+                            else -> rep.append(t("[?] unknown action: ", "[?] azione sconosciuta: ") + line + "\n")
                         }
                     }
                 }
                 for (e in z.entries()) {
                     if (e.isDirectory || e.name == "_nxb.txt") continue
                     val f = safe(e.name)
-                    if (f == null) { rep.append("[!] percorso rifiutato: ${e.name}\n"); continue }
+                    if (f == null) { rep.append(t("[!] path refused: ", "[!] percorso rifiutato: ") + e.name + "\n"); continue }
                     try {
                         f.parentFile?.mkdirs()
                         val part = File(f.path + ".part")
                         z.getInputStream(e).use { i -> part.outputStream().use { i.copyTo(it) } }
                         if (!part.renameTo(f)) { f.delete(); part.renameTo(f) }
-                        rep.append(if (f.length() == e.size) "ok " else "[!] dimensione diversa ").append(e.name)
+                        rep.append(if (f.length() == e.size) "ok " else t("[!] different size ", "[!] dimensione diversa ")).append(e.name)
                             .append(String.format(Locale.ITALY, "  %.2fK\n", f.length() / 1024.0))
                     } catch (ex: Exception) { rep.append("[!] ${e.name}: ${ex.message}\n") }
                 }
             }
-        } catch (e: Exception) { rep.append("[!] zip non valido: ${e.message}\n") }
-        rep.append("Fatto. Ora apri nx2Arm C3: Run, oppure il Port se la patch lo dice.")
+        } catch (e: Exception) { rep.append(t("[!] not a valid zip: ", "[!] zip non valido: ") + e.message + "\n") }
+        rep.append(t("Done. Now open nx2Arm C3: Run, or the Port if the patch says so.", "Fatto. Ora apri nx2Arm C3: Run, oppure il Port se la patch lo dice."))
         say(rep.toString())
+        return !rep.contains("[!]")
     }
 
     // ---------------- logs ----------------
@@ -230,19 +254,19 @@ class PatchActivity : Activity() {
             }
         } catch (e: Exception) { say("[!] ${e.message}"); return }
         prefs.edit().remove("want").apply()
-        if (n == 0) { say("[!] Nessun log in files/ports/$pk"); return }
+        if (n == 0) { say(t("[!] No log in files/ports/", "[!] Nessun log in files/ports/") + pk); return }
         say(String.format(Locale.ITALY, "== Log ==\n%d file, %.1f MB", n, out.length() / 1048576.0))
         val u = FileProvider.getUriForFile(this, "$packageName.fileprovider", out)
         val s = Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (request.isNotEmpty()) s.putExtra(Intent.EXTRA_TEXT, request)
         if (request.isNotEmpty()) runOnUiThread {   // nx2arm-c3: the Claude app takes the zip but not the text beside it: the request goes on the clipboard, to paste in the chat
             (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("Richiesta", request))
-            android.widget.Toast.makeText(this, "Richiesta copiata: incollala nella chat di Claude (tieni premuto > Incolla)", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, t("Request copied: paste it in the chat with Claude (long press > Paste)", "Richiesta copiata: incollala nella chat di Claude (tieni premuto > Incolla)"), android.widget.Toast.LENGTH_LONG).show()
         }
         // straight to the Claude app when it is installed (the request as the message's text, the zip attached); the share sheet otherwise
         val claude = Intent(s).setPackage("com.anthropic.claude")
         ui.post {
-            try { startActivity(claude) } catch (e: Exception) { startActivity(Intent.createChooser(s, "Invia log")) }
+            try { startActivity(claude) } catch (e: Exception) { startActivity(Intent.createChooser(s, t("Send log", "Invia log"))) }
         }
     }
 
