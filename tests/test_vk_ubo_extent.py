@@ -20,6 +20,7 @@ HARNESS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#define DM_GAME_PROGRAM_ID 0x0100CD3010AE2000ull
 typedef uint64_t VkDeviceSize; typedef uintptr_t VkBuffer;
 typedef struct { VkBuffer buffer; VkDeviceSize offset, range; } VkDescriptorBufferInfo;
 typedef struct { int32_t stage, index; uint64_t addr, size; } p_bind_buf;
