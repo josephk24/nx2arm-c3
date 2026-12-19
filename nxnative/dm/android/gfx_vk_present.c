@@ -1641,6 +1641,12 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
         } else if (c->btn == DM_BTN_B && dm_c3_jcts && dm_c3_jcts()) {   // (c3jcs3) the old look, measured on the user's screenshot: a rounded frame, TAP, two chevrons up (mint), a thin line, one down (blue), SWIPE
             float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.45f, hh = R * 0.22f, kk = R * 0.22f / (float)g_ov.gl, fw = R * 0.97f, fh = R * 0.93f, cr = R * 0.24f, fl = fmaxf(1.f, R * 0.02f);
             int dn = dm_overlay_pressed(i, DM_BTN_A) != 0; float au = pr && !dn ? 1.f : a, ad = dn ? 1.f : a;
+            {   // (c3jcs4) the ground the other keys have: a dark see-through rounded square under the frame (three blocks that do not overlap, the corners left to the frame's arcs)
+                float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f);
+                ov_block(cb, SP_BLACK, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] + fh, ga);
+                ov_block(cb, SP_BLACK, b[0] - fw, b[1] - fh + cr, b[0] - fw + cr, b[1] + fh - cr, ga);
+                ov_block(cb, SP_BLACK, b[0] + fw - cr, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, ga);
+            }
             ov_c3_line(cb, SP_MINT, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] - fh, fl, a * 0.45f); ov_c3_line(cb, SP_MINT, b[0] - fw + cr, b[1] + fh, b[0] + fw - cr, b[1] + fh, fl, a * 0.45f);
             ov_c3_line(cb, SP_MINT, b[0] - fw, b[1] - fh + cr, b[0] - fw, b[1] + fh - cr, fl, a * 0.45f); ov_c3_line(cb, SP_MINT, b[0] + fw, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, fl, a * 0.45f);
             for (int q = 0; q < 4; q++) { float sx = q & 1 ? 1.f : -1.f, sy = q & 2 ? 1.f : -1.f, cx = b[0] + sx * (fw - cr), cy = b[1] + sy * (fh - cr);   // the four rounded corners, 5 pieces each
