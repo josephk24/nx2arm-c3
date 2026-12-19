@@ -123,8 +123,11 @@ const ov_theme *dm_overlay_theme(int layout) {
             else if (sscanf(line, "layout\t%15s\t%d\t%d\t%63s\t%f\t%f", lay, &dw, &dh, png, &f[0], &f[1]) == 6) {
                 if (strcmp(lay, LAYOUT[layout])) { png[0] = 0; continue; }
                 t->dh = (float)dh; t->scale = f[0]; t->travel = f[1];
-                char nm[80]; snprintf(nm, sizeof nm, "overlay/%s", png); size_t pn;
-                uint8_t *pf = asset(nm, &pn); t->px = pf ? png_rgba(pf, pn, &t->w, &t->h) : NULL; free(pf);
+                char nm[80]; snprintf(nm, sizeof nm, "overlay/%s", png); size_t pn; uint8_t *pf = NULL;
+                { int dm_c3_icostyle(void) __attribute__((weak)); int st = dm_c3_icostyle ? dm_c3_icostyle() : 0;   // (c3styles1) Crysis 3's icon style: the green or white sheet beside phone.png (phone_verde.png / phone_bianco.png); none there: phone.png
+                  if (layout == 1 && st > 0 && !strcmp(png, "phone.png")) { char sn[80]; snprintf(sn, sizeof sn, "overlay/%s", "phone_verde.png"); pf = asset(sn, &pn); if (pf) LOG("[overlay] icon style %d: %s", st, sn); } }
+                if (!pf) pf = asset(nm, &pn);
+                t->px = pf ? png_rgba(pf, pn, &t->w, &t->h) : NULL; free(pf);
                 if (!t->px) { LOG("[RED] [overlay] the gamepad theme's %s is missing or not an 8-bit RGBA / palette PNG: the gamepad is drawn without a theme", nm); bad = 1; break; }
             } else if (sscanf(line, "sprite\t%15s\t%15s\t%15s\t%15s\t%f\t%f\t%f\t%f\t%f\t%f", lay, ctl, dir, st, &f[0], &f[1], &f[2], &f[3], &f[4], &f[5]) == 10) {
                 if (strcmp(lay, LAYOUT[layout])) continue;

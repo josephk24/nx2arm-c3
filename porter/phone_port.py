@@ -389,6 +389,7 @@ class PhonePort(pipeline.Port):
         files = [pack / 'theme.tsv'] + [pack / f'{lay}.png' for lay in android_profile.LAYOUTS]
         if missing := [f.name for f in files if not f.is_file()]:
             say(f'[RED] the gamepad theme {pack.name} has no {", ".join(missing)}: the app draws its gamepad without a theme'); return None
+        files += [f for f in [pack / 'phone_verde.png'] if f.is_file()]   # the green icon style's atlas (Crysis 3: the in-game menu's Icons row), optional
         return {f'overlay/{f.name}': f for f in files}
 
     def icon_png(self):   # the game's icon as a plain 256 px PNG (the app's data pack carries it); None without Pillow or an icon

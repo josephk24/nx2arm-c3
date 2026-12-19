@@ -150,6 +150,7 @@ static _Atomic int g_c3slow = 4;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 5 ? 1.0f / (float)C3SLOW_X[l] : 0; }
 int dm_c3_slow_level(void) { return atomic_load(&g_c3slow); }
 // nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (c3hud3: 0 high, 1 the game's own: no move, no map key)
+static _Atomic int g_c3ico = 0;   // (c3styles1) the icon style: 0 colour, 1 green; what the next start uses (the running game keeps the one it started with)
 static _Atomic int g_c3mk = 0, g_c3hsz = 0, g_c3hpos = 1;   // (c3beta1) the minimap and the ammo stay where the game puts them (down): "original" (1) always
 int dm_c3_mapkey(void) { return atomic_load(&g_c3mk); }
 int dm_c3_hudsz(void) { return 70 + 10 * atomic_load(&g_c3hsz); }   // percent (the HUDSHIFT draw reads it live)
@@ -167,6 +168,8 @@ int dm_c3_cloakst(void) { int v = atomic_load(&g_c3clk); if (v < 0) { v = envoff
 int dm_c3_ctl_mode(void) { int v = atomic_load(&g_c3ctl); return v < 0 ? 0 : v; }   // 0 automatic, 1 yes, 2 no
 int dm_c3_ctl_on(void) { int m = dm_c3_ctl_mode(); return m == 1 || (m == 0 && atomic_load(&g_pads) > 0); }   // a physical controller plays: the touch helpers are off
 int dm_c3_hudsz_idx(void) { return atomic_load(&g_c3hsz); }
+int dm_c3_icostyle_saved(void) { return atomic_load(&g_c3ico); }   // (c3styles1) the menu's row
+int dm_c3_icostyle(void) { static int v = -1; if (v < 0) { v = atomic_load(&g_c3ico); if (v < 0 || v > 1) v = 0; } return v; }   // (c3styles1) the style this run started with: the pad's skin and the prompts' icons read it, once
 static _Atomic int g_back_fx, g_back_fy;   // nx2arm-c3: the menus' back key's place, 1/10000 of the window (0: the default; settings.txt back_xy=)
 int dm_c3_back_pos(float *fx, float *fy) { int x = atomic_load(&g_back_fx), y = atomic_load(&g_back_fy); if (!x || !y) return 0; *fx = x / 10000.f; *fy = y / 10000.f; return 1; }
 static _Atomic int g_hapt = 1;   // nx2arm-c3: the touch feedback on a press (settings.txt hapt=)
@@ -283,6 +286,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3sw=%d", &v) == 1 && v >= 0) atomic_store(&g_c3sw, v & ((1 << C3SW_N) - 1));   // nx2arm-c3
         else if (sscanf(line, "c3mapkey=%d", &v) == 1 && v >= 0 && v < 3) { /* (c3beta1) the key on the map is always the visor (0): no row, the saved value is ignored */ }   // nx2arm-c3 (c3hud1)
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
+        else if (sscanf(line, "c3icons=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ico, v);
         else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) { /* (c3beta1) the saved place is ignored: the minimap stays down */ }
         else if (sscanf(line, "c3act=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3act, v);   // (c3menu1)
         else if (sscanf(line, "c3top=%d", &v) == 1 && v >= 0 && v < 5) atomic_store(&g_c3hst, v);   // (c3menu3: the Top HUD row; c3menu1's c3hst / c3tabst are not read)
@@ -351,7 +355,7 @@ static void settings_save(void) {
     fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), atomic_load(&g_c3_aspect), C3SLOW_X[atomic_load(&g_c3slow) % 5]);
     if (atomic_load(&g_back_fx)) fprintf(f, "back_xy=%d,%d\n", atomic_load(&g_back_fx), atomic_load(&g_back_fy));   // nx2arm-c3   // nx2arm-c3
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
-    fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos));
+    fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\nc3icons=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico));
     { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
       if (a >= 0) fprintf(f, "c3act=%d\n", a); if (h >= 0) fprintf(f, "c3top=%d\n", h); (void)t; if (m >= 0) fprintf(f, "c3ammo=%d\n", m); if (c >= 0) fprintf(f, "c3ctl=%d\n", c); if (atomic_load(&g_c3clk) >= 0) fprintf(f, "c3clk=%d\n", atomic_load(&g_c3clk)); }   // nx2arm-c3 (c3hud1)
     // (nx2arm-c3: the Tests rows tst_ are no longer written: env.txt decides)
@@ -1208,6 +1212,9 @@ static void menu_do(int item) {
     else if (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the HUD tab's rows, one value on with each press, live
         _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : item == OVM_C3_HUDPOS ? 2 : 3;
         atomic_store(a, (atomic_load(a) + 1) % n); atomic_fetch_add(&g_fps_ver, 1); settings_save();
+    }
+    else if (item == OVM_C3_ICO) {   // (c3styles1) Icons: colour <-> green, kept for the next start (the images are read once, at the game's start)
+        atomic_store(&g_c3ico, (atomic_load(&g_c3ico) + 1) % 2); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_HAND) {   // nx2arm-c3 (beta): one hand for every action, live
         (void)dm_c3_sw(0); atomic_fetch_xor(&g_c3sw, 1 << C3SW_HAND); atomic_fetch_add(&g_fps_ver, 1); settings_save();
