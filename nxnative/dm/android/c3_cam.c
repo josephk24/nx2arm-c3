@@ -141,9 +141,9 @@ static void *cam_main(void *arg) {
         int active = fabs(df) > 0.004;   // the finger turned more than 1.4 degrees in 0.4 s
         if (!(dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u)) active = 0;   // a menu or a film: not counted
         narrow(df, active);
-        if (active) { turns++; quiet = 0; if (turns % 5 == 0) LOG("[c3cam] %d finger turns, %zu places left", turns, g_n); }
+        if (active) { turns++; quiet = 0; if (turns % 5 == 0) { LOG("[c3cam] %d finger turns, %zu places left", turns, g_n); if (g_n <= 40) report(1); } }   // (c3cam3) the ranked list every 5 turns once few are left
         else if (turns >= 20 && ++quiet >= 10) break;   // (c3cam2) 4 s still after 20 turns
-        if (turns >= 40) break;
+        if (turns >= 30) break;
     }
     report(1);
     LOG("[c3cam] done (%d finger turns counted). Exit the game and send the log", turns);
