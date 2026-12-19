@@ -1033,7 +1033,7 @@ int dm_c3_ctx_set(void) {
 // (patch-c3pop4) the hacking minigame (minigame_waveddr_lockon, Y on the wave): the game asks once when it starts and its prompt is gone at once
 // (log 230303), so VIOLA stays DM_C3_HACK_MS (20000) after that request, until another prompt shows or the minigame's button widget is released
 static volatile int64_t g_c3m_t; static volatile uint64_t g_c3m_w;
-static uint64_t g_c3i_tr[58];   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
+static uint64_t g_c3i_tr[61];   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
 static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ICON"); v = e ? atoi(e) : 1; } return v; }
 // (patch-c3icon4) which frame of our Buttons.gfx (patch4.pak, built by layout/ui/mk_buttons2.py from the skin) a prompt shows: by action first
 // (the action buttons, USA / PRENDI), then by key = the icon of the touch button for that key. 0 = the game's own (menus' and films' legends: the
@@ -1061,6 +1061,9 @@ static int c3_icon_for(const char *act, const char *key) {
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
     if (!strcmp(act, "visor_hacking") || (!strncmp(act, "minigame_", 9) && !strcmp(key, "nx_y"))) return 48;   // (patch-c3pop2 / c3pop3) the VIOLA pop-up's padlock
     { int dm_c3_cloakst(void) __attribute__((weak)); if (!strcmp(key, "nx_r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return 57; }   // (c3eye1) the cloak key shows the crossed eye (menu: Cloak key = Eye): the prompt shows it too (frame 57, devtools/c3_buttons_eye.py)
+    { int dm_c3_jcswipe_on(void) __attribute__((weak)); static int ja = -1; if (ja < 0) { const char *e = getenv("DM_C3_JUMP_ARROWS"); ja = !(e && !strcmp(e, "0")); }
+      int dm_c3_jcts(void) __attribute__((weak)); if (!strcmp(key, "nx_b") && ja && dm_c3_jcswipe_on && dm_c3_jcswipe_on()) return dm_c3_jcts && dm_c3_jcts() ? 59 : 58; }   // (c3jcs2) 59: the old TAP / SWIPE look   // (c3jump1) the jump key drawn as arrows (up: jump, down: crouch): the prompt shows them too (frame 58)
+    { static int fi = -1; if (fi < 0) { const char *e = getenv("DM_C3_FIRE_ICON"); fi = !(e && !strcmp(e, "0")); } if (fi && !strcmp(key, "nx_zr")) return 60; }   // (c3fire1) the fire key's own look (a white ring and bullet): the prompt shows it too (frame 60)
     static const char *const keys[16] = {"nx_a", "nx_b", "nx_x", "nx_y", "nx_l", "nx_r", "nx_zl", "nx_zr", "nx_l3", "nx_r3", "nx_start", "nx_select", "nx_up", "nx_down", "nx_left", "nx_right"};
     for (int i = 0; i < 16; i++) if (!strcmp(key, keys[i])) return 30 + i;
     return 0;
@@ -1072,7 +1075,7 @@ static void c3_icon_init(module_t *m) {
     uint32_t *st = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (st == MAP_FAILED) { LOG("[c3icon] [RED] mmap failed"); return; }
     uint64_t back = (uint64_t)m->base + 0x19ca8a8;
-    for (int f = 27; f <= 57; f++) {   // (c3wmhex5: up to 56, the weapon menu's hexagon letters 53..56; a frame without its stub jumped to 0: log 145127)
+    for (int f = 27; f <= 60; f++) {   // (c3wmhex5: up to 56, the weapon menu's hexagon letters 53..56; a frame without its stub jumped to 0: log 145127)
         uint32_t *t = st + (f - 27) * 8;
         t[0] = 0x52800000u | (uint32_t)f << 5;         // mov w0, #frame
         t[1] = 0x58000050; t[2] = 0xd61f0200;          // ldr x16, #8 ; br x16
@@ -1081,7 +1084,7 @@ static void c3_icon_init(module_t *m) {
     }
     __builtin___clear_cache((char *)st, (char *)st + 4096);
     if (mprotect(st, 4096, PROT_READ | PROT_EXEC)) { LOG("[c3icon] [RED] mprotect failed"); memset(g_c3i_tr, 0, sizeof g_c3i_tr); return; }
-    LOG("[c3icon] prompt icons (mode %d): frames 27..57 of Buttons.gfx in RomFS/patch/patch4.pak, stubs %p", c3_icon_mode(), (void *)st);
+    LOG("[c3icon] prompt icons (mode %d): frames 27..60 of Buttons.gfx in RomFS/patch/patch4.pak, stubs %p", c3_icon_mode(), (void *)st);
 }
 static void c3_hint_obs(const uint64_t *regs) {
     const char *k = (const char *)regs[0]; uint64_t lr = *(const uint64_t *)((const uint8_t *)regs + 808);   // the stub saved x29/x30 just above _dm_gate's 800-byte frame

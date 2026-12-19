@@ -1,6 +1,6 @@
 # nx2arm-c3 (c3eye1): adds frame 57 to the "Button" clip (sprite 75) of a Crysis 3 Libs/UI/Buttons.gfx that already carries our frames 27..56:
 # the crossed eye (the cloak key's "Eye" look, gfx_vk_present.c) as the prompt icon, so the game's hint matches the touch key.
-# Usage: c3_buttons_eye.py in.gfx out.gfx [preview.png]    (no network, Pillow only; the helpers are those of mk_buttons6.py of the gamehub repo)
+# Usage: [WHICH=eye|jump|tapswipe|fire] c3_buttons_eye.py in.gfx out.gfx [preview.png]   (eye: frame 57 on a 56-frame file; jump: frame 58, the jump key's arrows, on a 57-frame file)    (no network, Pillow only; the helpers are those of mk_buttons6.py of the gamehub repo)
 import sys, struct, zlib, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import c3gfx as gfx
 from PIL import Image
@@ -59,7 +59,7 @@ def blink_sprite(cid, sh):
     t += tag(28, struct.pack('<H', 1)) + tag(1, b'') + tag(0, b'')
     return tag(39, struct.pack('<HH', cid, 18) + t, True)
 
-from PIL import ImageFilter, ImageDraw
+from PIL import ImageFilter, ImageDraw, ImageFont
 import math
 def eye_icon(S=4):
     # the key's look (gfx_vk_present.c): a white ring, an almond eye, an iris ring and a dot, a bar across; drawn big and reduced
@@ -79,8 +79,38 @@ def halo(im, content=100):   # as mk_buttons6.py: a dark soft shadow round the i
     out.paste((0, 0, 0, 255), (0, 0, 128, 128), sh); out.alpha_composite(small, (o, o)); return out
 src, dst = sys.argv[1:3]
 sig, ver, body = gfx.load(src)
-icon = halo(eye_icon())
-BID, SID, WID = 40001, 40002, 40003   # unused character ids (ours stop at 165)
+def jump_icon(S=4):
+    # the jump key's look (gfx_vk_present.c): a dot, chevrons up in mint (jump), chevrons down in amber (crouch), the nearest the brightest
+    N = 128 * S; im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = N / 2; lw = int(N * 0.05); hw, hh, st, y0 = N * 0.22, N * 0.10, N * 0.17, N * 0.15
+    mint, amber = (140, 255, 200, 255), (255, 176, 40, 255)
+    d.ellipse([c - N * .045, c - N * .045, c + N * .045, c + N * .045], fill=(255, 255, 255, 255))
+    for k in range(2):
+        a = int(255 * (1 - 0.25 * k)); yu, yd = c - y0 - k * st, c + y0 + k * st
+        d.line([(c - hw, yu), (c, yu - hh), (c + hw, yu)], fill=mint[:3] + (a,), width=lw, joint='curve')
+        d.line([(c - hw, yd), (c, yd + hh), (c + hw, yd)], fill=amber[:3] + (a,), width=lw, joint='curve')
+    return im.resize((128, 128), Image.LANCZOS)
+def tapswipe_icon(S=4):
+    # the jump key's old look: TAP, two chevrons up (mint), a thin line, one chevron down (blue), SWIPE
+    N = 128 * S; im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = N / 2; lw = int(N * 0.05); hw, hh = N * 0.205, N * 0.10
+    mint, blue = (130, 225, 200, 255), (80, 170, 215, 255)
+    f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', int(N * 0.12))
+    d.text((c, N * 0.09), 'TAP', font=f, fill=(255, 255, 255, 255), anchor='mm'); d.text((c, N * 0.91), 'SWIPE', font=f, fill=(255, 255, 255, 255), anchor='mm')
+    for k in range(2):
+        y = N * (0.25 + 0.13 * k); d.line([(c - hw, y + hh), (c, y), (c + hw, y + hh)], fill=mint, width=lw, joint='curve')
+    d.line([(c - hw, N * 0.55), (c + hw, N * 0.55)], fill=(140, 255, 200, 120), width=max(2, lw // 3))
+    y = N * 0.64; d.line([(c - hw, y), (c, y + hh), (c + hw, y)], fill=blue, width=lw, joint='curve')
+    return im.resize((128, 128), Image.LANCZOS)
+def fire_icon(S=4):
+    # the fire key's look with a gun (gfx_vk_present.c, DM_BTN_ZR): a white ring and a white bullet (case, then the tip in two steps)
+    N = 128 * S; im = Image.new('RGBA', (N, N), (0, 0, 0, 0)); d = ImageDraw.Draw(im); c = N / 2; R = N * 0.46; w = (255, 255, 255, 255)
+    d.ellipse([c - R * .92, c - R * .92, c + R * .92, c + R * .92], outline=w, width=max(2, int(R * 0.09)))
+    bw = R * 0.13
+    d.rectangle([c - bw, c - R * .08, c + bw, c + R * .42], fill=w)
+    d.polygon([(c - bw, c - R * .08), (c - bw, c - R * .20), (c - bw * .6, c - R * .36), (c, c - R * .48), (c + bw * .6, c - R * .36), (c + bw, c - R * .20), (c + bw, c - R * .08)], fill=w)   # the pointed tip
+    return im.resize((128, 128), Image.LANCZOS)
+WHICH = os.environ.get('WHICH', 'eye'); NEED = {'eye': 56, 'jump': 57, 'tapswipe': 58, 'fire': 59}[WHICH]
+icon = halo({'eye': eye_icon, 'jump': jump_icon, 'tapswipe': tapswipe_icon, 'fire': fire_icon}[WHICH]())
+BID, SID, WID = {'eye': (40001, 40002, 40003), 'jump': (40011, 40012, 40013), 'tapswipe': (40021, 40022, 40023), 'fire': (40031, 40032, 40033)}[WHICH]   # unused character ids (ours stop at 165)
 SIDE = int(os.environ.get('SIDE', '1250'))
 used = {struct.unpack('<H', body[p:p + 2])[0] for code, p, L in gfx.tags(body) if code in (2, 22, 36, 39, 83, 69, 77, 1000)}
 assert not ({BID, SID, WID} & used), 'ids in use'
@@ -98,7 +128,7 @@ for code, h0, p, L in tags_h(body, pos):
     raw = body[h0:p + L]
     if code == 39 and struct.unpack('<H', body[p:p + 2])[0] == 75:
         sub = gfx.tags(body, p + 4); fc = struct.unpack('<H', body[p + 2:p + 4])[0]
-        assert fc == 56, 'expected our 56 frames, got %d' % fc
+        assert fc == NEED, 'expected %d frames, got %d' % (NEED, fc)
         inner = body[p + 4:sub[-1][1] - 2]
         inner += tag(28, struct.pack('<H', 1)) + tag(12, b'\x07\x00') + po2(0x36, 1, WID, matrix(), ratio=fc, name='Icon') + tag(1, b'') + tag(0, b'')
         out += new + tag(39, struct.pack('<HH', 75, fc + 1) + inner, True); done = 1
