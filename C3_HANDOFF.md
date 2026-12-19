@@ -48,3 +48,10 @@ Not found yet: theme files (themes/crysis3, overlay_default.tsv) did not change 
 change is in the drawing code (gfx_vk_present.c). Candidates: 2a9841b (coloured cross icons),
 b364de2 (crossed eye), 64c572e, 497bd7d (own looks for cloak/jump/fire). Find the commit that added
 the colours, put the old look back behind an env switch (default = old look), example image first.
+
+## Wanted after beta: one icon source
+The user does not want to change an icon twice. Today the on-screen keys come from the theme
+(themes/crysis3 sprites + gfx_vk_present.c) and the game's prompts from Buttons.gfx frames
+(porter/mods/0100CD3010AE2000/buttons.gfxdelta, loader.c c3_icon_for). Make the prompts take their
+icon from the same source as the keys (or generate the gfxdelta from the theme sprites), so one change
+updates both.
