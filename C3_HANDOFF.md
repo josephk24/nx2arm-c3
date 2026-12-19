@@ -1,0 +1,40 @@
+# C3 handoff (2026-12-19)
+
+Read this first in a new chat. The user speaks Italian; answer in Italian, short, one step at a time,
+wait for his "fatto". Patches go as downloadable zip cards; every patch has a way-back patch; graphic
+changes get an example image first.
+
+## State
+- App: nx2Arm C3 (com.nx.arm.c3), "C3 0.1 alpha". Repo josephk24/nx2arm-c3 (private), branch
+  `c3-hud-map-flash-2026-12-17`, commit 665f1d8 = all beta defaults below.
+- Test APK: draft release `c3-test-build`, asset `nx2arm-c3-test.apk` (a branch build puts it there;
+  the Actions artifact upload fails on the 500 MB quota, which does not matter). Build: Actions
+  "Android app", workflow_dispatch on the branch. Download with the REST asset API (gh release
+  download uses GraphQL and is refused here).
+- The user is on a Xiaomi 12 (Adreno 730, Turnip). Crysis 3 Remastered 0100CD3010AE2000.
+
+## Beta defaults (in code, commit 665f1d8)
+- Everything unfinished off. Aim toggle (ZL) off. Fire and sprint on. Motion aim on.
+- Gyro: in-phone-frame (DM_C3_GYRO_LOCAL default on), no return to centre (DM_C3_GYRO_RET 0.0).
+  User said "sembra apposto"; seated/lying/drift over minutes not yet confirmed.
+- Wheel removed (DM_C3_WHEEL=1 brings it back). Cross off (DM_C3_CROSS=1 on). Up key always stays.
+- Top HUDs off (c3top 4). Minimap + ammo at the bottom, no option. Map key = binocular only.
+- Row "+ gear -" at top centre (DM_C3_PM). Blink of +/-/gear only in game, stops when a menu opens,
+  no cooldown. Small "Y" badge on the Y key (DM_C3_LETTERS=0 hides it).
+- English only; Italian chip and ADVANCED (Crysis 1) only with settings.txt `italian=1` / `advanced=1`.
+- In-game menu reduced (OVM_TAB_ITEMS in overlay_layout.h; hidden rows kept in code).
+
+## Open, in order
+1. User installs the test APK (over the old one), checks the factory layout on a clean setup and
+   sends a screenshot. Known problem: after editor "Reset" the binocular (dpad_up) and ammo icon sit
+   in the middle of the screen. Phone factory positions: nxnative/dm/android/overlay_default.tsv
+   (`phone dpad_up 1.0 0.41`, `phone ruota ...`). Decide positions from his screenshot, not by guess.
+2. Possibly: editor Reset asks for confirmation / resets only the selected key (proposed, not decided).
+3. Icons: coloured vs previous ones - undecided; ship the previous ones unless he says otherwise.
+4. Fallback he mentioned: release only with plain gamepad + touch/icon changes; if the gyro still
+   misbehaves, ship it off by default marked beta.
+5. Beta01 ("C3 0.1 beta01"): only when he says ok. Bilingual notes, repo public (GPL v3), delete the
+   draft c3-test-build. Reddit commenters are waiting for a link.
+
+## Later
+Direct finger camera, haptics, bow hand pop-up, aim toggle stale latch, letters for ZL/ZR/L/R.
