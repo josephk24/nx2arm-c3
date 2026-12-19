@@ -26,7 +26,7 @@ void dm_c3_cam_tick(void);
 double dm_tl_yaw_total(void) __attribute__((weak));   // front_android.c: the finger's turn about the vertical so far, revolutions
 uint32_t dm_c3_ctx_mask(void) __attribute__((weak));   // loader.c: ~0u in play
 enum { CAP = 1 << 20, BATCH = 256, QSZ = 16, MSZ = 48 };
-typedef struct { uint64_t a; float ang, rs; int16_t hit, miss, act; uint8_t kind; } cand_t;   // kind 0 quaternion, 1 matrix
+typedef struct { uint64_t a; float ang, rs, rmin, rmax; int16_t hit, miss, act; uint8_t kind; } cand_t;   // (c3cam2) rmin / rmax: the spread of its turn / the finger's   // kind 0 quaternion, 1 matrix
 static cand_t *g_c; static size_t g_n;
 static _Atomic int g_state;   // 0 not started, 1 running
 static int64_t mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
@@ -74,7 +74,7 @@ static void first_pass(void) {
                     if (kind == 0 && !(fabsf(buf[i]) < 1e-5f && fabsf(buf[i + 1]) < 1e-5f)) continue;
                     if (kind == 1 && !(fabsf(buf[i + 2]) < 1e-5f && fabsf(buf[i + 10] - 1.f) < 1e-4f)) continue;
                     if (!yaw_of(buf + i, kind, &ang)) continue;
-                    if (g_n < CAP) g_c[g_n++] = (cand_t){a + i * 4, ang, 0, 0, 0, 0, (uint8_t)kind}; else over++;
+                    if (g_n < CAP) g_c[g_n++] = (cand_t){a + i * 4, ang, 0, 1e9f, -1e9f, 0, 0, 0, (uint8_t)kind}; else over++;
                 }
             }
             a += (uint64_t)got - 44 > 0 && got > 48 ? (uint64_t)got - 44 : (uint64_t)got;   // overlap: a matrix that crosses the chunk's end
@@ -82,7 +82,7 @@ static void first_pass(void) {
     }
     fclose(f);
     LOG("[c3cam] first pass: %zu places that look like a turn about the vertical (%zu more not kept) in %.0f MB, %.1f s", g_n, over, bytes / 1048576.0, (mono() - t0) / 1e9);
-    LOG("[c3cam] NOW: keep the phone still and turn LEFT and RIGHT with your finger, slowly, for about 30 s (stop a moment between turns)");
+    LOG("[c3cam] NOW: keep the phone still and turn LEFT and RIGHT with your finger, slowly, for about 40 s, stopping a moment between turns, until the log says done");
 }
 static void narrow(double df, int active) {
     static uint64_t addr[BATCH * 16]; static uint8_t data[BATCH * 16 * MSZ], ok[BATCH * 16];
@@ -98,15 +98,19 @@ static void narrow(double df, int active) {
                 float da = ang - c.ang; if (da > (float)M_PI) da -= 2.f * (float)M_PI; else if (da < -(float)M_PI) da += 2.f * (float)M_PI;
                 c.act++;
                 if (fabsf(da) < 1e-5f) c.miss++;
-                else { c.hit += (da > 0) == (df > 0) ? 1 : -1; c.rs += da / (float)(df * 2 * M_PI); }
-                if (c.miss > 2 || (c.act >= 3 && abs(c.hit) < c.act - c.miss - 1)) continue;
+                else { float r = da / (float)(df * 2 * M_PI); c.hit += (da > 0) == (df > 0) ? 1 : -1; c.rs += r; if (r < c.rmin) c.rmin = r; if (r > c.rmax) c.rmax = r; }
+                // (c3cam2) patient: dropped only when it mostly kept still while the finger turned, or turned both ways about as often
+                if ((c.miss >= 4 && c.miss * 2 > c.act) || (c.act >= 6 && abs(c.hit) * 10 < (c.act - c.miss) * 7)) continue;
             }
             c.ang = ang; g_c[w++] = c;
         }
     }
     g_n = w;
 }
+static int score(const cand_t *c) { return abs(c->hit) * 4 - c->miss * 3; }
+static int by_score(const void *x, const void *y) { return score((const cand_t *)y) - score((const cand_t *)x); }
 static void report(int final) {
+    if (final) qsort(g_c, g_n, sizeof *g_c, by_score);
     LOG("[c3cam] %s: %zu places left", final ? "RESULT" : "so far", g_n);
     FILE *f = final ? fopen("/proc/self/maps", "r") : NULL; char line[512];
     for (size_t i = 0; i < g_n && i < 24; i++) {
@@ -114,8 +118,8 @@ static void report(int final) {
         if (f) { rewind(f); while (fgets(line, sizeof line, f)) { unsigned long long lo, hi; if (sscanf(line, "%llx-%llx", &lo, &hi) == 2 && c->a >= lo && c->a < hi) {
             line[strcspn(line, "\n")] = 0; snprintf(where, sizeof where, " in %.150s", line); break; } } }
         int n = c->act - c->miss;
-        LOG("[c3cam]   #%zu %#llx %s angle %.1f deg, agreed %d of %d turns, its turn / the finger's %.3f%s", i, (unsigned long long)c->a, c->kind ? "matrix" : "quaternion",
-            c->ang * 57.29578f, abs(c->hit), c->act, n > 0 ? c->rs / n : 0.f, where);
+        LOG("[c3cam]   #%zu %#llx %s angle %.1f deg, agreed %d of %d turns (still %d), its turn / the finger's %.3f (%.3f..%.3f)%s", i, (unsigned long long)c->a, c->kind ? "matrix" : "quaternion",
+            c->ang * 57.29578f, abs(c->hit), c->act, c->miss, n > 0 ? c->rs / n : 0.f, n > 0 ? c->rmin : 0.f, n > 0 ? c->rmax : 0.f, where);
     }
     if (f) fclose(f);
 }
@@ -137,9 +141,9 @@ static void *cam_main(void *arg) {
         int active = fabs(df) > 0.004;   // the finger turned more than 1.4 degrees in 0.4 s
         if (!(dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u)) active = 0;   // a menu or a film: not counted
         narrow(df, active);
-        if (active) { turns++; quiet = 0; if (turns % 3 == 0) report(0); }
-        else if (turns >= 8 && ++quiet >= 10) break;   // 4 s still after enough turns
-        if (turns >= 8 && g_n <= 12) break;
+        if (active) { turns++; quiet = 0; if (turns % 5 == 0) LOG("[c3cam] %d finger turns, %zu places left", turns, g_n); }
+        else if (turns >= 20 && ++quiet >= 10) break;   // (c3cam2) 4 s still after 20 turns
+        if (turns >= 40) break;
     }
     report(1);
     LOG("[c3cam] done (%d finger turns counted). Exit the game and send the log", turns);
