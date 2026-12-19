@@ -38,3 +38,13 @@ changes get an example image first.
 
 ## Later
 Direct finger camera, haptics, bow hand pop-up, aim toggle stale latch, letters for ZL/ZR/L/R.
+
+## New request (2026-12-19 16:32): back to the old key look
+The user wants the keys as in his screenshot of 16 Dec 01:05 (he will send it again): every key a
+see-through mint outline icon in a thin square frame (binocular and eye top left, silhouette, crosshair,
+wheel key right with a small badge, TAP/SWIPE jump chevrons, bullet fire key, reload at the bottom),
+no coloured fills (no purple cloak, red crouch, green shield), top arcs HUD green/blue.
+Not found yet: theme files (themes/crysis3, overlay_default.tsv) did not change after 12-13, so the
+change is in the drawing code (gfx_vk_present.c). Candidates: 2a9841b (coloured cross icons),
+b364de2 (crossed eye), 64c572e, 497bd7d (own looks for cloak/jump/fire). Find the commit that added
+the colours, put the old look back behind an env switch (default = old look), example image first.
