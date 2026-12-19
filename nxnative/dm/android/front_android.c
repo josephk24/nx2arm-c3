@@ -163,7 +163,7 @@ int dm_c3_top(void) { int v = atomic_load(&g_c3hst); if (v < 0) { v = envoff("DM
 int dm_c3_hstyle(void) { int v = dm_c3_top(); return v <= 2 ? 0 : v == 3 ? 1 : 2; }   // 0 flat, 1 arcs, 2 off
 int dm_c3_tabst(void) { return dm_c3_top() == 0 ? 0 : 1; }   // 0 the CRYSIS 3 tab, 1 the gear
 int dm_c3_ammo_on(void) { int v = atomic_load(&g_c3ammo); if (v < 0) { v = envoff("DM_C3_HUD_AMMO"); atomic_store(&g_c3ammo, v); } return !v; }
-int dm_c3_cloakst(void) { int v = atomic_load(&g_c3clk); if (v < 0) { v = envoff("DM_C3_CLOAK_DOT") ? 2 : 0; atomic_store(&g_c3clk, v); } return v; }   // (c3menu2) the cloak key: 0 a crossed eye, 1 the small circle, 2 the theme's icon
+int dm_c3_cloakst(void) { int v = atomic_load(&g_c3clk); if (v < 0) { v = envoff("DM_C3_CLOAK_DOT") ? 2 : 0; atomic_store(&g_c3clk, v); } return v == 1 ? 0 : v; }   // (c3clk2) the small circle (1) is gone: a saved 1 reads as the eye   // (c3menu2) the cloak key: 0 a crossed eye, 1 the small circle, 2 the theme's icon
 int dm_c3_ctl_mode(void) { int v = atomic_load(&g_c3ctl); return v < 0 ? 0 : v; }   // 0 automatic, 1 yes, 2 no
 int dm_c3_ctl_on(void) { int m = dm_c3_ctl_mode(); return m == 1 || (m == 0 && atomic_load(&g_pads) > 0); }   // a physical controller plays: the touch helpers are off
 int dm_c3_hudsz_idx(void) { return atomic_load(&g_c3hsz); }
@@ -722,6 +722,10 @@ static int c3_gone_named(int ctl) {
 int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in play and in the editor
     (void)layout; if (ctl < 0 || ctl >= OV_N || atomic_load(&g_cset) != 0) return 0;
     { float m[4]; if (!atomic_load(&g_edit) && atomic_load(&g_c3mk) == 0 && OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_BTN_UP && c3_maptap(m)) return 0; }   // (c3hud1) the visor key is on the minimap's corner: shown there although the wheel has it
+    if (!atomic_load(&g_edit) && dm_c3_cross_off()) {   // (c3cross1) Action cross: No: the cross is not drawn and what was in it is back on the pad as plain keys
+        const ov_ctl *c0 = &OV_LAYOUTS[0][ctl]; if (c0->kind == OV_BUTTON && c0->btn == DM_C3_BTN_WHEEL) return 1;
+        return c3_gone_named(ctl);
+    }
     if (!dm_c3_sw(C3SW_SWIPE)) {   // nx2arm-c3: the swipe off: its button goes, its actions are back on the pad
         const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_WHEEL) return 1;
         return c3_gone_named(ctl);
@@ -731,7 +735,7 @@ int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in
 int dm_overlay_hidden(int layout, int ctl) {
     return layout >= 0 && layout <= 1 && ctl >= 0 && ctl < OV_N
         && (atomic_load(&g_cust[atomic_load(&g_edit) ? 1 : 0][layout][ctl][3]) || (OV_LAYOUTS[layout][ctl].kind == OV_MENU && !atomic_load(&g_menu_btn))
-            || (!atomic_load(&g_edit) && atomic_load(&g_cset) == 0 && dm_c3_cross_off() && OV_LAYOUTS[layout][ctl].kind == OV_BUTTON && (OV_LAYOUTS[layout][ctl].btn == DM_BTN_LEFT || OV_LAYOUTS[layout][ctl].btn == DM_BTN_RIGHT || OV_LAYOUTS[layout][ctl].btn == DM_BTN_DOWN))   // (c3beta1) the cross off: its keys are not on the game's pad (not on the menus' pads; the editor still shows them)
+              // (c3cross1) the cross off no longer hides the Left, Right and Down keys: they are plain keys on the pad (the fire mode's three bullets, ...)
             || dm_overlay_gone(layout, ctl)   // (patch-c3wsel1 / c3gone1) in the wheel, or gone: not on the game's pad
             || (ov_c3_hub_on() && OV_LAYOUTS[layout][ctl].kind == OV_BUTTON && (OV_LAYOUTS[layout][ctl].btn == DM_BTN_PLUS || (atomic_load(&g_cset) == 0 && OV_LAYOUTS[layout][ctl].btn == DM_BTN_MINUS))));   // (patch-c3hub2: + in every pad, − on the game's)   // (patch-c3hub1) + and − are in the gear's row on the game's pad
 }
@@ -1189,7 +1193,8 @@ static void menu_do(int item) {
         _Atomic int *a = item == OVM_C3_ACT ? &g_c3act : item == OVM_C3_HSTYLE ? &g_c3hst : item == OVM_C3_TABST ? &g_c3tabst : item == OVM_C3_AMMO ? &g_c3ammo : item == OVM_C3_CLOAKST ? &g_c3clk : &g_c3ctl;
         int n = item == OVM_C3_HSTYLE ? 5 : item == OVM_C3_CTL || item == OVM_C3_CLOAKST ? 3 : 2; (void)dm_c3_cloakst();
         (void)dm_c3_act(); (void)dm_c3_top(); (void)dm_c3_ammo_on(); if (atomic_load(&g_c3ctl) < 0) atomic_store(&g_c3ctl, 0);
-        atomic_store(a, (atomic_load(a) + 1) % n);
+        if (item == OVM_C3_CLOAKST) atomic_store(a, atomic_load(a) == 0 || atomic_load(a) == 1 ? 2 : 0);   // (c3clk2) the cloak key: the eye (0) or the classic icon (2), no circle
+        else atomic_store(a, (atomic_load(a) + 1) % n);
         if (item == OVM_C3_CTL) atomic_store(&g_overlay, !dm_c3_ctl_on());   // the touch gamepad goes with a controller, back without
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
@@ -1542,8 +1547,7 @@ static void ed_do(int b) {
         _Atomic int *h = &g_cust[1][l][g_ed.sel][3]; atomic_store(h, !atomic_load(h)); g_ed.dirty = 1; atomic_fetch_add(&g_cust_ver, 1);
         LOG("[overlay] %s %s", OV_LAYOUTS[l][g_ed.sel].name, atomic_load(h) ? "hidden" : "shown again");
     }
-    else if (b == OVE_WHEEL) { ed_publish(); return; }   // (c3beta1) the wheel is gone: the button is not drawn, a touch there does nothing
-    else if (b == -12345) { if (!ed_wheel_ok(g_ed.sel)) { ed_publish(); return; } int in = !whl_has(1, g_ed.sel); whl_put(g_ed.sel, in); if (in) g_ed.sel = -1; }   // (patch-c3wsel1; c3gone1: put in, it leaves the pad)
+    else if (b == OVE_WHEEL) { if (!ed_wheel_ok(g_ed.sel)) { ed_publish(); return; } int in = !whl_has(1, g_ed.sel); whl_put(g_ed.sel, in); if (in) g_ed.sel = -1; }   // (c3menu5: the button is back) (patch-c3wsel1; c3gone1: put in, it leaves the pad)
     else if (b == OVE_GRID) { atomic_store(&g_set_grid, !atomic_load(&g_set_grid)); settings_save(); }   // a setting, saved now: Cancel does not undo it
     else if (b == OVE_CANCEL) { ed_cancel(); return; }
     else if (b == OVE_SAVE) { ed_close(1); return; }
@@ -1885,7 +1889,7 @@ int dm_c3_det_now(void) __attribute__((weak));   // (c3det1) loader.c: the deton
 static int c3_det(void) { return dm_c3_det_now && dm_c3_det_now() == 1; }
 static int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
 static _Atomic int64_t g_zl_t0; static _Atomic int g_zl_sel = -1;   // the finger on the aim button: since when, and the place it swiped to (-1 none); gfx_vk_present.c draws the hints (dm_c3_zl)
-int dm_c3_zl(int *sel) { int64_t t = atomic_load(&g_zl_t0); *sel = atomic_load(&g_zl_sel); return t && !c3_visor_on_map() && (*sel >= 0 || mono_ns() - t >= 120000000LL); }
+int dm_c3_zl(int *sel) { *sel = -1; return 0; }   // (c3mirino4) no swipe on the aim button, so no hints round it
 static int c3_zlswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ZLSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 static int c3_jcswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_JCSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 int dm_c3_r3left(float W, float H, float out[3]) {   // (c3giro1) the bow's R3 key: above and right of the left stick (DM_C3_R3_DX / DM_C3_R3_DY, stick radii), the size of a face button
@@ -2248,14 +2252,9 @@ static void touch_event(const struct dm_front_input *in) {
             if (!atomic_load(&g_zl_t0)) { atomic_store(&g_zl_t0, g_dt_down[id]); atomic_store(&g_zl_sel, -1); }
             static unsigned zlms = 0; if (!zlms) { const char *e = getenv("DM_C3_JC_MS"); zlms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 100; }
             if (g_zs[id] == 0) {
-                float sx = x - g_ptr_origin[id][0], sy = y - g_ptr_origin[id][1];
-                if (hypotf(sx, sy) / b[2] > 0.9f) {
-                    // (c3mirino3) the aim button has ONE swipe: up = the visor (binoculars, dpad_up); the other directions do nothing (the wheel button keeps the wheel's actions)
-                    int vc = ctl_named("dpad_up"), up = vc >= 0 && sy < 0 && fabsf(sy) >= fabsf(sx) && !c3_visor_on_map();   // (c3hud1) with the visor key on the minimap the aim button has no swipe
-                    g_zs[id] = 2;
-                    atomic_store(&g_zl_sel, up ? 0 : -1);
-                    if (up && dm_c3_ctx_mask() == ~0u) { c3_wheel_buzz(); static int zn; if (zn++ < 200) LOG("[c3zl] swipe up -> visor"); if (g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] swipe: aim off"); } c3_wheel_do(vc); }
-                } else if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000) g_zs[id] = 1;
+                // (c3mirino4) the aim button has NO swipe any more: a short tap is the aim press (or the switch), a longer hold is the held aim
+                if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000) g_zs[id] = 1;
+                else if (!dm_c3_sw(C3SW_ZL)) btn |= DM_BTN_ZL;   // (c3zl1) the held aim (the switch off): pressed at once, not after the tap/hold wait; a short tap still gets its 90 ms pulse on lift
             }
             if (g_zs[id] == 1) btn |= DM_BTN_ZL;
         } else         if (k->kind == OV_BUTTON && k->btn == DM_BTN_B && c3_jcswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: jump button: swipe down = crouch

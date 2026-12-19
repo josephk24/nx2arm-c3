@@ -1383,21 +1383,21 @@ static void c3_aev_obs(const uint64_t *regs) {
 // HUD event 60 = [event+8] -> value +0x10, index +0x20), after rounding (min 100, +0.5) and finding it changed: w8 = the new value, w1 = which meter
 // (patch-c3en2) which meter is the suit's energy: the one that goes down while the cloak is on (HUD event 59 mode 2), at least 3 times; DM_C3_ENERGY=<n>
 // picks entry n of the table below instead (the log lists them). dm_c3_energy: 0..100, -1 not known yet
-typedef struct { uint64_t el; int ix, v, down; } c3_meter_t;
+typedef struct { uint64_t el; int ix, v, down; uint64_t seq; } c3_meter_t;   // (c3en3) seq: the last time the game set this meter
 static c3_meter_t g_c3_m[16]; static int g_c3_mn, g_c3_en_pick = -2;
 static void c3_en_obs(const uint64_t *regs) {
     int v = (int)(uint32_t)regs[8], ix = (int)(uint32_t)regs[1]; uint64_t el = regs[0]; int k = -1;
     for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].el == el && g_c3_m[i].ix == ix) { k = i; break; }
-    if (k < 0) { if (g_c3_mn == 16) return; k = g_c3_mn++; g_c3_m[k] = (c3_meter_t){el, ix, v, 0}; LOG("[c3en] meter #%d: HUD element %#llx index %d (first value %d)", k, (unsigned long long)el, ix, v); }
+    if (k < 0) { if (g_c3_mn == 16) return; k = g_c3_mn++; g_c3_m[k] = (c3_meter_t){el, ix, v, 0, 0}; LOG("[c3en] meter #%d: HUD element %#llx index %d (first value %d)", k, (unsigned long long)el, ix, v); }
     if (v < g_c3_m[k].v && atomic_load(&g_c3_suit) == 2) g_c3_m[k].down++;
-    g_c3_m[k].v = v;
+    g_c3_m[k].v = v; static uint64_t en_seq; g_c3_m[k].seq = ++en_seq;   // (c3en3)
     static int dbg = -1; if (dbg < 0) { const char *d = getenv("DM_C3_HEV"); dbg = d && atoi(d); }
     static int n; if (dbg && n++ < 3000) LOG("[c3en] meter #%d = %d", k, v);
 }
 int dm_c3_energy(void) {
     if (g_c3_en_pick == -2) { const char *e = getenv("DM_C3_ENERGY"); g_c3_en_pick = e ? atoi(e) : -1; }
     int k = g_c3_en_pick;
-    if (k < 0) { int best = -1; for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].down >= 3 && (best < 0 || g_c3_m[i].down > g_c3_m[best].down)) best = i; k = best;
+    if (k < 0) { int best = -1; for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].down >= 3 && (best < 0 || g_c3_m[i].seq > g_c3_m[best].seq)) best = i; k = best;   // (c3en3) of the meters that qualify, the one the game set last: a HUD rebuilt after a load or a death leaves the old element behind, and its frozen value kept the bar stuck
         static int said = -1; if (k != said && k >= 0) { said = k; LOG("[c3en] the suit's energy: meter #%d (went down %d times with the cloak on)", k, g_c3_m[k].down); } }
     return k >= 0 && k < g_c3_mn ? g_c3_m[k].v : -1;
 }
