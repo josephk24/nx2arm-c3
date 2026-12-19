@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">nx2Arm C3</string>
+    <string name="app_name" translatable="false">Crysis 3 Remastered</string>
     <string name="app_tab_library">Library</string>
     <string name="app_tab_builds">Builds</string>
     <string name="app_tab_settings">Settings</string>

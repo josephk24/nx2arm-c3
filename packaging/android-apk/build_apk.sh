@@ -19,8 +19,10 @@ cache=$here/.cache
 variant=${1:-debug}
 # --no-payload: only the app, without the rootfs and the build tools (the phone already has them unpacked)
 payload_flag=""
+# --with-patch: the build also has the C3 Patch launcher icon (the maintainer's tester build); the public APK has none
 for a in "$@"; do
     [[ $a == --no-payload ]] && payload_flag="-PnoPayload"
+    [[ $a == --with-patch ]] && payload_flag="$payload_flag -PwithPatch"
 done
 
 die() { echo "android-apk: $*" >&2; exit 1; }

@@ -85,6 +85,9 @@ android {
         versionCode = 26
         versionName = "0.4.1-alpha06"
         ndk { abiFilters += listOf("arm64-v8a") }
+        // nx2arm-c3 (c3patchapp1): C3 Patch (the NxBridge page, for the maintainer) has its own launcher icon only in a build made with -PwithPatch (build_apk.sh --with-patch);
+        // the public APK has no such icon (it still opens a patch zip shared to it)
+        manifestPlaceholders["patchCategory"] = if (project.hasProperty("withPatch")) "android.intent.category.LAUNCHER" else "android.intent.category.DEFAULT"
         // nx2arm-c3: the assistant is off (no entry, no introduction, no settings page); its code stays, close to upstream
         buildConfigField("boolean", "AGENT", "false")
         buildConfigField("String", "C3_VERSION", "\"C3 0.1 alpha\"")   // nx2arm-c3: the fork's own version (versionName stays nx2Arm's: the profiles download uses it)

@@ -24,6 +24,11 @@ name: Android app
 
 on:
   workflow_dispatch:   # a build of the branch, kept as the run's artifact
+    inputs:
+      with_patch:   # (c3patchapp1) the maintainer's tester build: with the C3 Patch launcher icon (a tag's public build has none)
+        description: With the C3 Patch launcher icon
+        type: boolean
+        default: false
   push:
     tags: ['v*']      # a tag only: a branch push builds nothing
 
@@ -96,7 +101,7 @@ jobs:
       - name: the app
         run: |
           export DOTNET="$(which dotnet)"
-          bash packaging/android-apk/build_apk.sh release
+          bash packaging/android-apk/build_apk.sh release ${{ inputs.with_patch && '--with-patch' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}   # the payload release is public
       - name: the game profiles package
