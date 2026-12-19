@@ -25,6 +25,8 @@ void dm_c3_cam_tick(void);
 #if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
 double dm_tl_yaw_total(void) __attribute__((weak));   // front_android.c: the finger's turn about the vertical so far, revolutions
 uint32_t dm_c3_ctx_mask(void) __attribute__((weak));   // loader.c: ~0u in play
+void dm_haptics_android_tap(void) __attribute__((weak));   // front_android.c: one short buzz
+static void buzz(int n) { for (int i = 0; i < n && dm_haptics_android_tap; i++) { dm_haptics_android_tap(); usleep(250000); } }   // (c3cam5) the search's steps felt, nothing is drawn
 enum { CAP = 1 << 20, BATCH = 256, QSZ = 16, MSZ = 48 };
 typedef struct { uint64_t a; float ang, rs, rmin, rmax; int16_t hit, miss, act; uint8_t kind; } cand_t;   // (c3cam2) rmin / rmax: the spread of its turn / the finger's   // kind 0 quaternion, 1 matrix
 static cand_t *g_c; static size_t g_n;
@@ -81,7 +83,7 @@ static void first_pass(void) {
         }
     }
     fclose(f);
-    LOG("[c3cam] first pass: %zu places that look like a turn about the vertical (%zu more not kept) in %.0f MB, %.1f s", g_n, over, bytes / 1048576.0, (mono() - t0) / 1e9);
+    buzz(1); LOG("[c3cam] first pass: %zu places that look like a turn about the vertical (%zu more not kept) in %.0f MB, %.1f s", g_n, over, bytes / 1048576.0, (mono() - t0) / 1e9);
     LOG("[c3cam] NOW: keep the phone still and turn LEFT and RIGHT with your finger, slowly, for about 40 s, stopping a moment between turns, until the log says done");
 }
 static void narrow(double df, int active) {
@@ -176,19 +178,20 @@ static void *cam_main(void *arg) {
         if (!inplay) inplay = mono(); else if (mono() - inplay > 8000000000LL) break;
     }
     first_pass(); if (!g_n) return NULL;
-    double fp = dm_tl_yaw_total ? dm_tl_yaw_total() : 0; int turns = 0, quiet = 0;
+    double fp = dm_tl_yaw_total ? dm_tl_yaw_total() : 0; int turns = 0;
     for (int it = 0; it < 1500 && g_n; it++) {   // at most 10 minutes
         usleep(400000);
         double fn = dm_tl_yaw_total ? dm_tl_yaw_total() : 0, df = fn - fp; fp = fn;
         int active = fabs(df) > 0.004;   // the finger turned more than 1.4 degrees in 0.4 s
         if (!(dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u)) active = 0;   // a menu or a film: not counted
         narrow(df, active);
-        if (active) { turns++; quiet = 0; if (turns % 5 == 0) { LOG("[c3cam] %d finger turns, %zu places left", turns, g_n); if (g_n <= 40) report(1); } }   // (c3cam3) the ranked list every 5 turns once few are left
-        else if (turns >= 20 && ++quiet >= 10) break;   // (c3cam2) 4 s still after 20 turns
-        if (turns >= 30) break;
+        if (active) { turns++; if (turns % 5 == 0) { LOG("[c3cam] %d finger turns, %zu places left", turns, g_n); if (g_n <= 40) report(1); } }   // (c3cam3) the ranked list every 5 turns once few are left
+        if (turns >= 20) break;   // (c3cam5) enough: the phone buzzes twice
     }
     report(1);
+    buzz(2);
     if (g_n && turns >= 20) poke_test();
+    buzz(3);
     LOG("[c3cam] done (%d finger turns counted). Exit the game and send the log", turns);
     return NULL;
 }
