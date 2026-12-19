@@ -84,10 +84,19 @@ object C3Rows {
             flag("Docked mode", "Modalità dock", "docked", 0),
             flag("GPU turbo", "GPU turbo", "gpu_turbo", 0),
         )),
+        Triple("HUD", "HUD", listOf(   // (c3app1) the in-game menu's HUD rows, now also on the start page (same settings.txt keys)
+            steps("Top HUD", "HUD in alto", "c3top", 4, listOf(0, 1, 2, 3, 4),
+                listOf("Tab" to "Scheda", "Bars" to "Barre", "Bars + health" to "Barre + salute", "Arcs" to "Semicerchi", "Off" to "Spento")),
+            steps("Ammo in the centre", "Munizioni al centro", "c3ammo", 0, listOf(0, 1), listOf("Yes" to "Sì", "No" to "No")),
+            steps("Cloak key", "Tasto invisibilità", "c3clk", 0, listOf(0, 2), listOf("Eye" to "Occhio", "Classic" to "Classica")),
+        )),
         Triple("CRYSIS", "CRYSIS", listOf(
             useRow,
             bit("Auto armour", "Armatura automatica", 0),
-            bit("Aim toggle (ZL)", "Mira a interruttore (ZL)", 1),
+            C3Row("Aim", "Mira",   // (c3app1) plain words: no button names. Hold = aim while pressed; Tap = a tap switches the aim on, the next tap off (bit 1 of c3sw)
+                { s -> mask(s) shr 1 and 1 },
+                listOf("Hold" to "Tieni premuto", "Tap to switch" to "Tocca per attivare"),
+                { s, v -> s.set("c3sw", (mask(s) and (1 shl 1).inv()) or (v shl 1)) }),
             bit("Bow: aim off after shot", "Arco: esci dalla mira dopo il tiro", 2),
             C3Row("Slow motion in weapon menu", "Rallentatore nel menu armi",
                 { s -> listOf(0, 2, 3, 5, 10).indexOf(s.get("c3slowx") ?: 10).let { i -> if (i < 0) 4 else i } },
@@ -109,8 +118,10 @@ object C3Rows {
     private fun row(en: String) = allTabs.flatMap { it.third }.first { it.en == en }
 
     /** The beta's short list: four rows on one page (the language is the start page's EN/IT chip). */
-    val tabs: List<Triple<String, String, List<C3Row>>> = listOf(
-        Triple("GAME", "GIOCO", listOf(row("Motion aim"), row("Touch feedback"), row("Frame rate"), row("Use button"))),
+    val tabs: List<Triple<String, String, List<C3Row>>> = listOf(   // (c3app1) three pages: GAME, HUD, CRYSIS
+        Triple("GAME", "GIOCO", listOf(row("Motion aim"), row("Touch feedback"), row("Frame rate"), row("Aim"), row("Use button"))),
+        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"))),
+        Triple("CRYSIS", "CRYSIS", listOf(row("Auto armour"), row("Bow: aim off after shot"), row("Slow motion in weapon menu"), row("Silent kill: distance"), row("Silent kill: angle"), row("Press outline"))),
     )
 }
 
@@ -241,7 +252,10 @@ object C3Help {
         "GPU turbo" to ("Keeps the graphics chip at full speed: fewer drops, more heat and battery." to "Tiene il chip grafico al massimo: meno cali, più calore e batteria."),
         "Use button" to ("How the Use button shows up: only when there is something to use, or always (the three beta ones)." to "Come appare il tasto Usa: solo quando c'è qualcosa da usare, o sempre (i tre in beta)."),
         "Auto armour" to ("Turns the armour on by itself when you take hits (touch only)." to "Accende da sola l'armatura quando vieni colpito (solo touch)."),
-        "Aim toggle (ZL)" to ("A tap on aim keeps aiming until the next tap, instead of holding (touch only)." to "Un tocco su mira resta in mira fino al tocco dopo, invece di tenere premuto (solo touch)."),
+        "Aim" to ("Hold: you aim while you press the aim button. Tap: one tap turns the aim on, the next tap turns it off (touch only). The binoculars have their own key." to "Tieni premuto: miri finché premi il tasto mira. Tocca per attivare: un tocco accende la mira, il tocco dopo la spegne (solo touch). Il binocolo ha il suo tasto."),
+        "Top HUD" to ("The health and energy bars at the top: a tab, bars, bars with health, arcs, or none." to "Le barre di salute ed energia in alto: scheda, barre, barre con salute, semicerchi o niente."),
+        "Ammo in the centre" to ("Our own ammo counter under the crosshair, in place of the game's box." to "Il nostro contatore munizioni sotto il mirino, al posto della scatola del gioco."),
+        "Cloak key" to ("How the cloak button looks: a crossed eye in a ring, or the classic icon of the theme." to "Come appare il tasto invisibilità: un occhio barrato in un anello, o l'icona classica del tema."),
         "Bow: aim off after shot" to ("After a bow shot the aim is let go by itself (touch only)." to "Dopo un tiro con l'arco la mira si toglie da sola (solo touch)."),
         "Slow motion in weapon menu" to ("Slows the game while the weapon menu is open: 2x to 10x slower (touch only)." to "Rallenta il gioco mentre il menu armi è aperto: da 2 a 10 volte (solo touch)."),
         "Action swipe wheel" to ("Swipe on the wheel button to pick an action without opening it." to "Scorri sul tasto ruota per scegliere un'azione senza aprirla."),
