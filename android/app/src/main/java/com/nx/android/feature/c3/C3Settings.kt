@@ -52,7 +52,7 @@ object C3Rows {
         C3Row(en, it, { s -> values.indexOf(s.get(key) ?: def).coerceAtLeast(0) }, labels, { s, v -> s.set(key, values[v]) })
 
     // the Crysis switches: bits of c3sw= (front_android.c C3SW_*); absent = the runtime's default set
-    private const val C3SW_DEFAULT = 1 or (1 shl 2) or (1 shl 3) or (1 shl 4) or (1 shl 5) or (1 shl 6)
+    private const val C3SW_DEFAULT = 1 or (1 shl 2) or (1 shl 3) or (1 shl 5) or (1 shl 6)   // (c3beta1) no swipe wheel (bit 4) from the start
     private fun mask(s: C3SettingsFile) = s.get("c3sw")?.takeIf { it >= 0 } ?: C3SW_DEFAULT
     private fun bit(en: String, it: String, b: Int) = C3Row(en, it,
         { s -> mask(s) shr b and 1 }, OFF_ON,
@@ -70,10 +70,11 @@ object C3Rows {
 
     private val TEST_ENV = listOf("DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP")
 
-    val tabs: List<Triple<String, String, List<C3Row>>> = listOf(
+    // every row the code knows, kept so a patch can bring one back; the gear shows only [tabs] (the beta's short list)
+    val allTabs: List<Triple<String, String, List<C3Row>>> = listOf(
         Triple("GAME", "GIOCO", listOf(
             flag("FPS counter", "Contatore FPS", "fps", 0),
-            flag("Motion aim", "Mira col giroscopio", "motion", 0),
+            flag("Motion aim", "Mira col giroscopio", "motion", 1),   // on from the start (the runtime already is: g_motion_on)
             flag("Rumble", "Vibrazione", "rumble", 1),
             flag("Touch feedback", "Feedback tattile", "hapt", 1),
         )),
@@ -103,6 +104,13 @@ object C3Rows {
                 listOf("180" to "180", "240" to "240", "360" to "360"),
                 { s, v -> s.set("c3ka", listOf(180, 240, 360)[v]); C3Kill.apply(s) }),
         )),
+    )
+
+    private fun row(en: String) = allTabs.flatMap { it.third }.first { it.en == en }
+
+    /** The beta's short list: four rows on one page (the language is the start page's EN/IT chip). */
+    val tabs: List<Triple<String, String, List<C3Row>>> = listOf(
+        Triple("GAME", "GIOCO", listOf(row("Motion aim"), row("Touch feedback"), row("Frame rate"), row("Use button"))),
     )
 }
 
@@ -223,7 +231,7 @@ object C3Help {
     private val H = mapOf(
         "Controls opacity" to ("How see-through the touch controls are." to "Quanto sono trasparenti i comandi touch."),
         "FPS counter" to ("Shows FPS, chip and battery temperature and power use in a corner." to "Mostra in un angolo FPS, temperatura di chip e batteria e consumo."),
-        "Motion aim" to ("Aim by moving the phone (its gyroscope), also with a gamepad that has none." to "Miri muovendo il telefono (giroscopio), anche con un gamepad che non lo ha."),
+        "Motion aim" to ("Aim by moving the phone (its gyroscope), sitting or lying down. On from the start: switch it off here, not in the game menu." to "Miri muovendo il telefono (giroscopio), seduto o sdraiato. Acceso di partenza: spegnilo qui, non dal menu di gioco."),
         "Rumble" to ("The game's vibration. Off also turns off the touch feedback." to "La vibrazione del gioco. Spenta, spegne anche il feedback tattile."),
         "Touch feedback" to ("A short tap of vibration on each press of a touch button." to "Un piccolo colpo di vibrazione a ogni pressione di un tasto touch."),
         "Menu language" to ("The language of these menus (the game keeps its own)." to "La lingua di questi menu (il gioco tiene la sua)."),

@@ -317,10 +317,10 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 // nx2arm-c3: four tabs. Gioco: what a player touches while playing (the gamepad, the counter, the gyroscope, rumble, saves, audio);
 // Grafica: the picture and the frame rate; Crysis: the game's own switches (patch-c3 series, next step); Prove: the technical rows
 // (the approved mock-up, crysis2/layout/menu_*.png: only these rows; the rest of nx2Arm's rows are gone from the menu, their settings stay as they are)
-static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_C3_CTL, OVM_EDIT, OVM_OPACITY, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1},   // (c3menu1: the physical controller row on top)
-                                                         {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1},
-                                                         {OVM_C3_USE, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, -1, -1, -1, -1},   // (c3menu3: Crysis = how it plays)   // (2026-12-18) one hand for every action is always on: no row
-                                                         {OVM_C3_HSTYLE, OVM_C3_AMMO, OVM_C3_ACT, OVM_C3_CLOAKST, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, -1, -1, -1, -1}};   // (c3menu3: HUD = how it looks; HSTYLE is the Top HUD row)   // c3hud1: the HUD tab
+static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_C3_CTL, OVM_EDIT, OVM_OPACITY, OVM_MOTION, OVM_HAPT, -1, -1, -1, -1, -1, -1},   // (c3beta1) the beta's short list: the other rows are hidden, their settings stay as they are (the rows are in git history)
+                                                         {OVM_PIN, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+                                                         {OVM_C3_USE, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1},
+                                                         {OVM_C3_HSTYLE, OVM_C3_AMMO, OVM_C3_ACT, -1, -1, -1, -1, -1, -1, -1, -1}};
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start
 static const char *const OVM_T_ENV[4] = {"DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP"};
@@ -618,16 +618,21 @@ static inline const ov_ctl *ov_c3_hub_ctl(const ov_ctl *L) { for (int i = 0; i <
 static inline int ov_c3_hub_in_tab(void) { return dm_c3_tab_on && dm_c3_tab_on(); }   // (c3tabrow1) the tab stands for the gear: the row sits inside the tab
 static inline void ov_c3_tab_rect_open(float W, float H, float r[4]) {   // (c3tabrow2) the tab while its row is open: wider and taller, it drops and grows from the top
     ov_c3_tab_rect(W, H, r); r[3] *= 2.2f; r[2] = H * 0.62f; r[0] = (W - r[2]) / 2; }
+int dm_c3_pm(void) __attribute__((weak));   // (c3pm1) front_android.c: + and - always shown either side of the gear (DM_C3_PM=0 turns it off)
+static inline int ov_c3_pm(void) { return !ov_c3_hub_in_tab() && dm_c3_pm && dm_c3_pm(); }
 static inline void ov_c3_hub_item(const ov_ctl *m, float W, float H, int i, int n, float o[3]) {
+    if (ov_c3_pm() && n > 0) {   // (c3pm1) + left of the gear and - right of it, on the gear's own line (only + where the pad has just that)
+        float b[4]; ov_box(m, W, H, b); float half = fmaxf(b[2], b[3]), step = 2.3f * half;
+        o[0] = b[0] + (i == 0 ? -step : step); o[1] = b[1]; o[2] = 0.9f * half; return; }
     if (ov_c3_hub_in_tab() && n > 0) {   // (c3tabrow1) n icons side by side inside the CRYSIS 3 tab, nothing drops below it
         float r[4]; ov_c3_tab_rect_open(W, H, r); float cw = r[2] / (float)n;
         o[0] = r[0] + cw * ((float)i + 0.5f); o[1] = r[1] + r[3] * 0.42f; o[2] = fminf(r[3] * 0.55f, cw * 0.55f); return; }
     float b[4], y0 = 0, h = H, bh; ov_box(m, W, H, b); if (ov_band(W, H, &y0, &bh)) h = bh;
     // nx2arm-c3: a half-moon round the gear, which stays in the middle: the icons on an arc under it (over it when the gear is low), 120 degrees for three
     float D = 0.13f * h, half = fmaxf(b[2], b[3]), R = 1.25f * half + 0.95f * D, down = b[1] < y0 + h / 2 ? 1.f : -1.f;
-    float span = n > 1 ? (n > 2 ? 2.0944f : 1.5708f) : 0, a = 1.5708f + span / 2 - (n > 1 ? span * (float)i / (float)(n - 1) : 0);
-    float cx = fminf(fmaxf(b[0], R * 0.87f + 0.6f * D), W - R * 0.87f - 0.6f * D);   // (whole on the screen)
-    o[0] = cx + R * cosf(a); o[1] = b[1] + down * R * sinf(a); o[2] = D;
+    // (c3hubrow1) the icons on one straight line, same height and same step (the half-moon's old x places), the middle one under the gear
+    float step = n > 2 ? 0.866f * R : 1.4142f * R, cx = fminf(fmaxf(b[0], step * (float)(n - 1) / 2 + 0.6f * D), W - step * (float)(n - 1) / 2 - 0.6f * D);   // (whole on the screen)
+    o[0] = cx + step * ((float)i - (float)(n - 1) / 2); o[1] = b[1] + down * R; o[2] = D;
 }
 static inline int ov_c3_hub_at(const ov_ctl *m, float W, float H, float x, float y, int n) {   // the place under (x, y), -1 none
     if (ov_c3_hub_in_tab() && n > 0) {   // (c3tabrow1) the tab split in n equal cells, a little room under it for the finger

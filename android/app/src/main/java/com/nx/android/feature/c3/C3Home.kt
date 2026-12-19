@@ -97,11 +97,13 @@ fun C3Home(
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var ital by remember { mutableStateOf(prefs.bool(KEY_IT)) }
-    fun t(en: String, itText: String) = if (ital) itText else en
 
     val entry = library.games.firstOrNull { e -> e.titleId.equals(C3Rows.TITLE_ID, true) && e.pack != null }
     val packDir: File? = entry?.pack?.pack
+    // (c3beta1) English only, unless the player turned Italian on in settings.txt (italian=1): then the EN / IT chip shows
+    val italOk = remember(packDir) { packDir?.let { d -> C3SettingsFile(File(d, "settings.txt")).get("italian") == 1 } == true }
+    var ital by remember { mutableStateOf(italOk && prefs.bool(KEY_IT)) }
+    fun t(en: String, itText: String) = if (ital) itText else en
     var gameFile by remember { mutableStateOf(prefs.str(KEY_NSP).ifEmpty { entry?.sourcePath ?: "" }) }
     val src = File(gameFile)
     val keys = prefs.keys
@@ -156,11 +158,13 @@ fun C3Home(
                 val free = remember(running) { ctx.filesDir.usableSpace / (1L shl 30) }
                 Text(t("Free", "Liberi") + " $free GB", color = DIM, fontSize = 13.sp)
                 Spacer(Modifier.width(16.dp))
-                Chip(if (ital) "IT" else "EN") {
-                    ital = !ital; prefs.put(KEY_IT, ital)
-                    packDir?.let { d -> C3SettingsFile(File(d, "settings.txt")).set("lang_it", if (ital) 1 else 0) }
+                if (italOk) {
+                    Chip(if (ital) "IT" else "EN") {
+                        ital = !ital; prefs.put(KEY_IT, ital)
+                        packDir?.let { d -> C3SettingsFile(File(d, "settings.txt")).set("lang_it", if (ital) 1 else 0) }
+                    }
+                    Spacer(Modifier.width(10.dp))
                 }
-                Spacer(Modifier.width(10.dp))
                 Chip("⚙") { gearOpen = true }
             }
             Spacer(Modifier.height(8.dp))
@@ -394,8 +398,10 @@ private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClos
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (file?.get("advanced") == 1) {   // (c3beta1) the nx2Arm library button shows only with advanced=1 in settings.txt
                 Box(Modifier.weight(1f).height(46.dp).border(1.5.dp, Color(0xFFFF4D4D)).clickable(onClick = onAdvanced), contentAlignment = Alignment.Center) {
                     Text(t("ADVANCED (nx2Arm)", "AVANZATE (nx2Arm)"), color = Color(0xFFFF6B6B), fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                }
                 }
                 Box(Modifier.weight(1f).height(46.dp).background(CYAN).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
                     Text(t("CLOSE", "CHIUDI"), color = BG, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
