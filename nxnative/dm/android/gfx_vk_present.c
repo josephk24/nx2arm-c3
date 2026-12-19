@@ -1613,13 +1613,13 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             static float k = 0; if (k <= 0) { const char *e = getenv("DM_C3_CLOAK_DOT_K"); k = e && atof(e) > 0 ? (float)atof(e) : 0.4f; }
             int en = dm_c3_energy ? dm_c3_energy() : -1; if (!pr && en >= 0 && en < DM_C3_EN_LOW) a *= 0.2f + 0.8f * beat;
             if (dm_c3_cloakst && dm_c3_cloakst() == 0) {   // (c3menu2) a crossed eye in a white ring, the ring as big as the circle's key
-                float r = R * 0.55f, lw = fmaxf(2.f, R * 0.07f), ex = r * 0.62f, ey = r * 0.34f; enum { NE = 8 };
+                float r = R * 0.55f, lw = fmaxf(2.f, R * 0.07f), ex = r * 0.74f, eh = r * 0.50f; enum { NE = 14 };   // (c3occhio1) an almond eye: two arcs meeting in points, a ring for the iris, a dot for the pupil
                 ov_sprite(cb, SP_RING, b[0], b[1], r, a);
-                for (int q = 0; q < NE; q++) { float t0 = 3.14159265f * q / NE, t1 = 3.14159265f * (q + 1) / NE;   // the eye: two arcs, top and bottom
-                    ov_c3_line(cb, SP_WHITE, b[0] - ex * cosf(t0), b[1] - ey * sinf(t0), b[0] - ex * cosf(t1), b[1] - ey * sinf(t1), lw, a);
-                    ov_c3_line(cb, SP_WHITE, b[0] - ex * cosf(t0), b[1] + ey * sinf(t0), b[0] - ex * cosf(t1), b[1] + ey * sinf(t1), lw, a); }
-                ov_sprite(cb, SP_RING, b[0], b[1], r * 0.16f, a);
-                ov_c3_line(cb, SP_WHITE, b[0] - r * 0.62f, b[1] + r * 0.62f, b[0] + r * 0.62f, b[1] - r * 0.62f, lw * 1.2f, a);   // the bar
+                for (int q = 0; q < NE; q++) { float u0 = 2.f * q / NE - 1.f, u1 = 2.f * (q + 1) / NE - 1.f, y0 = eh * (1.f - u0 * u0), y1 = eh * (1.f - u1 * u1);
+                    ov_c3_line(cb, SP_WHITE, b[0] + ex * u0, b[1] - y0, b[0] + ex * u1, b[1] - y1, lw, a);
+                    ov_c3_line(cb, SP_WHITE, b[0] + ex * u0, b[1] + y0, b[0] + ex * u1, b[1] + y1, lw, a); }
+                ov_sprite(cb, SP_RING, b[0], b[1], r * 0.30f, a); ov_sprite(cb, SP_RING, b[0], b[1], r * 0.12f, a);
+                ov_c3_line(cb, SP_WHITE, b[0] - r * 0.60f, b[1] + r * 0.62f, b[0] + r * 0.60f, b[1] - r * 0.62f, lw * 1.2f, a);   // the bar
                 if (pr) ov_sprite(cb, SP_RING, b[0], b[1], r * 0.86f, a);
             } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B) {   // the jump: a dot, 4 arrows up (jump, mint) and 4 down (crouch, amber), the nearest the brightest
@@ -2020,7 +2020,12 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
                 ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
                 float by = ty + h + H * 0.012f, lw = fmaxf(1.5f, h * 0.07f);
-                for (int k = 0; k < nb; k++) { float bx = bcx + (k - (nb - 1) / 2.f) * H * 0.014f; ov_c3_line(cb, SP_MINT, bx, by, bx, by + H * 0.016f, lw, 1.f); }
+                for (int k = 0; k < nb; k++) {   // (c3hudbullet1) the fire mode as the sheet's bullets (orange): a body, a pointed tip, a base line; 1 or 3
+                    float bx = bcx + (k - (nb - 1) / 2.f) * H * 0.0125f, hw = H * 0.0042f, u = H * 0.0036f;
+                    ov_block(cb, SP_AMBER, bx - hw, by + u * 2.4f, bx + hw, by + u * 5.2f, 1.f);   // the case
+                    ov_block(cb, SP_AMBER, bx - hw * 0.8f, by + u * 1.2f, bx + hw * 0.8f, by + u * 2.4f, 1.f); ov_block(cb, SP_AMBER, bx - hw * 0.5f, by + u * 0.4f, bx + hw * 0.5f, by + u * 1.2f, 1.f);   // the tip
+                    ov_block(cb, SP_AMBER, bx - hw, by + u * 5.5f, bx + hw, by + u * 5.9f, 1.f);   // the base
+                }
             } else {
             char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
             float kk = H * 0.034f / (float)g_ov.gl, w = ov_fps_len(t, kk), x = cx - w / 2, ty = ytip + H * 0.012f;
@@ -2042,12 +2047,19 @@ static void ov_c3_hud(VkCommandBuffer cb) {
 }
 static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, int bow) {   // (c3menu3) the weapon's icon, in lines, in the box x, y, w x h: bow 1 a bow, 2 a pistol, 3 a grenade, else a rifle
     float lw = fmaxf(2.f, h * 0.09f), my = y + h * 0.5f;
-    if (bow == 1) {   // a bow standing up: the limbs (a flat arc) and the string
-        float cx2 = x + w * 0.55f, r = h * 0.55f; enum { NB = 8 };
-        for (int q = 0; q < NB; q++) { float a0 = -1.2f + 2.4f * q / NB, a1 = -1.2f + 2.4f * (q + 1) / NB;
-            ov_c3_line(cb, SP_MINT, cx2 - r * 0.6f * cosf(a0), my + r * sinf(a0), cx2 - r * 0.6f * cosf(a1), my + r * sinf(a1), lw, 1.f); }
-        ov_c3_line(cb, SP_MINT, cx2 - r * 0.6f * cosf(-1.2f), my + r * sinf(-1.2f), cx2 - r * 0.6f * cosf(1.2f), my + r * sinf(1.2f), lw * 0.6f, 0.9f);
-        ov_c3_line(cb, SP_MINT, x + w * 0.05f, my, x + w * 0.95f, my, lw * 0.8f, 0.9f);   // the arrow
+    if (bow == 1) {   // (c3hudfreccia1) the bow: the arrow of the sheet's arrow icon (c3g_freccia): a diagonal shaft, the head up right, the feathers down left
+        float u = h * 0.95f, ox = x + w * 0.5f - u * 0.5f, oy = y + h * 0.5f - u * 0.5f, k = 0.70710678f;
+        #define AP(fx, fy) ox + u * (fx), oy + u * (fy)
+        float tx = 0.92f, ty = 0.08f, sx = 0.14f, sy = 0.86f, hx0 = tx - 0.30f * k, hy0 = ty + 0.30f * k;   // tip, tail (in the box of side u), the head's base
+        ov_c3_line(cb, SP_MINT, AP(sx + 0.05f, sy - 0.05f), AP(hx0, hy0), lw * 1.5f, 1.f);   // the shaft
+        float hb = 0.30f, hx = tx - hb * k, hy = ty + hb * k, wg = 0.17f;   // the head: base centre, its wings across the shaft, filled with lines to the tip
+        for (int q = -3; q <= 3; q++) ov_c3_line(cb, SP_MINT, AP(tx, ty), AP(hx + wg * k * q / 3.f, hy + wg * k * q / 3.f), lw * 1.3f, 1.f);
+        for (int q = 0; q < 2; q++) {   // the feathers: two short strokes back from the shaft, to both sides
+            float t = 0.04f + 0.12f * q, bx = sx + (tx - sx) * t * 0.9f + 0.04f, by = sy + (ty - sy) * t * 0.9f - 0.04f;
+            ov_c3_line(cb, SP_MINT, AP(bx, by), AP(bx - 0.17f * k - 0.10f * k, by + 0.17f * k - 0.10f * k), lw * 1.2f, 1.f);
+            ov_c3_line(cb, SP_MINT, AP(bx, by), AP(bx - 0.17f * k + 0.10f * k, by + 0.17f * k + 0.10f * k), lw * 1.2f, 1.f);
+        }
+        #undef AP
         return;
     }
     if (bow == 2) {   // (c3menu4) a pistol: a short slide and a grip, at the right of the box
