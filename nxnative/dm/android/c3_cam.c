@@ -123,6 +123,48 @@ static void report(int final) {
     }
     if (f) fclose(f);
 }
+// (c3cam4) step 2: which of the places that turn with the finger is the one the others copy. Each one in turn is turned by +10 degrees (written with
+// process_vm_writev), then the others are read 0.25 s later: the one that the others follow, and that keeps the new value, is the game's own. It is then put back.
+// Only while the finger is still (a finger turn in that time spoils the reading: it is done again).
+static int peek1(uint64_t a, float *f, int n) { struct iovec l = {f, (size_t)n * 4}, r = {(void *)(uintptr_t)a, (size_t)n * 4}; return process_vm_readv(getpid(), &l, 1, &r, 1, 0) == n * 4; }
+static int poke1(uint64_t a, const float *f, int n) { struct iovec l = {(void *)f, (size_t)n * 4}, r = {(void *)(uintptr_t)a, (size_t)n * 4}; return process_vm_writev(getpid(), &l, 1, &r, 1, 0) == n * 4; }
+static int ang_now(const cand_t *c, float *ang) { float f[12]; return peek1(c->a, f, 12) && yaw_of(f, c->kind, ang); }
+static int turn_by(const cand_t *c, float d) {   // turn the place by d radians about the vertical
+    float f[12]; if (!peek1(c->a, f, 12)) return 0; float ang; if (!yaw_of(f, c->kind, &ang)) return 0;
+    float cs = cosf(d), sn = sinf(d);
+    if (c->kind == 0) { float ch = cosf(d / 2), sh = sinf(d / 2), z = f[2], w = f[3]; f[2] = z * ch + w * sh; f[3] = w * ch - z * sh; return poke1(c->a + 8, f + 2, 2); }
+    float m00 = f[0], m01 = f[1], m10 = f[4], m11 = f[5];
+    f[0] = cs * m00 - sn * m10; f[1] = cs * m01 - sn * m11; f[4] = sn * m00 + cs * m10; f[5] = sn * m01 + cs * m11;
+    return poke1(c->a, f, 2) && poke1(c->a + 16, f + 4, 2);
+}
+static float wrapd(float a) { while (a > (float)M_PI) a -= 2.f * (float)M_PI; while (a < -(float)M_PI) a += 2.f * (float)M_PI; return a; }
+static void poke_test(void) {
+    size_t n = 0; float ref = g_c[0].ang;
+    for (size_t i = 0; i < g_n && n < 24; i++) if (fabsf(wrapd(g_c[i].ang - ref)) < 0.01f) g_c[n++] = g_c[i];   // the group with the best one's angle
+    LOG("[c3cam] STEP 2: %zu places with the same angle. Keep your finger OFF the screen and the phone still: the view may jump by 10 degrees a few times", n);
+    sleep(3);
+    const float D = 10.f * (float)M_PI / 180.f;
+    for (size_t i = 0; i < n; i++) {
+        for (int tries = 0; tries < 6; tries++) {
+            double f0 = dm_tl_yaw_total ? dm_tl_yaw_total() : 0;
+            float before[24], after[24]; int okb[24] = {0}, oka[24] = {0};
+            for (size_t j = 0; j < n; j++) okb[j] = ang_now(&g_c[j], &before[j]);
+            if (!okb[i] || !turn_by(&g_c[i], D)) { LOG("[c3cam]   #%zu %#llx: gone, skipped", i, (unsigned long long)g_c[i].a); break; }
+            usleep(250000);
+            for (size_t j = 0; j < n; j++) oka[j] = ang_now(&g_c[j], &after[j]);
+            double f1 = dm_tl_yaw_total ? dm_tl_yaw_total() : 0;
+            if (fabs(f1 - f0) > 0.001) { turn_by(&g_c[i], -D); LOG("[c3cam]   #%zu: the finger moved, again", i); sleep(1); continue; }
+            int follow = 0, kept = oka[i] && fabsf(wrapd(after[i] - before[i] - D)) < 0.02f;
+            for (size_t j = 0; j < n; j++) if (j != i && okb[j] && oka[j] && fabsf(wrapd(after[j] - before[j] - D)) < 0.05f) follow++;
+            LOG("[c3cam]   #%zu %#llx %s: turned +10 deg -> %s, %d of %zu others followed%s", i, (unsigned long long)g_c[i].a, g_c[i].kind ? "matrix" : "quaternion",
+                kept ? "kept" : "put back by the game", follow, n - 1, follow * 2 >= (int)n - 1 && kept ? "   <== THE GAME'S OWN" : "");
+            if (kept) turn_by(&g_c[i], -D);   // back as it was
+            sleep(1);
+            break;
+        }
+    }
+    LOG("[c3cam] STEP 2 done");
+}
 static void *cam_main(void *arg) {
     (void)arg; setpriority(PRIO_PROCESS, 0, 10);
     LOG("[c3cam] camera search on (DM_C3_CAMSCAN=1, diagnostic): it starts 8 s after you are in play");
@@ -146,6 +188,7 @@ static void *cam_main(void *arg) {
         if (turns >= 30) break;
     }
     report(1);
+    if (g_n && turns >= 20) poke_test();
     LOG("[c3cam] done (%d finger turns counted). Exit the game and send the log", turns);
     return NULL;
 }
