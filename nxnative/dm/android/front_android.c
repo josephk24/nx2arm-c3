@@ -2527,6 +2527,7 @@ static void rotation_poll(int64_t now) {
     if ((r & 3) != g_rot || first) LOG("front end: display rotation %d degrees: motion axes follow it", (r & 3) * 90);
     g_rot = r & 3; first = 0;
 }
+static int gyro_local(void) { static int lg = -1; if (lg < 0) { const char *v = getenv("DM_C3_GYRO_LOCAL"); lg = v && atoi(v) > 0; if (lg) LOG("[c3gyro] the gyroscope in the phone's own frame (DM_C3_GYRO_LOCAL=1)"); } return lg; }   // (c3gyroloc1)
 static void motion_feed(const ASensorEvent *e, const double acc[3]) {   // a gyroscope sample with the latest acceleration (device frame, m/s^2) → the host
     static int log = -1; static int64_t logged;
     if (!atomic_load(&g_motion_on)) return;   // the menu's row was switched off: in-flight samples after the unregister go nowhere
@@ -2542,11 +2543,29 @@ static void motion_feed(const ASensorEvent *e, const double acc[3]) {   // a gyr
         // does not split it between y and z (a game that reads one axis lost cos(tilt) of it). fa = the acceleration in G (screen frame), its direction is gravity's.
         static int yf = -1; if (yf < 0) { const char *v = getenv("DM_C3_YAWFIX"); yf = v ? atoi(v) != 0 : 1; }
         double n = sqrt((double)fa[0] * fa[0] + (double)fa[1] * fa[1] + (double)fa[2] * fa[2]);
-        if (yf && n > 0.6 && n < 1.6 && fabs(fa[1] / n) > 0.3) {   // phone not flat: gravity has a real y share
+        if (yf && !gyro_local() && n > 0.6 && n < 1.6 && fabs(fa[1] / n) > 0.3) {   // phone not flat: gravity has a real y share
             double u0 = fa[0] / n, u1 = fa[1] / n, u2 = fa[2] / n, yaw = fg[0] * u0 + fg[1] * u1 + fg[2] * u2;
             double sy = u1 < 0 ? -1.0 : 1.0;
             fg[0] -= (float)(yaw * u0); fg[1] -= (float)(yaw * u1); fg[2] -= (float)(yaw * u2);   // what is left: the turns about the other axes
             fg[1] += (float)(yaw * sy);
+        }
+    }
+    {   // (c3gyroloc1) DM_C3_GYRO_LOCAL=1: the gyroscope in the phone's own frame. The game is told the phone is always held upright (gravity toward the bottom edge),
+        // so a turn about the phone's short side is always the view's left / right, lying down too (with the real gravity a phone held over the face turned about an axis
+        // far from gravity's, and the view moved little). The up / down turns the reference with them (tl_step on the finger's rotation, shared), so it never fights them
+        if (gyro_local()) {
+            static int64_t lp; double dt = lp && e->timestamp > lp ? (double)(e->timestamp - lp) / 1e9 : 0; if (dt > 0.05) dt = 0.05; lp = e->timestamp;
+            if (dt > 0) tl_step(fg[0], 0, dt);   // the real up / down turn turns the reference
+            { double *q = g_tl_q, k = dt * 0.5; q[0] += (1 - q[0]) * k; q[1] -= q[1] * k; q[2] -= q[2] * k; q[3] -= q[3] * k;   // back to upright over a few seconds (no long drift)
+              double m = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]); if (m > 1e-9) for (int i = 0; i < 4; i++) q[i] /= m; }
+            const float up[3] = {0, -1, 0}; float r[3]; tl_acc(up, r); fa[0] = r[0]; fa[1] = r[1]; fa[2] = r[2];
+            fg[2] = 0;   // the roll is not the view's
+            if (g_tl_on > 0) {   // the finger's turn on top, as before
+                static int64_t pv; double dt2 = pv && e->timestamp > pv ? (double)(e->timestamp - pv) / 1e9 : 0; if (dt2 > 0.05) dt2 = 0.05; pv = e->timestamp;
+                double wx, wy; tl_take(dt2, &wx, &wy);
+                if (wx != 0 || wy != 0) { tl_step(wx, 0, dt2); tl_acc(up, r); fa[0] = r[0]; fa[1] = r[1]; fa[2] = r[2]; float t[3]; tl_gyro(fa, wx, wy, t); fg[0] += t[0]; fg[1] += t[1]; fg[2] += t[2]; }
+            }
+            goto c3_fed;
         }
     }
     if (g_tl_on > 0) {
@@ -2558,6 +2577,7 @@ static void motion_feed(const ASensorEvent *e, const double acc[3]) {   // a gyr
         tl_acc(fa, rot); fa[0] = rot[0]; fa[1] = rot[1]; fa[2] = rot[2];
         if (moving) { float t[3]; tl_gyro(fa, wx, wy, t); fg[0] += t[0]; fg[1] += t[1]; fg[2] += t[2]; }
     }   // the finger's turn (DM_TLOOK), as if the device turned
+c3_fed:
     dm_motion_set(fa, fg, e->timestamp);
     if (log && e->timestamp - logged >= 1000000000) { logged = e->timestamp;
         LOG("front end: motion (rotation %d) acc %+.2f %+.2f %+.2f G, gyro %+.3f %+.3f %+.3f rev/s", g_rot * 90, fa[0], fa[1], fa[2], fg[0], fg[1], fg[2]); }
