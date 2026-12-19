@@ -1,0 +1,156 @@
+// nx2arm-c3 (c3cam1, DM_C3_CAMSCAN=1, diagnostic only): where Crysis 3 Remastered keeps the player's view direction, step 1 of the finger writing the camera directly.
+// No game file is read here and nothing is written to the game's memory: the game's own memory is read with process_vm_readv (a page that went away is an error,
+// not a crash) on a low-priority thread. A first pass over the process's writable anonymous memory keeps every place that looks like a turn about the vertical:
+// a quaternion (x y z w) with x = y = 0, or a 3x4 matrix with no tilt (m02 m12 m20 m21 = 0, m22 = 1, m00 = m11). Then, every 0.4 s, the finger's own turn
+// (front_android.c dm_tl_yaw_total, revolutions) is compared with each place's angle: a place that keeps still while the finger turns, or turns the other way
+// half the time, is dropped. What is left is logged as [c3cam] with its address, its kind, its angle and the ratio of its turn to the finger's.
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#include <math.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <sys/uio.h>
+#include <time.h>
+#include <unistd.h>
+#include "dm.h"
+#include "game_profile.h"
+
+void dm_c3_cam_tick(void);
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+double dm_tl_yaw_total(void) __attribute__((weak));   // front_android.c: the finger's turn about the vertical so far, revolutions
+uint32_t dm_c3_ctx_mask(void) __attribute__((weak));   // loader.c: ~0u in play
+enum { CAP = 1 << 20, BATCH = 256, QSZ = 16, MSZ = 48 };
+typedef struct { uint64_t a; float ang, rs; int16_t hit, miss, act; uint8_t kind; } cand_t;   // kind 0 quaternion, 1 matrix
+static cand_t *g_c; static size_t g_n;
+static _Atomic int g_state;   // 0 not started, 1 running
+static int64_t mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
+static int peekv(const uint64_t *a, size_t sz, size_t n, uint8_t *out, uint8_t *ok) {   // n reads of sz bytes; ok[i] = 1 where read
+    struct iovec l[BATCH], r[BATCH]; size_t i = 0;
+    while (i < n) {
+        size_t k = n - i < BATCH ? n - i : BATCH;
+        for (size_t j = 0; j < k; j++) { l[j].iov_base = out + (i + j) * sz; l[j].iov_len = sz; r[j].iov_base = (void *)(uintptr_t)a[i + j]; r[j].iov_len = sz; }
+        ssize_t got = process_vm_readv(getpid(), l, k, r, k, 0); size_t full = got > 0 ? (size_t)got / sz : 0;
+        for (size_t j = 0; j < k; j++) ok[i + j] = j < full;
+        if (full < k) { ok[i + full] = 0; i += full + 1; } else i += k;   // the one that failed is dropped, the rest read again
+    }
+    return 1;
+}
+static int yaw_of(const float *f, int kind, float *ang) {
+    if (kind == 0) {
+        float x = f[0], y = f[1], z = f[2], w = f[3];
+        if (!(fabsf(x) < 1e-5f && fabsf(y) < 1e-5f && fabsf(z) > 0.02f && fabsf(z * z + w * w - 1.f) < 2e-4f)) return 0;
+        *ang = 2.f * atan2f(z, w); return 1;
+    }
+    float m00 = f[0], m02 = f[2], m10 = f[4], m11 = f[5], m12 = f[6], m20 = f[8], m21 = f[9], m22 = f[10];
+    if (!(fabsf(m02) < 1e-5f && fabsf(m12) < 1e-5f && fabsf(m20) < 1e-5f && fabsf(m21) < 1e-5f && fabsf(m22 - 1.f) < 1e-4f && fabsf(m00 - m11) < 1e-4f &&
+          fabsf(m10) > 0.02f && fabsf(m00 * m00 + m10 * m10 - 1.f) < 2e-4f)) return 0;
+    *ang = atan2f(m10, m00); return 1;
+}
+static void first_pass(void) {
+    FILE *f = fopen("/proc/self/maps", "r"); if (!f) { LOG("[c3cam] [RED] /proc/self/maps not readable"); return; }
+    static float buf[1 << 18]; char line[512]; uint64_t bytes = 0; int64_t t0 = mono(); size_t over = 0;
+    g_c = calloc(CAP, sizeof *g_c); if (!g_c) { fclose(f); LOG("[c3cam] [RED] no memory for the candidates"); return; }
+    while (fgets(line, sizeof line, f)) {
+        unsigned long long lo, hi, off, ino; char perm[8], dev[16], path[256] = "";
+        if (sscanf(line, "%llx-%llx %7s %llx %15s %llu %255[^\n]", &lo, &hi, perm, &off, dev, &ino, path) < 6) continue;
+        if (strcmp(perm, "rw-p") || ino) continue;
+        char *p = path; while (*p == ' ') p++;
+        if (*p && strncmp(p, "[anon:", 6) && strcmp(p, "[heap]")) continue;   // anonymous only: no file, no GPU mapping, no stack
+        for (uint64_t a = lo; a < hi; ) {
+            size_t n = hi - a < sizeof buf ? (size_t)(hi - a) : sizeof buf;
+            struct iovec l = {buf, n}, r = {(void *)(uintptr_t)a, n}; ssize_t got = process_vm_readv(getpid(), &l, 1, &r, 1, 0);
+            if (got <= 0) { a += 4096; continue; }
+            size_t nf = (size_t)got / 4; bytes += (uint64_t)got;
+            for (size_t i = 0; i + 12 <= nf; i++) {
+                if (fabsf(buf[i + 0]) >= 1e-5f) { /* not a quaternion's x; maybe a matrix's m00 */ }
+                float ang;
+                for (int kind = 0; kind < 2; kind++) {
+                    if (kind == 0 && !(fabsf(buf[i]) < 1e-5f && fabsf(buf[i + 1]) < 1e-5f)) continue;
+                    if (kind == 1 && !(fabsf(buf[i + 2]) < 1e-5f && fabsf(buf[i + 10] - 1.f) < 1e-4f)) continue;
+                    if (!yaw_of(buf + i, kind, &ang)) continue;
+                    if (g_n < CAP) g_c[g_n++] = (cand_t){a + i * 4, ang, 0, 0, 0, 0, (uint8_t)kind}; else over++;
+                }
+            }
+            a += (uint64_t)got - 44 > 0 && got > 48 ? (uint64_t)got - 44 : (uint64_t)got;   // overlap: a matrix that crosses the chunk's end
+        }
+    }
+    fclose(f);
+    LOG("[c3cam] first pass: %zu places that look like a turn about the vertical (%zu more not kept) in %.0f MB, %.1f s", g_n, over, bytes / 1048576.0, (mono() - t0) / 1e9);
+    LOG("[c3cam] NOW: keep the phone still and turn LEFT and RIGHT with your finger, slowly, for about 30 s (stop a moment between turns)");
+}
+static void narrow(double df, int active) {
+    static uint64_t addr[BATCH * 16]; static uint8_t data[BATCH * 16 * MSZ], ok[BATCH * 16];
+    size_t w = 0;
+    for (size_t i = 0; i < g_n; i += BATCH * 16) {
+        size_t k = g_n - i < BATCH * 16 ? g_n - i : BATCH * 16;
+        for (size_t j = 0; j < k; j++) addr[j] = g_c[i + j].a;
+        peekv(addr, MSZ, k, data, ok);
+        for (size_t j = 0; j < k; j++) {
+            cand_t c = g_c[i + j]; float ang;
+            if (!ok[j] || !yaw_of((const float *)(data + j * MSZ), c.kind, &ang)) continue;   // gone, or no longer a pure turn: dropped
+            if (active) {
+                float da = ang - c.ang; if (da > (float)M_PI) da -= 2.f * (float)M_PI; else if (da < -(float)M_PI) da += 2.f * (float)M_PI;
+                c.act++;
+                if (fabsf(da) < 1e-5f) c.miss++;
+                else { c.hit += (da > 0) == (df > 0) ? 1 : -1; c.rs += da / (float)(df * 2 * M_PI); }
+                if (c.miss > 2 || (c.act >= 3 && abs(c.hit) < c.act - c.miss - 1)) continue;
+            }
+            c.ang = ang; g_c[w++] = c;
+        }
+    }
+    g_n = w;
+}
+static void report(int final) {
+    LOG("[c3cam] %s: %zu places left", final ? "RESULT" : "so far", g_n);
+    FILE *f = final ? fopen("/proc/self/maps", "r") : NULL; char line[512];
+    for (size_t i = 0; i < g_n && i < 24; i++) {
+        cand_t *c = &g_c[i]; char where[160] = "";
+        if (f) { rewind(f); while (fgets(line, sizeof line, f)) { unsigned long long lo, hi; if (sscanf(line, "%llx-%llx", &lo, &hi) == 2 && c->a >= lo && c->a < hi) {
+            line[strcspn(line, "\n")] = 0; snprintf(where, sizeof where, " in %.150s", line); break; } } }
+        int n = c->act - c->miss;
+        LOG("[c3cam]   #%zu %#llx %s angle %.1f deg, agreed %d of %d turns, its turn / the finger's %.3f%s", i, (unsigned long long)c->a, c->kind ? "matrix" : "quaternion",
+            c->ang * 57.29578f, abs(c->hit), c->act, n > 0 ? c->rs / n : 0.f, where);
+    }
+    if (f) fclose(f);
+}
+static void *cam_main(void *arg) {
+    (void)arg; setpriority(PRIO_PROCESS, 0, 10);
+    LOG("[c3cam] camera search on (DM_C3_CAMSCAN=1, diagnostic): it starts 8 s after you are in play");
+    int64_t inplay = 0;
+    while (1) {   // wait for 8 s of play
+        usleep(500000);
+        int on = dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u;
+        if (!on) { inplay = 0; continue; }
+        if (!inplay) inplay = mono(); else if (mono() - inplay > 8000000000LL) break;
+    }
+    first_pass(); if (!g_n) return NULL;
+    double fp = dm_tl_yaw_total ? dm_tl_yaw_total() : 0; int turns = 0, quiet = 0;
+    for (int it = 0; it < 1500 && g_n; it++) {   // at most 10 minutes
+        usleep(400000);
+        double fn = dm_tl_yaw_total ? dm_tl_yaw_total() : 0, df = fn - fp; fp = fn;
+        int active = fabs(df) > 0.004;   // the finger turned more than 1.4 degrees in 0.4 s
+        if (!(dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u)) active = 0;   // a menu or a film: not counted
+        narrow(df, active);
+        if (active) { turns++; quiet = 0; if (turns % 3 == 0) report(0); }
+        else if (turns >= 8 && ++quiet >= 10) break;   // 4 s still after enough turns
+        if (turns >= 8 && g_n <= 12) break;
+    }
+    report(1);
+    LOG("[c3cam] done (%d finger turns counted). Exit the game and send the log", turns);
+    return NULL;
+}
+void dm_c3_cam_tick(void) {
+    static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_CAMSCAN"); en = e && atoi(e) > 0; }
+    if (!en) return;
+    int z = 0; if (!atomic_compare_exchange_strong(&g_state, &z, 1)) return;
+    pthread_t t; if (!pthread_create(&t, NULL, cam_main, NULL)) pthread_detach(t);
+}
+#else
+void dm_c3_cam_tick(void) {}
+#endif

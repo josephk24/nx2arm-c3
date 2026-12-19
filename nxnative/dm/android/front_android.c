@@ -1791,15 +1791,18 @@ static pthread_mutex_t g_tl_mu = PTHREAD_MUTEX_INITIALIZER;
 static double g_tl_pend[2];   // rev still to turn: [0] about the screen's x axis (look up / down), [1] about the vertical (look left / right)
 static double g_tl_k = 0.0004, g_tl_tau = 0.008, g_tl_maxrev = 8;
 static double g_tl_sy = 1;   // (patch-c3yaw2) DM_TLOOK_SENS_Y: the vertical look's own factor on top of DM_TLOOK_SENS (1 = same as the horizontal)
+static double g_tl_yaw_tot;   // (c3cam1) the finger's whole turn about the vertical so far, revolutions (c3_cam.c compares the game's memory with it)
+double dm_tl_yaw_total(void); double dm_tl_yaw_total(void) { pthread_mutex_lock(&g_tl_mu); double v = g_tl_yaw_tot; pthread_mutex_unlock(&g_tl_mu); return v; }
+void dm_c3_cam_tick(void);   // c3_cam.c (DM_C3_CAMSCAN=1)
 static void tl_take(double dt, double *wx, double *wy) {   // the turn for a sample of dt s, as angular velocities (rev/s); 0 when nothing is left
-    *wx = *wy = 0; if (dt <= 0) return;
+    *wx = *wy = 0; dm_c3_cam_tick(); if (dt <= 0) return;
     pthread_mutex_lock(&g_tl_mu);
     double f = g_tl_tau > 0 ? 1 - exp(-dt / g_tl_tau) : 1;
     for (int a = 0; a < 2; a++) {
         double p = g_tl_pend[a]; if (fabs(p) < 1e-7) { g_tl_pend[a] = 0; continue; }
         double take = fabs(p) < 2e-4 ? p : p * f, w = take / dt;   // the last crumbs (under 0.07 degrees) at once
         if (w > g_tl_maxrev) w = g_tl_maxrev; else if (w < -g_tl_maxrev) w = -g_tl_maxrev;
-        g_tl_pend[a] -= w * dt; *(a ? wy : wx) = w;
+        g_tl_pend[a] -= w * dt; *(a ? wy : wx) = w; if (a) g_tl_yaw_tot += w * dt;
     }
     pthread_mutex_unlock(&g_tl_mu);
 }
