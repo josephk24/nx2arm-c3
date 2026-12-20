@@ -1020,6 +1020,7 @@ static const char *ov_ed_word(int i) {
     case OVE_GRID: return TR("Snap to grid: Off", "吸附网格：关");
     case OVE_HIDE: return TR("Hide", "隐藏");
     case OVE_WHEEL: return "Metti in ruota";   // (patch-c3wsel1)
+    case OVE_CROSS: return dm_c3_cross_off && dm_c3_cross_off() ? TR("Cross: Off", "十字：关") : TR("Cross: On", "十字：开");   // (c3edcross1)
     case OVE_DISCARD: return TR("Discard", "放弃");
     case OVE_KEEP: return TR("Keep editing", "继续编辑");
     default: return "";
@@ -1038,8 +1039,10 @@ static void ov_edit_panel(const ov_canvas *cv, int st, float W, float H) {
     int hs = (int)fmaxf(1, roundf(tb[3] * 0.11f / PF_CAP)); while (hs > 1 && cv_text_w(hint, hs) > tb[2] * 0.94f) hs--;
     cv_text(cv, tb[0] + (tb[2] - cv_text_w(hint, hs)) / 2, tb[1] + tb[3] * 0.14f, hint, hs, sel >= 0 ? C_WHITE : C_DIM);
     for (int i = 0; i < OVE_N; i++) { float b[4]; ov_ed_button(i, tb, b); int grid = i == OVE_GRID && (st & OVE_GRID_ON);
+        if (i == OVE_WHEEL) continue;   // (c3edwheel2) not shown
         if (i == OVE_WHEEL && !(st & OVE_WHEEL_OK)) { const char *hw = ov_ed_word(i); cv_rrect(cv, b[0], b[1], b[0] + b[2], b[1] + b[3], b[3] * 0.3f, C_OFF); int ws = (int)fmaxf(1, roundf(b[3] * 0.45f / 7));   // (patch-c3wsel1) nothing to put in
             while (ws > 1 && cv_text_w(hw, ws) > b[2] * 0.9f) ws--; cv_text(cv, b[0] + (b[2] - cv_text_w(hw, ws)) / 2, b[1] + b[3] / 2, hw, ws, C_DIM); continue; }
+        if (i == OVE_CROSS) { cv_button(cv, b, ov_ed_word(i), !(dm_c3_cross_off && dm_c3_cross_off()), i == held); continue; }   // (c3edcross1) lit while the cross is on
         if (i == OVE_WHEEL) { cv_button(cv, b, st & OVE_SEL_WHEEL ? "Togli dalla ruota" : ov_ed_word(i), (st & OVE_SEL_WHEEL) != 0, i == held); continue; }
         if (i == OVE_HIDE && !can_hide) { const char *hw = ov_ed_word(i); cv_rrect(cv, b[0], b[1], b[0] + b[2], b[1] + b[3], b[3] * 0.3f, C_OFF); int ws = (int)fmaxf(1, roundf(b[3] * 0.45f / 7));
             while (ws > 1 && cv_text_w(hw, ws) > b[2] * 0.9f) ws--; cv_text(cv, b[0] + (b[2] - cv_text_w(hw, ws)) / 2, b[1] + b[3] / 2, hw, ws, C_DIM); continue; }   // nothing to hide
@@ -1644,7 +1647,7 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B && dm_c3_jcts && dm_c3_jcts()) {   // (c3jcs3) the old look, measured on the user's screenshot: a rounded frame, TAP, two chevrons up (mint), a thin line, one down (blue), SWIPE
             float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.45f, hh = R * 0.22f, kk = R * 0.22f / (float)g_ov.gl, fw = R * 0.97f, fh = R * 0.93f, cr = R * 0.24f, fl = fmaxf(1.f, R * 0.02f);
-            int dn = dm_overlay_pressed(i, DM_BTN_A) != 0; float au = pr && !dn ? 1.f : a, ad = dn ? 1.f : a;
+            int64_t dm_c3_btn_down(uint64_t) __attribute__((weak)); int dn = dm_c3_btn_down ? dm_c3_btn_down(DM_BTN_A) != 0 : 0; /* (c3jcs7) the crouch the swipe sends: the key's own press is the jump's (B) and never showed it */ float au = pr && !dn ? 1.f : a, ad = dn ? 1.f : a;
             {   // (c3jcs4) the ground the other keys have: a dark see-through rounded square under the frame (three blocks that do not overlap, the corners left to the frame's arcs)
                 float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f);
                 ov_block(cb, SP_BLACK, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] + fh, ga);
@@ -1656,14 +1659,18 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             for (int q = 0; q < 4; q++) { float sx = q & 1 ? 1.f : -1.f, sy = q & 2 ? 1.f : -1.f, cx = b[0] + sx * (fw - cr), cy = b[1] + sy * (fh - cr);   // the four rounded corners, 5 pieces each
                 for (int p = 0; p < 5; p++) { float t0 = 1.5707963f * p / 5.f, t1 = 1.5707963f * (p + 1) / 5.f;
                     ov_c3_line(cb, SP_MINT, cx + sx * cr * cosf(t0), cy + sy * cr * sinf(t0), cx + sx * cr * cosf(t1), cy + sy * cr * sinf(t1), fl, a * 0.45f); } }
-            for (int k = 0; k < 2; k++) { float y = b[1] - R * (0.565f - 0.255f * k); ov_c3_line(cb, SP_MINT, b[0] - hw, y + hh, b[0], y, lw, au); ov_c3_line(cb, SP_MINT, b[0], y, b[0] + hw, y + hh, lw, au); }
+            // (c3jcs6) the user: animated. Held for the jump, the two chevrons rise (and the frame lights); swiped down, the blue one drops; a soft beat at rest
+            struct timespec ts6; clock_gettime(CLOCK_MONOTONIC, &ts6); float ph = (float)fmod((double)ts6.tv_sec + ts6.tv_nsec / 1e9, 1.6) / 1.6f, bt = 0.5f - 0.5f * cosf(ph * 6.2831853f);
+            float jup = pr && !dn ? R * 0.10f : R * 0.025f * bt, jdw = dn ? R * 0.10f : R * 0.025f * bt;
+            if (pr || dn) for (int q = 0; q < 2; q++) { float yy = q ? b[1] + fh : b[1] - fh; ov_c3_line(cb, dn ? SP_BLUE : SP_MINT, b[0] - fw + cr, yy, b[0] + fw - cr, yy, fl * 1.5f, a * 0.8f); }
+            for (int k = 0; k < 2; k++) { float y = b[1] - R * (0.565f - 0.255f * k) - jup; ov_c3_line(cb, SP_MINT, b[0] - hw, y + hh, b[0], y, lw, au); ov_c3_line(cb, SP_MINT, b[0], y, b[0] + hw, y + hh, lw, au); }
             ov_c3_line(cb, SP_MINT, b[0] - hw * 0.9f, b[1] + R * 0.09f, b[0] + hw * 0.9f, b[1] + R * 0.09f, fl, a * 0.5f);
-            { float y = b[1] + R * 0.28f; ov_c3_line(cb, SP_BLUE, b[0] - hw, y, b[0], y + hh, lw, ad); ov_c3_line(cb, SP_BLUE, b[0], y + hh, b[0] + hw, y, lw, ad); }
+            { float y = b[1] + R * 0.28f + jdw; ov_c3_line(cb, SP_BLUE, b[0] - hw, y, b[0], y + hh, lw, ad); ov_c3_line(cb, SP_BLUE, b[0], y + hh, b[0] + hw, y, lw, ad); }
             { const char *t1 = "TAP", *t2 = "SWIPE"; float gh = (float)g_ov.gl * kk; ov_fps_text(cb, 0, t1, b[0] - ov_fps_len(t1, kk) / 2, b[1] - R * 0.82f - gh / 2, kk); ov_fps_text(cb, 0, t2, b[0] - ov_fps_len(t2, kk) / 2, b[1] + R * 0.82f - gh / 2, kk); }
         } else if (c->btn == DM_BTN_B) {   // the jump: a dot, 4 arrows up (jump, mint) and 4 down (crouch, amber), the nearest the brightest
             float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.34f, hh = R * 0.22f, st = R * 0.42f, y0 = R * 0.40f;
             ov_sprite(cb, SP_RING, b[0], b[1], R * 0.12f, fmaxf(a, 0.6f));
-            int dn = dm_overlay_pressed(i, DM_BTN_A) != 0;
+            int64_t dm_c3_btn_down(uint64_t) __attribute__((weak)); int dn = dm_c3_btn_down ? dm_c3_btn_down(DM_BTN_A) != 0 : 0; /* (c3jcs7) the crouch the swipe sends: the key's own press is the jump's (B) and never showed it */
             for (int k = 0; k < 4; k++) {
                 float al = a * (1.f - 0.2f * k), yu = b[1] - y0 - k * st, yd = b[1] + y0 + k * st;
                 ov_c3_line(cb, SP_MINT, b[0] - hw, yu, b[0], yu - hh, lw, pr && !dn ? 1.f : al); ov_c3_line(cb, SP_MINT, b[0], yu - hh, b[0] + hw, yu, lw, pr && !dn ? 1.f : al);
@@ -1831,6 +1838,14 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
     if (!dm_c3_wheel || dm_c3_ctx_mask() != ~0u) return;
     ov_c3_zl_hints(cb, t);
     ov_c3_zr_hint(cb, t);
+    {   // (c3gren1) X throws the grenade with a double tap (the grenade key gone): the grenade key's icon, small, at X's top right corner
+        int dm_c3_gren_x(void) __attribute__((weak)); int xi = dm_c3_gren_x ? dm_c3_gren_x() : -1;
+        if (xi >= 0 && !ov_off(&OV_LAYOUTS[t->layout][xi])) { const ov_ctl *Lg = OV_LAYOUTS[t->layout]; int gi = -1;
+            for (int i = 0; i < OV_N; i++) if (Lg[i].kind == OV_BUTTON && Lg[i].btn == DM_C3_BTN_GRENADE) { gi = i; break; }
+            if (gi >= 0) { float Wg = (float)g_sext.width, Hg = (float)g_sext.height, bx[4]; ov_box(&Lg[xi], Wg, Hg, bx);
+                float d = fmaxf(bx[2], bx[3]) * 0.95f; ov_c3_wheel_look(cb, t, gi, 0, 1, bx[0] + bx[2] * 0.78f, bx[1] - bx[3] * 0.78f, d, fminf(1.f, op + 0.3f)); } }
+    }
+    { int dm_c3_cross_off(void) __attribute__((weak)); if (dm_c3_cross_off && dm_c3_cross_off()) return; }   // (c3cross3) the user: the cross off still opened
     const ov_ctl *L = OV_LAYOUTS[t->layout], *wc = ov_c3_wheel_ctl(L); if (!wc) return;
     int sel = -1, last = -1, open = dm_c3_wheel(&sel, &last), ci[OV_C3_WHEEL_N], n = ov_c3_wheel_list(ci);   // (patch-c3wsel1) last: a control
     { int dm_c3_wheel_show(void) __attribute__((weak)); if (open && dm_c3_wheel_show && !dm_c3_wheel_show()) open = 0; }   // (patch-c3swipe1) a quick swipe: the wheel stays shut on screen
