@@ -283,7 +283,8 @@ fun C3Home(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallButton(t("Apply patch", "Applica patch"), true, Modifier.weight(1f)) { patch("pick") }
+                        // the manual zip picker is for the maintainer's tester build only; the public build keeps the "Patch available" banner above
+                        if (com.nx.android.BuildConfig.WITH_PATCH) SmallButton(t("Apply patch", "Applica patch"), true, Modifier.weight(1f)) { patch("pick") }
                         SmallButton(t("Send log", "Invia log"), true, Modifier.weight(1f)) {
                             if (failed && port.buildId.isNotEmpty()) actions.onShareBuildLog(port.buildId) else patch("send")
                         }

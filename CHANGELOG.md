@@ -8,6 +8,31 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta01 - 2026-12-20
+
+First public beta of the Crysis 3 Remastered fork (package `com.nx.arm.c3`). Its notes, in English and Chinese, are in
+[docs/c3/release-notes-v0.4.1-beta01.md](docs/c3/release-notes-v0.4.1-beta01.md).
+
+### The app (the APK)
+
+#### Before you update · 更新之前(必读)
+
+- (EN) The signing key changed for this fork: uninstall any earlier test build once before installing this one.
+- (中文) 本分支的签名密钥已更换:安装前请先卸载之前的测试版。
+
+#### New
+
+- Touch gamepad laid out for Crysis 3, direct look, saves export and import, settings in the game's own menu.
+- The public build has no manual "Apply patch" button and no "C3 Patch" icon; "Send log" opens the share sheet.
+
+### The game profiles (the package the player imports)
+
+Not needed for Crysis 3 Remastered.
+
+### Community ports
+
+None yet.
+
 ## v0.4.1-alpha06 - 2026-12-02
 
 ### The app (the APK)
