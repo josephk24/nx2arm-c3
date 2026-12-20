@@ -302,6 +302,45 @@ static int dl_search(void) {
     LOG("[c3dlook] search: %d places with the view's shape (%d regions full), %.0f MB in %.1f s: now move the view left / right and up / down", g_dln, full, bytes / 1048576.0, (mono() - t0) / 1e9);
     return g_dln;
 }
+// (c3dlook5) found with the view still, without the gyroscope: the game makes copies of its view angles (the log 004411: 46 of 47 places followed the
+// game's own), so among the places with the view's shape, those that share their angles with another are tried: a 2 degree turn written into one, the one
+// that keeps it while a twin follows is the game's own (put back afterwards); a copy is put back by the game; still memory keeps it but nothing follows.
+static int dl_try(int k, const int *tw, int nt) {   // 1 the game's own, 0 not, -1 the view moved meanwhile
+    const float E = 0.035f; float f[3], g[3], o0[8], o1[8]; uint64_t a = g_dlc[k].a;
+    if (!peek1(a, f, 3)) return 0;
+    for (int j = 0; j < nt; j++) { float q[3]; o0[j] = peek1(g_dlc[tw[j]].a, q, 3) ? q[2] : 1e9f; }
+    float y = wrapd(f[2] + E); if (!poke1(a + 8, &y, 1)) return 0;
+    usleep(120000);
+    if (!peek1(a, g, 3)) return 0;
+    float d = wrapd(g[2] - f[2]); int fol = 0;
+    for (int j = 0; j < nt; j++) { float q[3]; o1[j] = peek1(g_dlc[tw[j]].a, q, 3) ? q[2] : 1e9f; if (o0[j] < 1e8f && o1[j] < 1e8f && fabsf(wrapd(o1[j] - o0[j]) - E) < E / 3) fol++; }
+    if (fabsf(d - E) < E / 3) { float b = wrapd(g[2] - E); poke1(a + 8, &b, 1); return fol > 0; }   // kept: the game's own if a twin followed, still memory if not
+    return fabsf(d) < E / 3 ? 0 : -1;
+}
+static int ycmp_i(const void *x, const void *y) { float a = g_dlc[*(const int *)x].prev[2], b = g_dlc[*(const int *)y].prev[2]; return (a > b) - (a < b); }
+static int dl_find_still(void) {   // the index of the game's own among g_dlc, -1 none, -2 the view moved (tried again later)
+    if (g_dln < 2) return -1;
+    int *ix = malloc(sizeof(int) * (size_t)g_dln); if (!ix) return -1;
+    for (int i = 0; i < g_dln; i++) ix[i] = i;
+    qsort(ix, (size_t)g_dln, sizeof *ix, ycmp_i);
+    int res = -1, tests = 0, moved = 0, groups = 0;
+    for (int i = 0; i < g_dln && res < 0 && tests < 48 && moved < 3; ) {
+        int j = i + 1; const float *p = g_dlc[ix[i]].prev;
+        while (j < g_dln && fabsf(g_dlc[ix[j]].prev[2] - p[2]) < 1e-4f && fabsf(g_dlc[ix[j]].prev[0] - p[0]) < 1e-4f) j++;
+        if (j - i >= 2) {   // a group of places with the same angles
+            groups++; int tw[8];
+            for (int m = i; m < j && m < i + 6 && res < 0 && tests < 48 && moved < 3; m++) {
+                int nt = 0; for (int o = i; o < j && nt < 8; o++) if (o != m) tw[nt++] = ix[o];
+                int r = dl_try(ix[m], tw, nt); tests++;
+                if (r > 0) res = ix[m]; else if (r < 0) moved++;
+            }
+        }
+        i = j;
+    }
+    free(ix);
+    LOG("[c3dlook] still search: %d groups of places with the same angles, %d tried, %s", groups, tests, res >= 0 ? "the game's own found" : moved >= 3 ? "the view moved: again later" : "none");
+    return res >= 0 ? res : moved >= 3 ? -2 : -1;
+}
 static int dcmp(const void *x, const void *y) { double a = *(const double *)x, b = *(const double *)y; return (a > b) - (a < b); }
 static double fmed(const float *v, int n) { double t[9]; for (int i = 0; i < n; i++) t[i] = v[i]; qsort(t, (size_t)n, sizeof *t, dcmp); return t[n / 2]; }
 static void *dl_main(void *arg) {
@@ -326,7 +365,16 @@ static void *dl_main(void *arg) {
             continue;
         }
         if (!g_dln) {
-            if (play && now - inplay > 3000000000LL && now - last > 10000000000LL) { last = now; if (!dl_search()) LOG("[c3dlook] the view's shape not found: again in 10 s (the gyroscope meanwhile)"); }
+            if (play && now - inplay > 3000000000LL && now - last > 10000000000LL) { last = now; if (!dl_search()) LOG("[c3dlook] the view's shape not found: again in 10 s (the gyroscope meanwhile)");
+                else for (int tr = 0; tr < 4; tr++) {   // (c3dlook5) first with the view still: no finger needed
+                    int k = dl_find_still();
+                    if (k >= 0) { dlc_t c = g_dlc[k]; g_dlc[0] = c; g_dln = 1; chosen = 0;
+                        LOG("[c3dlook] the game's view angles at %#llx (found still)%s", (unsigned long long)c.a, g_dl_learnt ? ": direct look on" : ": now move the view left / right and up / down to learn how much it turns");
+                        if (g_dl_learnt) { atomic_store(&g_dl_a, c.a); atomic_store(&g_dl_ready, 1); g_dln = 0; chosen = -1; }
+                        break; }
+                    if (k == -1) break;
+                    usleep(1000000);   // the view moved: a second later
+                } }
             continue;
         }
         if (!play) continue;
@@ -362,6 +410,7 @@ static void *dl_main(void *arg) {
         if (chosen >= 0) {
             dlc_t *c = &g_dlc[chosen];
             if (!g_dl_learnt && c->ny >= 5 && c->np >= 5) { g_dl_r[1] = fmed(c->ys, c->ny); g_dl_r[0] = fmed(c->ps, c->np); g_dl_learnt = 1;
+                { void dm_c3_settings_save(void) __attribute__((weak)); if (dm_c3_settings_save) dm_c3_settings_save(); }   // (c3dlook5) kept in settings.txt (c3dlr=): learnt once
                 LOG("[c3dlook] learnt: the view turns %.2f rad (yaw) and %.2f rad (pitch) per finger rev", g_dl_r[1], g_dl_r[0]); }
             if (g_dl_learnt) { atomic_store(&g_dl_a, c->a); atomic_store(&g_dl_ready, 1); LOG("[c3dlook] direct look on"); g_dln = 0; chosen = -1; continue; }
         }
@@ -372,6 +421,12 @@ static void *dl_main(void *arg) {
     }
     return NULL;
 }
+void dm_c3_dlook_set_ratios(double ry, double rp);
+void dm_c3_dlook_set_ratios(double ry, double rp) {   // (c3dlook5) front_android.c, from settings.txt: the ratios learnt before (sane ones only)
+    if (fabs(ry) > 0.5 && fabs(ry) < 60 && fabs(rp) > 0.5 && fabs(rp) < 60) { g_dl_r[1] = ry; g_dl_r[0] = rp; g_dl_learnt = 1; LOG("[c3dlook] ratios from settings.txt: %.2f (yaw), %.2f (pitch)", ry, rp); }
+}
+int dm_c3_dlook_ratios(double *ry, double *rp);
+int dm_c3_dlook_ratios(double *ry, double *rp) { if (!g_dl_learnt) return 0; *ry = g_dl_r[1]; *rp = g_dl_r[0]; return 1; }
 int dm_c3_dlook_add(double ax, double ay, int on);
 int dm_c3_dlook_add(double ax, double ay, int on) {   // front_android.c: the finger's turn (rev: ax up / down, ay left / right). 1: written into the view, 0: the caller feeds the gyroscope
     atomic_store(&g_dl_on, on);
@@ -399,4 +454,6 @@ void dm_c3_cam_tick(void) {
 void dm_c3_cam_tick(void) {}
 int dm_c3_dlook_add(double ax, double ay, int on) { (void)ax; (void)ay; (void)on; return 0; }
 void dm_c3_dlook_tick(int on) { (void)on; }
+void dm_c3_dlook_set_ratios(double ry, double rp) { (void)ry; (void)rp; }
+int dm_c3_dlook_ratios(double *ry, double *rp) { (void)ry; (void)rp; return 0; }
 #endif

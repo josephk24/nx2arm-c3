@@ -25,6 +25,7 @@ aspect=0
 c3slowx=5
 back_xy=7748,7134
 c3sw=6719
+c3dlr=7.3368,6.4860
 c3mapkey=0
 c3hudsz=1
 c3hudpos=1
