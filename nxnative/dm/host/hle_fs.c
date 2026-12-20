@@ -8,6 +8,7 @@
 #include <mach/mach.h>
 #include "front.h"
 #include <dirent.h>
+#include <strings.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -364,6 +365,14 @@ static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create)
         if (ro) *ro = g_mnt[i].ro;
         char normed[1024]; const char *rest = c + 1;
         if (strstr(rest, "/.")) { if (!norm_rest(rest, normed, sizeof normed)) return 0; rest = normed; }   // only paths with "." components are normalized; the rest walk component by component as before
+        {   // (c3hudo1) Crysis 3: with the player's "Game HUD" on, the game's patch4.pak is read from patch4_hudorig.pak (the same pak without the moved HUD file) when it is there
+            int dm_c3_hudorig(void) __attribute__((weak));
+            const char *r2 = rest; while (*r2 == '/') r2++;
+            if (g_mnt[i].ro && !create && dm_c3_hudorig && dm_c3_hudorig() && !strcasecmp(r2, "patch/patch4.pak")) {
+                char p2[160]; snprintf(p2, sizeof p2, "%s:/patch/patch4_hudorig.pak", g_mnt[i].name);
+                if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) return 1;
+            }
+        }
         if (g_mnt[i].overlay[0] && !create) return rom_overlay_path(&g_mnt[i], rest, out, n);
         strlcpy(out, g_mnt[i].dir, n);
         while (*rest) {

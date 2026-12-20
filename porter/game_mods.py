@@ -34,6 +34,10 @@
 #       (<pak>.base.json, name -> CRC); before the next extraction every entry that differs from that record is
 #       saved in the build folder (c3carry/), and after the extraction the saved entries go back into the pak.
 #       So a pak copied in by hand once (e.g. from the original app) stays changed for good.
+#   {"op": "pak_without", "pak": "<RomFS path>", "out": "<RomFS path>", "drop": ["<path in the pak>", ...]}
+#       a copy of the finished pak (after the carried entries are back) without the given entries, beside it. (Crysis 3:
+#       patch4_hudorig.pak, the pak without the moved HUD file, which the in-game menu's "Original ammo" row reads
+#       instead of patch4.pak: nxnative/dm/host/hle_fs.c.) Made again after every Port; nothing when an entry is missing.
 import io
 import json
 import os
@@ -262,7 +266,7 @@ def apply_romfs(tid, romfs: Path):
             elif kind == 'pak_files': r = _pak_files(romfs, op, d)
             elif kind == 'gfx_delta': r = _gfx_delta(romfs, op, d)
             elif kind == 'gfx_move': r = _gfx_move(romfs, op)
-            elif kind in ('carry', 'pack_replace', 'pack_copy'): continue
+            elif kind in ('carry', 'pack_replace', 'pack_copy', 'pak_without'): continue
             else: r = f'[RED] unknown operation {kind!r}'
         except Exception as e: r = f'[RED] {op.get("op")}: {e}'
         _say(r)
@@ -315,6 +319,29 @@ def carry_restore(tid, work: Path, romfs: Path):
             r = _pak_files(romfs, {'pak': op['pak'], 'dir': op['pak']}, work / 'c3carry')
             if (work / 'c3carry' / op['pak']).is_dir(): _say(f'kept changes: {r}')
         except Exception as e: _say(f'[RED] carry {op["pak"]}: {e}')
+
+
+def derive_paks(tid, romfs: Path):
+    """After carry_restore: the pak_without copies, from the finished paks. Never raises."""
+    d = folder(tid)
+    if not d or not (d / 'mods.json').is_file(): return
+    try: ops = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') == 'pak_without']
+    except Exception: return
+    for op in ops:
+        try:
+            src, out = romfs / op['pak'], romfs / op['out']; drop = {x.replace('\\', '/').lower() for x in op['drop']}
+            if not src.is_file(): _say(f'{op["pak"]}: not found, no {op["out"]}'); continue
+            with zipfile.ZipFile(src) as z: infos = z.infolist()
+            keep = [i for i in infos if i.filename.replace('\\', '/').lower() not in drop]
+            if len(keep) == len(infos): _say(f'[RED] {op["out"]}: {", ".join(op["drop"])} not in {op["pak"]}, not made'); continue
+            tmp = out.with_name(out.name + '.mod')
+            with zipfile.ZipFile(tmp, 'w') as z:
+                for i in keep:
+                    zi = zipfile.ZipInfo(i.filename, date_time=i.date_time); zi.compress_type = i.compress_type
+                    z.writestr(zi, _raw_read(src, i))
+            os.replace(tmp, out)
+            _say(f'{op["out"]}: {op["pak"]} without {", ".join(op["drop"])} ({len(keep)} entries)')
+        except Exception as e: _say(f'[RED] pak_without {op.get("out")}: {e}')
 
 
 def pack_settings(tid, pack: Path):

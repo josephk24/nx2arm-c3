@@ -59,6 +59,15 @@
   "pak": "c3/scripts.pak"
  },
  {
+  "op": "pak_without",
+  "pak": "patch/patch4.pak",
+  "out": "patch/patch4_hudorig.pak",
+  "drop": [
+   "Libs/UI/AllInOne_HUD_3D.gfx"
+  ],
+  "note": "the in-game menu's Original ammo row (hle_fs.c reads this pak instead of patch4.pak)"
+ },
+ {
   "op": "pack_replace",
   "file": "mods/main.patched.bin",
   "from": "398ee33f",

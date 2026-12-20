@@ -811,6 +811,8 @@ static const char *ovm_label(int it) {
     case OVM_C3_HUDPOS: return TR("Minimap place (experimental)", "小地图位置 (实验)");
     case OVM_C3_ACT: return TR("Action cross", "动作十字");
     case OVM_C3_JCS: return TR("Jump / crouch (beta)", "跳跃/下蹲（测试）");   // (c3jcs1)
+    case OVM_C3_DLOOK: return TR("Direct look (beta)", "直接视角 (beta)");   // (c3dlook1)
+    case OVM_C3_HUDO: return TR("Original ammo (restart)", "原版弹药（重启）");   // (c3hudo1)
     case OVM_C3_ICO: return TR("Icons (beta, restart)", "图标（测试，重启）");   // (c3styles1)
     case OVM_C3_HSTYLE: return TR("Top HUD", "顶部 HUD");
     case OVM_C3_TABST: return TR("Top tab", "顶部标签");
@@ -846,17 +848,18 @@ static int ov_dyn_cur(void) { const char *e = getenv("DM_DYN_SCALE"); return e &
 static int ov_motion_cur(void) { const char *e = getenv("DM_MOTION"); return !(e && !atoi(e)); }   // the Motion aiming row's live value (off only at DM_MOTION=0; unset is on, as the front's shake_start reads it)
 static int ov_use_mode(void) { return !dm_c3_sw || !dm_c3_sw(C3SW_USEFIX) ? 0 : dm_c3_sw(C3SW_USEKEY) ? 3 : dm_c3_sw(C3SW_USERING) ? 2 : 1; }   // nx2arm-c3: pop-up, fixed hand, white circle, key
 int dm_hapt_on(void) __attribute__((weak)), dm_c3_slow_level(void) __attribute__((weak));   // nx2arm-c3: front_android.c
-int dm_c3_icostyle_saved(void) __attribute__((weak));   // (c3styles1) front_android.c
+int dm_c3_hudorig(void) __attribute__((weak)); int dm_c3_icostyle_saved(void) __attribute__((weak));   // (c3hudo1)   // (c3styles1) front_android.c
 int dm_c3_icostyle(void) __attribute__((weak));   // (c3styles3) the style this run started with
 int dm_c3_mapkey(void) __attribute__((weak)), dm_c3_hudsz_idx(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));   // nx2arm-c3 (c3hud1): front_android.c
 int dm_c3_cross_off(void) __attribute__((weak)), dm_c3_act(void) __attribute__((weak)), dm_c3_hstyle(void) __attribute__((weak)), dm_c3_tabst(void) __attribute__((weak)), dm_c3_ammo_on(void) __attribute__((weak)), dm_c3_ctl_mode(void) __attribute__((weak)), dm_c3_cloakst(void) __attribute__((weak)), dm_c3_top(void) __attribute__((weak));   // nx2arm-c3 (c3menu1): front_android.c, the menu style rows (live)
-static int ov_val_n(int it) { return it == OVM_C3_HSTYLE ? 5 : it == OVM_C3_CLOAKST ? 2 : it == OVM_C3_JCS ? 3 : it == OVM_C3_ICO || it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
+static int ov_val_n(int it) { return it == OVM_C3_HSTYLE ? 5 : it == OVM_C3_CLOAKST ? 2 : it == OVM_C3_JCS ? 3 : it == OVM_C3_ICO || it == OVM_C3_HUDO || it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_MAPKEY ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 5 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
 static const char *ov_val_name(int it, int v) {
     if (it == OVM_PIN) return v == 1 ? "40" : v == 2 ? "60" : "30";
     if (it == OVM_C3_MAPKEY) return v == 1 ? TR("Cloak", "隐身") : v == 2 ? TR("None", "无") : TR("Visor", "夜视");
     if (it == OVM_C3_HUDSZ) return v == 1 ? "80%" : v == 2 ? "90%" : v == 3 ? "100%" : "70%";
     if (it == OVM_C3_HUDPOS) return v == 1 ? TR("Original", "原始") : TR("High", "高");
     if (it == OVM_C3_CLOAKST) return v == 1 ? TR("Circle", "圆圈") : v == 2 ? TR("Classic", "经典") : TR("Eye", "眼睛");   // (c3menu2)
+    if (it == OVM_C3_HUDO) return v ? TR("Yes", "是") : TR("No", "否");   // (c3hudo1)
     if (it == OVM_C3_ICO) return v == 1 ? TR("Green", "绿色") : TR("Colour", "彩色");   // (c3styles1)
     if (it == OVM_C3_JCS) return v == 1 ? TR("OFF", "关") : v == 2 ? TR("Tap/swipe", "点按/滑动") : TR("Arrows", "箭头");   // (c3jcs1 / c3jcs2) arrows, off (two keys), the old TAP / SWIPE look
     if (it == OVM_C3_ACT) return v ? TR("No", "否") : TR("Yes", "是");   // (c3beta1) the Actions row: the cross, off or on   // (c3menu1)
@@ -869,7 +872,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_USE) return v ? TR("Fixed", "固定") : TR("Pop-up", "弹出");   // (c3use2026-12-18) two only   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
-static int ov_val_cur(int it, int o) { return it == OVM_C3_ICO ? (dm_c3_icostyle_saved ? dm_c3_icostyle_saved() : 0) : it == OVM_C3_JCS ? (dm_c3_sw ? (dm_c3_sw(C3SW_JCOFF) ? 1 : dm_c3_sw(C3SW_JCTS) ? 2 : 0) : 0) : it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_cross_off ? dm_c3_cross_off() : 1) : it == OVM_C3_HSTYLE ? (dm_c3_top ? dm_c3_top() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
+static int ov_val_cur(int it, int o) { return it == OVM_C3_HUDO ? (dm_c3_hudorig ? dm_c3_hudorig() : 0) : it == OVM_C3_ICO ? (dm_c3_icostyle_saved ? dm_c3_icostyle_saved() : 0) : it == OVM_C3_JCS ? (dm_c3_sw ? (dm_c3_sw(C3SW_JCOFF) ? 1 : dm_c3_sw(C3SW_JCTS) ? 2 : 0) : 0) : it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_cross_off ? dm_c3_cross_off() : 1) : it == OVM_C3_HSTYLE ? (dm_c3_top ? dm_c3_top() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_MAPKEY ? (dm_c3_mapkey ? dm_c3_mapkey() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos ? dm_c3_hudpos() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
 static float ov_val_w(int it, int is) {   // the widest value's width
     float w = 0; for (int v = 0; v < ov_val_n(it); v++) w = fmaxf(w, cv_text_w(ov_val_name(it, v), is)); return w;
 }
@@ -976,7 +979,7 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
             for (int k = 0; k < 2; k++) cv_text(target, x0 + k * segw + (segw - cv_text_w(seg[k], ts)) / 2, cy, seg[k], ts, k == cur ? C_WHITE : C_DIM);
         } else {   // a switch
             int disabled = it == OVM_FRAMEGEN && !(st >> OVM_FG_AVAILABLE_BIT & 1);
-            int on = it >= OVM_ROW_FPS && it <= OVM_ROW_GRAPH ? fpso_rows(fo) >> (it - OVM_ROW_FPS) & 1 : it == OVM_HAPT ? (dm_hapt_on ? dm_hapt_on() : 1) : it == OVM_OC ? ov_gpu_turbo_cur() : it == OVM_STRETCH ? dm_overlay_stretch() : it == OVM_MOTION ? ov_motion_cur() : it == OVM_DYN ? ov_dyn_cur() : it >= OVM_T_ASYNC && it <= OVM_T_QVP ? ov_tst_cur(it) : it >= OVM_C3_AA && it <= OVM_C3_RING ? (dm_c3_sw ? dm_c3_sw(it - OVM_C3_AA) : 0) : it == OVM_C3_HAND ? (dm_c3_sw ? dm_c3_sw(C3SW_HAND) : 0) : !disabled && (st >> ovm_bit(it) & 1); float sx0 = x1 - sw;
+            int on = it >= OVM_ROW_FPS && it <= OVM_ROW_GRAPH ? fpso_rows(fo) >> (it - OVM_ROW_FPS) & 1 : it == OVM_HAPT ? (dm_hapt_on ? dm_hapt_on() : 1) : it == OVM_OC ? ov_gpu_turbo_cur() : it == OVM_STRETCH ? dm_overlay_stretch() : it == OVM_MOTION ? ov_motion_cur() : it == OVM_DYN ? ov_dyn_cur() : it >= OVM_T_ASYNC && it <= OVM_T_QVP ? ov_tst_cur(it) : it >= OVM_C3_AA && it <= OVM_C3_RING ? (dm_c3_sw ? dm_c3_sw(it - OVM_C3_AA) : 0) : it == OVM_C3_HAND ? (dm_c3_sw ? dm_c3_sw(C3SW_HAND) : 0) : it == OVM_C3_DLOOK ? (dm_c3_sw ? dm_c3_sw(C3SW_DLOOK) : 0) : !disabled && (st >> ovm_bit(it) & 1); float sx0 = x1 - sw;
             cv_rrect(target, sx0, cy - sh / 2, x1, cy + sh / 2, sh / 2, on ? C_ACCENT : C_OFF);
             cv_disc(target, on ? x1 - sh / 2 : sx0 + sh / 2, cy, sh / 2 - fmaxf(2, sh * 0.1f), on ? C_WHITE : disabled ? C_DIM : C_KNOB_OFF);
             const char *word = disabled ? TR("Unavailable", "不可用") : on ? TR("ON", "开") : TR("OFF", "关");
@@ -1357,6 +1360,7 @@ static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off
     int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
     return hx && dm_c3_ctx_mask() != ~0u && dm_c3_ctx_set && dm_c3_ctx_set() == 2 && (bt == DM_BTN_A || bt == DM_BTN_B || bt == DM_BTN_X || bt == DM_BTN_Y);
 }
+static uint32_t ov_c3_wheel_ask(uint64_t btn);   // (c3wheelask1, below)
 static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) {   // (alpha: the player's opacity; each control at its own size factor)
     uint32_t dm_c3_hint_mask(void); uint32_t c3hm = dm_c3_hint_mask();   // (patch-c3hint)
     static int soft = -1; if (soft < 0) { const char *e = getenv("DM_C3_SOFT"); soft = !(e && !strcmp(e, "0")); }   // (patch-c3pop4) a soft pulse instead of the hard blink; DM_C3_SOFT=0: as before
@@ -1374,7 +1378,7 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
     int dm_c3_hub(int *item) __attribute__((weak)); int hub_it, hub_on = !g_c3_drawedit && dm_c3_hub && dm_c3_hub(&hub_it) != 0;   // (patch-c3hub1) the gear has + and −
     int whl = !g_c3_drawedit && ov_c3_wheel_ctl(L) != NULL; uint32_t whl_arrows = 0, whl_bits = 0;   // (patch-c3wheel1) the wheel shown, and the buttons shown on the pad (patch-c3wsel1: any)
     for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && !ov_off(&L[i])) whl_arrows |= (uint32_t)L[i].btn;
-    { int wc[OV_C3_WHEEL_N], wn = whl ? ov_c3_wheel_list(wc) : 0; for (int i = 0; i < wn; i++) if (wc[i] >= 0) whl_bits |= (uint32_t)L[wc[i]].btn & 0xffffu; }   // the Switch buttons in the wheel
+    { int wc[OV_C3_WHEEL_N], wn = whl ? ov_c3_wheel_list(wc) : 0; for (int i = 0; i < wn; i++) if (wc[i] >= 0) whl_bits |= ov_c3_wheel_ask(L[wc[i]].btn); }   // (c3wheelask1: the weapon menu counts as Minus)   // the Switch buttons in the wheel
     for (int i = 0; i < OV_N; i++) {
         // patch-c3run7 (NxBridge): L3 nascosto appare (premuto) solo mentre la corsa automatica lo tiene premuto (front_android.c DM_RUN_AT)
         // patch-c3hint (NxBridge): un tasto che il gioco chiede (loader.c dm_c3_hint_mask) lampeggia premuto, piu' grande e opaco, anche se nascosto
@@ -1819,6 +1823,10 @@ static void ov_c3_zr_hint(VkCommandBuffer cb, const ov_theme *t) {   // nx2arm-c
     if (on) ov_c3_wheel_disc(cb, t, ring, x, y, d * 1.35f, 1.f);
     ov_c3_wheel_look(cb, t, zl, on, 0, x, y, d, 0.35f + 0.65f * p);
 }
+static uint32_t ov_c3_wheel_ask(uint64_t btn) {   // (c3wheelask2) the bits a wheel item lights for: its Switch button, or its own action bit (loader.c gives the weapon
+    // menu's and night vision's asks their own bits 18 and 17: the wheel kept only the 16 Switch buttons, so they never pulsed there; the logs 011624 and 012559)
+    return (uint32_t)btn & (0xffffu | DM_C3_MACROS);
+}
 static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) {   // (the theme's texture bound)
     if (!dm_c3_wheel || dm_c3_ctx_mask() != ~0u) return;
     ov_c3_zl_hints(cb, t);
@@ -1838,20 +1846,23 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
         static double t_open; static int was_open; if (open && !was_open) t_open = tt; was_open = open;
         float k = open ? fminf(1.f, (float)((tt - t_open) / 0.12)) : 0.f; k = k * (2.f - k);   // eased out
         float b[4]; ov_box(wc, W, H, b); float half = fmaxf(b[2], b[3]), D0 = 0.62f * half, R0 = half + 0.62f * D0, g[4]; ov_c3_wheel_geom(wc, W, H, g);
+        int anyask = 0;
         float cx = b[0] + (g[0] - b[0]) * k, cy = b[1] + (g[1] - b[1]) * k, R = R0 + (g[2] - R0) * k, D = D0 + (g[3] - D0) * k, al = open ? 1.f : fminf(1.f, op + 0.3f);
         for (int i = 0; i < n; i++) {
             if (ci[i] < 0) continue;
             float a = ov_c3_wheel_angle(i, n), x = cx + cosf(a) * R, y = cy + sinf(a) * R; int s2 = open && i == sel;
-            uint32_t ask = (uint32_t)L[ci[i]].btn & 0xffffu;
+            uint32_t ask = ov_c3_wheel_ask(L[ci[i]].btn); int askd = !s2 && (ask & hm);
+            if (askd) anyask = 1;
             if (s2) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.55f, 1.f);
-            else if (ask & hm) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.4f, 0.25f + 0.75f * pz);
-            ov_c3_wheel_look(cb, t, ci[i], 1, 0, x, y, D * (s2 ? 1.2f : 1.f), al);   // every one in its lit (coloured) look
+            else if (askd) ov_c3_wheel_disc(cb, t, ring, x, y, D * (1.5f + 0.5f * pz), 0.4f + 0.6f * pz);   // (c3wheelask3) the small icons hid the pulse: the asked one grows and its ring too
+            ov_c3_wheel_look(cb, t, ci[i], 1, 0, x, y, D * (s2 ? 1.2f : askd ? 1.f + 0.45f * pz : 1.f), askd ? 1.f : al);   // every one in its lit (coloured) look
         }
         {   // (c3croce2) the button itself: a round key, the last action's icon in it (a quick tap does it again), the bare ring when there is none yet
             float d0 = 2.f * half * 0.92f; int in = 0; for (int i = 0; i < n; i++) if (ci[i] >= 0 && ci[i] == last) in = 1;
             { static int bgon = -1; if (bgon < 0) { const char *e = getenv("DM_C3_CENTRE_BG"); bgon = e && atoi(e) != 0; }   // (c3last2) the circle's inside is see-through; DM_C3_CENTRE_BG=1: the dark disc as before
               if (bgon) ov_c3_wheel_disc(cb, t, bg, b[0], b[1], d0, fminf(1.f, op + 0.25f)); }
             ov_c3_wheel_disc(cb, t, ring, b[0], b[1], d0, open ? 1.f : fminf(1.f, op + 0.2f));
+            if (anyask && !open) ov_c3_wheel_disc(cb, t, ring, b[0], b[1], d0 * (1.08f + 0.18f * pz), 0.3f + 0.7f * pz);   // (c3wheelask3) and the wheel's own ring pulses with it
             if (in && last >= 0 && last < OV_N) ov_c3_wheel_look(cb, t, last, 1, 1, b[0], b[1], half * 1.25f, fminf(1.f, op + 0.3f));
         }
         if (!open) return;
@@ -1872,7 +1883,7 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
     for (int i = 0; i < n; i++) {   // (patch-c3wsel1) the player's controls, clockwise from the top (wsel2: 6 places, an empty one shows nothing)
         if (ci[i] < 0) continue;
         float a = ov_c3_wheel_angle(i, n), x = g[0] + cosf(a) * g[2], y = g[1] + sinf(a) * g[2]; int s = i == sel;
-        uint32_t ask = (uint32_t)L[ci[i]].btn & 0xffffu;   // (a Switch button the game asks for; not the action buttons' own bits)
+        uint32_t ask = ov_c3_wheel_ask(L[ci[i]].btn);   // (a Switch button the game asks for; not the action buttons' own bits)
         if (s) ov_c3_wheel_disc(cb, t, ring, x, y, g[3] * 1.55f, 1.f);
         else if (ask & hm) ov_c3_wheel_disc(cb, t, ring, x, y, g[3] * 1.4f, 0.25f + 0.75f * pz);
         ov_c3_wheel_look(cb, t, ci[i], s, 0, x, y, g[3] * (s ? 1.2f : 1.f), s ? 1.f : 0.8f);

@@ -525,6 +525,7 @@ class PhonePort(pipeline.Port):
             finally: self.drop_unpacked()   # a failed run leaves no decompressed dumps behind either
             game_mods.apply_romfs(self.g.id, self.game / 'RomFS')   # this fork's per-game changes (porter/mods/<title ID>), on the fresh extraction
             game_mods.carry_restore(self.g.id, self.work, self.game / 'RomFS')
+            game_mods.derive_paks(self.g.id, self.game / 'RomFS')   # (c3hudo1) the copies made from the finished paks (pak_without)
             self.check_graphics()
             self.fps_unlock()
             self.rewrite()
