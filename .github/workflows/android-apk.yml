@@ -71,10 +71,15 @@ jobs:
           # A release is signed with the project's own key: it must be the key every earlier build was signed
           # with, or a phone that installed one can never install this one over it. Without the secret the
           # build falls back to the runner's throwaway debug key - fine for a look, useless for a player.
-          # nx2arm-c3: the private repository carries its own key (ci/nx2arm-c3.keystore); never lose it, or
+          # nx2arm-c3: the repository carries its own key (ci/crysis3-c3.keystore, password in a secret); never lose it, or
           # the next APK cannot be installed over the one on the phone
-          if [ -f ci/nx2arm-c3.keystore ]; then
-            echo "NX2A_KEYSTORE=$GITHUB_WORKSPACE/ci/nx2arm-c3.keystore" >> "$GITHUB_ENV"
+          # nx2arm-c3 (c3key2): the public key file is ci/crysis3-c3.keystore, locked by the secret NX2A_KEYSTORE_PASSWORD
+          # (the old ci/nx2arm-c3.keystore had the default password and is gone). Without the secret the build stops
+          # here rather than sign with a key anyone could use.
+          if [ -f ci/crysis3-c3.keystore ]; then
+            [ -n "$NX2A_KEYSTORE_PASSWORD" ] || { echo "::error::the secret NX2A_KEYSTORE_PASSWORD is missing"; exit 1; }
+            echo "NX2A_KEYSTORE=$GITHUB_WORKSPACE/ci/crysis3-c3.keystore" >> "$GITHUB_ENV"
+            echo "NX2A_KEYSTORE_PASSWORD=$NX2A_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
           elif [ -n "$NX2A_KEYSTORE_B64" ]; then
             echo "$NX2A_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/nx2arm.keystore"
             echo "NX2A_KEYSTORE=$RUNNER_TEMP/nx2arm.keystore" >> "$GITHUB_ENV"
@@ -83,6 +88,7 @@ jobs:
           fi
         env:
           NX2A_KEYSTORE_B64: ${{ secrets.NX2A_KEYSTORE_B64 }}
+          NX2A_KEYSTORE_PASSWORD: ${{ secrets.NX2A_KEYSTORE_PASSWORD }}
       - name: the tests
         # A targeted subset: the pieces this build touches. The full suite is `tests.yml`'s
         # job (every push, this tag's push included).
