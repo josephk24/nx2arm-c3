@@ -12,6 +12,9 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 
 The public build's log page shows only "Send log" and "Back to the game" (no patch picker, no folder field), and the app is no
 longer offered as a target when sharing a zip. README: known limits for the sea's surface and direct look near water.
+The top tab is see-through. The TAP/SWIPE jump key is taller, with bold white letters, rounded corners, a shadow and a
+light rim, lights while pressed and blinks when the game asks for the crouch. The cloak eye has a dark round ground. With
+the bow, the arrow sits beside the count in the arrow kind's colour. Centre HUD off with the ammo on: the ammo shows.
 
 ## v0.4.1-beta01 - 2026-12-20
 

@@ -1488,6 +1488,8 @@ static void ov_theme_menu(VkCommandBuffer cb, const ov_theme *t, int i, float al
     int held = dm_overlay_pressed(i, 0) != 0;
     for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == (held ? OVT_HELD : OVT_IDLE)) ov_tsp(cb, t, &t->sp[j], b[0], b[1], ov_band_h(W, H) / t->dh * dm_overlay_scale() * ov_cscale(c), alpha);
 }
+static void ov_c3_rrect(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float cr, float a);   // (c3jcs11) below
+static int g_wicon_sp = SP_MINT;   // (c3hudfreccia3) the bow icon's colour (the arrow kind's beside the count)
 static void ov_block(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float alpha) {   // a solid rectangle in a block sprite's colour
     float bx = g_ov.sp[sp][0], by = g_ov.sp[sp][1]; ov_rect(cb, x0, y0, x1, y1, bx - 2, by - 2, bx + 2, by + 2, alpha);
 }
@@ -1644,6 +1646,8 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             int en = dm_c3_energy ? dm_c3_energy() : -1; if (!pr && en >= 0 && en < DM_C3_EN_LOW) a *= 0.2f + 0.8f * beat;
             if (dm_c3_cloakst && dm_c3_cloakst() == 0) {   // (c3menu2) a crossed eye in a white ring, the ring as big as the circle's key
                 float r = R * 0.55f, lw = fmaxf(2.f, R * 0.07f), ex = r * 0.74f, eh = r * 0.50f; enum { NE = 14 };   // (c3occhio1) an almond eye: two arcs meeting in points, a ring for the iris, a dot for the pupil
+                { float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f), so = fmaxf(2.f, R * 0.05f), rg = r * 1.02f;   // (c3occhio2) the user: the shading the other keys have: a dark round ground and a soft shadow under it
+                  ov_c3_rrect(cb, SP_BLACK, b[0] - rg, b[1] - rg + so, b[0] + rg, b[1] + rg + so, rg, ga * 0.6f); ov_c3_rrect(cb, SP_BLACK, b[0] - rg, b[1] - rg, b[0] + rg, b[1] + rg, rg, ga); }
                 ov_sprite(cb, SP_RING, b[0], b[1], r, a);
                 for (int q = 0; q < NE; q++) { float u0 = 2.f * q / NE - 1.f, u1 = 2.f * (q + 1) / NE - 1.f, y0 = eh * (1.f - u0 * u0), y1 = eh * (1.f - u1 * u1);
                     ov_c3_line(cb, SP_WHITE, b[0] + ex * u0, b[1] - y0, b[0] + ex * u1, b[1] - y1, lw, a);
@@ -1657,15 +1661,17 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             int64_t dm_c3_btn_down(uint64_t) __attribute__((weak)); int dn = dm_c3_btn_down ? dm_c3_btn_down(DM_BTN_A) != 0 : 0; /* (c3jcs7) the crouch the swipe sends: the key's own press is the jump's (B) and never showed it */ float au = pr && !dn ? 1.f : a, ad = dn ? 1.f : a;
             {   // (c3jcs4) the ground the other keys have: a dark see-through rounded square under the frame (three blocks that do not overlap, the corners left to the frame's arcs)
                 float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f);
-                ov_block(cb, SP_BLACK, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] + fh, ga);
-                ov_block(cb, SP_BLACK, b[0] - fw, b[1] - fh + cr, b[0] - fw + cr, b[1] + fh - cr, ga);
-                ov_block(cb, SP_BLACK, b[0] + fw - cr, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, ga);
-                if (pr || dn) { int sp = dn ? SP_BLUE : SP_MINT; float ta = 0.22f * fminf(1.f, op * 1.25f);   // (c3jcs10) the user: pressed, nothing showed: the ground lights (mint the jump, blue the crouch)
-                    ov_block(cb, sp, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] + fh, ta);
-                    ov_block(cb, sp, b[0] - fw, b[1] - fh + cr, b[0] - fw + cr, b[1] + fh - cr, ta);
-                    ov_block(cb, sp, b[0] + fw - cr, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, ta); }
+                { float so = fmaxf(2.f, R * 0.05f); ov_c3_rrect(cb, SP_BLACK, b[0] - fw, b[1] - fh + so, b[0] + fw, b[1] + fh + so, cr, ga * 0.6f); }   // (c3jcs12) the user: the shading the other keys have: a soft shadow under it
+                ov_c3_rrect(cb, SP_BLACK, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, ga);   // (c3jcs11) the user: the corners rounded (the frame's arcs used to round them)
+                if (pr || dn) ov_c3_rrect(cb, dn ? SP_BLUE : SP_MINT, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, 0.22f * fminf(1.f, op * 1.25f));   // (c3jcs10) the user: pressed, nothing showed: the ground lights (mint the jump, blue the crouch)
             }
-            // (c3jcs9) no mint frame: the dark ground only, as the other keys
+            // (c3jcs9) no mint frame: the dark ground only, as the other keys; (c3jcs12) a thin light rim as the other keys' tiles
+            { float ra = a * 0.22f;
+              ov_c3_line(cb, SP_WHITE, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] - fh, fl, ra); ov_c3_line(cb, SP_WHITE, b[0] - fw + cr, b[1] + fh, b[0] + fw - cr, b[1] + fh, fl, ra);
+              ov_c3_line(cb, SP_WHITE, b[0] - fw, b[1] - fh + cr, b[0] - fw, b[1] + fh - cr, fl, ra); ov_c3_line(cb, SP_WHITE, b[0] + fw, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, fl, ra);
+              for (int q = 0; q < 4; q++) { float sx = q & 1 ? 1.f : -1.f, sy = q & 2 ? 1.f : -1.f, cx = b[0] + sx * (fw - cr), cy = b[1] + sy * (fh - cr);
+                  for (int p = 0; p < 5; p++) { float t0 = 1.5707963f * p / 5.f, t1 = 1.5707963f * (p + 1) / 5.f;
+                      ov_c3_line(cb, SP_WHITE, cx + sx * cr * cosf(t0), cy + sy * cr * sinf(t0), cx + sx * cr * cosf(t1), cy + sy * cr * sinf(t1), fl, ra); } } }
             // (c3jcs6) the user: animated. Held for the jump, the two chevrons rise (and the frame lights); swiped down, the blue one drops; a soft beat at rest
             struct timespec ts6; clock_gettime(CLOCK_MONOTONIC, &ts6); float ph = (float)fmod((double)ts6.tv_sec + ts6.tv_nsec / 1e9, 1.6) / 1.6f, bt = 0.5f - 0.5f * cosf(ph * 6.2831853f);
             float jup = pr && !dn ? R * 0.10f : R * 0.025f * bt, jdw = dn ? R * 0.10f : R * 0.025f * bt;
@@ -1975,6 +1981,11 @@ static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col,
                          LN(w * 0.45f, 0, w, h * 0.35f); LN(w, h * 0.35f, w, h * 0.65f); LN(w, h * 0.65f, w * 0.55f, h); LN(w * 0.55f, h, -w, h); }
     #undef LN
 }
+static void ov_c3_rrect(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float cr, float a) {   // (c3jcs11) a filled rounded rectangle: the middle as one block, the round ends row by row
+    ov_block(cb, sp, x0, y0 + cr, x1, y1 - cr, a);
+    for (float d = 0; d < cr; d += 1.0f) { float dy = cr - d - 0.5f, in = cr - sqrtf(fmaxf(0.f, cr * cr - dy * dy));
+        ov_block(cb, sp, x0 + in, y0 + d, x1 - in, y0 + d + 1.0f, a); ov_block(cb, sp, x0 + in, y1 - d - 1.0f, x1 - in, y1 - d, a); }
+}
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text, float glow) {   // glow 0..1: the frame blinks (c3tabask1)   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
     float r[4]; if (text < 0) ov_c3_tab_rect_open(W, H, r); else ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
     if (text >= 0) {   // (c3tabrow1: the hub's row open, drawn before this: no dark ground over its icons)
@@ -2044,7 +2055,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     static int py_set = 0; static float py = 0.015f; int on = dm_c3_hstyle ? dm_c3_hstyle() != 2 : 1;   // (c3menu1: the Centre HUD row, live)
     if (!py_set) { py_set = 1; const char *e = getenv("DM_C3_HUD_Y"); if (e && atof(e) > 0) py = (float)atof(e); }
     int dm_c3_hp(void); uint32_t dm_c3_ctx_mask(void);
-    if (!on || dm_c3_ctx_mask() != ~0u) return;
+    if (dm_c3_ctx_mask() != ~0u) return;   // (c3hudammo1) the user: Centre HUD off, ammo on: the ammo still shows (only the bars and the tab go)
     float W = (float)g_sext.width, H = (float)g_sext.height, cx = W * 0.5f, ytop = H * py, ytip = ytop + H * 0.085f + H * 0.020f;
     {   // (c3hudflat1) straight bars level with the gear (top centre), the ammo just under them
         int flat = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1, ys = getenv("DM_C3_HUD_Y") != NULL;   // (c3menu1: live)
@@ -2052,10 +2063,10 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     }
     int hp = dm_c3_hp(), en = dm_c3_energy ? dm_c3_energy() : -1, su = dm_c3_suit ? dm_c3_suit() : -1;
     static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
-    if ((hpon || (dm_c3_top && (dm_c3_top() == 2 || dm_c3_top() == 3))) && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
+    if (on && (hpon || (dm_c3_top && (dm_c3_top() == 2 || dm_c3_top() == 3))) && hp >= 0) ov_c3_arc(cb, -1, cx, W, H, ytop, hp > 100 ? 1.f : hp / 100.f, hp > 50 ? SP_GREEN : hp > 25 ? SP_AMBER : SP_RED, 0);
     int fl2 = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1;   // (c3menu1: live)
     if (en < 0 && dm_c3_ctx_mask() == ~0u) en = 100;   // (c3giro1) not known yet (the game sends it at its first change): full, the tab shows at once
-    if (dm_c3_tab_on && dm_c3_tab_on()) { if (en >= 0) {
+    if (on && dm_c3_tab_on && dm_c3_tab_on()) { if (en >= 0) {
         // (c3tabask1) + (the Crysis menu) and − (the suit's menu) live in the tab: asked for, its frame blinks 8 s (the game asks once), fully on and off every 0.6 s
         uint32_t dm_c3_hint_mask(void); uint32_t hm = c3_hub_blink_on() ? dm_c3_hint_mask() & (DM_BTN_PLUS | DM_BTN_MINUS) : 0;
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); int64_t nowns = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; static int64_t ask_t; static uint32_t was;
@@ -2064,9 +2075,9 @@ static void ov_c3_hud(VkCommandBuffer cb) {
         float glow = 0; if (ask_t && nowns - ask_t < 8000000000LL) { double tt = (double)nowns / 1e9; glow = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307)); if (glow < 0.02f) glow = 0; }
         { int dm_c3_hub(int *item) __attribute__((weak)); int it; if (dm_c3_hub && dm_c3_hub(&it) == 2) { ov_c3_tab(cb, W, H, 0, -1, glow); } else   // (c3tabrow1) the row open in the tab: the frame only, the icons over it
         ov_c3_tab(cb, W, H, en > 100 ? 1.f : en / 100.f, en >= 99 && su != 2, glow); } } }   // (c3tab1) the tab: CRYSIS 3 when full, else the bar
-    else if (en >= 0 && dm_c3_top && (dm_c3_top() == 1 || dm_c3_top() == 2)) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);   // (c3menu5) Bars: the energy alone, on the right, the health bar's twin
-    else if (en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
-    else if (en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
+    else if (on && en >= 0 && dm_c3_top && (dm_c3_top() == 1 || dm_c3_top() == 2)) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);   // (c3menu5) Bars: the energy alone, on the right, the health bar's twin
+    else if (on && en >= 0 && fl2 && !hpon) ov_c3_ebar(cb, W, H, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_WHITE);   // (c3hudbar1) the loading screen's bar round the gear
+    else if (on && en >= 0) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);
     {   // ammo under the centre, red when the clip is nearly empty
         int am = dm_c3_ammo_on ? dm_c3_ammo_on() : 1;   // (c3menu1: the Ammo row, live)
         int cl, sz, rs, wp;
@@ -2097,6 +2108,9 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                     ov_block(cb, SP_AMBER, bx - hw * 0.8f, by + u * 1.2f, bx + hw * 0.8f, by + u * 2.4f, 1.f); ov_block(cb, SP_AMBER, bx - hw * 0.5f, by + u * 0.4f, bx + hw * 0.5f, by + u * 1.2f, 1.f);   // the tip
                     ov_block(cb, SP_AMBER, bx - hw, by + u * 5.5f, bx + hw, by + u * 5.9f, 1.f);   // the base
                 }
+                if (bow == 1 && top != 1 && top != 2) {   // (c3hudfreccia2/3) the user: the bow's count had nothing with it, the counter under the tab: the sheet's arrow beside it, in the arrow kind's colour
+                    int ac = ov_c3_ammo_col(nm); g_wicon_sp = ac >= 0 ? ac : SP_MINT;
+                    ov_c3_wicon(cb, x + wa + wb + h * 0.35f, ty, h, h, 1); g_wicon_sp = SP_MINT; }
             } else {
             char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
             float kk = H * 0.034f / (float)g_ov.gl, w = ov_fps_len(t, kk), x = cx - w / 2, ty = ytip + H * 0.012f;
@@ -2122,13 +2136,13 @@ static void ov_c3_wicon(VkCommandBuffer cb, float x, float y, float w, float h, 
         float u = h * 0.95f, ox = x + w * 0.5f - u * 0.5f, oy = y + h * 0.5f - u * 0.5f, k = 0.70710678f;
         #define AP(fx, fy) ox + u * (fx), oy + u * (fy)
         float tx = 0.92f, ty = 0.08f, sx = 0.14f, sy = 0.86f, hx0 = tx - 0.30f * k, hy0 = ty + 0.30f * k;   // tip, tail (in the box of side u), the head's base
-        ov_c3_line(cb, SP_MINT, AP(sx + 0.05f, sy - 0.05f), AP(hx0, hy0), lw * 1.5f, 1.f);   // the shaft
+        ov_c3_line(cb, g_wicon_sp, AP(sx + 0.05f, sy - 0.05f), AP(hx0, hy0), lw * 1.5f, 1.f);   // the shaft
         float hb = 0.30f, hx = tx - hb * k, hy = ty + hb * k, wg = 0.17f;   // the head: base centre, its wings across the shaft, filled with lines to the tip
-        for (int q = -3; q <= 3; q++) ov_c3_line(cb, SP_MINT, AP(tx, ty), AP(hx + wg * k * q / 3.f, hy + wg * k * q / 3.f), lw * 1.3f, 1.f);
+        for (int q = -3; q <= 3; q++) ov_c3_line(cb, g_wicon_sp, AP(tx, ty), AP(hx + wg * k * q / 3.f, hy + wg * k * q / 3.f), lw * 1.3f, 1.f);
         for (int q = 0; q < 2; q++) {   // the feathers: two short strokes back from the shaft, to both sides
             float t = 0.04f + 0.12f * q, bx = sx + (tx - sx) * t * 0.9f + 0.04f, by = sy + (ty - sy) * t * 0.9f - 0.04f;
-            ov_c3_line(cb, SP_MINT, AP(bx, by), AP(bx - 0.17f * k - 0.10f * k, by + 0.17f * k - 0.10f * k), lw * 1.2f, 1.f);
-            ov_c3_line(cb, SP_MINT, AP(bx, by), AP(bx - 0.17f * k + 0.10f * k, by + 0.17f * k + 0.10f * k), lw * 1.2f, 1.f);
+            ov_c3_line(cb, g_wicon_sp, AP(bx, by), AP(bx - 0.17f * k - 0.10f * k, by + 0.17f * k - 0.10f * k), lw * 1.2f, 1.f);
+            ov_c3_line(cb, g_wicon_sp, AP(bx, by), AP(bx - 0.17f * k + 0.10f * k, by + 0.17f * k + 0.10f * k), lw * 1.2f, 1.f);
         }
         #undef AP
         return;
