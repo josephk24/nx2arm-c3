@@ -271,7 +271,7 @@ class PatchActivity : Activity() {
         val claude = Intent(s).setPackage("com.anthropic.claude")
         ui.post {
             // (c3log1) only the tester build goes straight to Claude; the public build always opens the share sheet
-            if (!com.nx.android.BuildConfig.WITH_PATCH) { startActivity(Intent.createChooser(s, t("Send log", "Invia log"))); return@post }
+            if (!com.nx.android.BuildConfig.WITH_PATCH) { startActivity(Intent.createChooser(s, t("Send log", "Invia log"))); finish(); return@post }   // (c3pub2) the public build: the share sheet only, this page closes behind it
             try { startActivity(claude) } catch (e: Exception) { startActivity(Intent.createChooser(s, t("Send log", "Invia log"))) }
         }
     }
