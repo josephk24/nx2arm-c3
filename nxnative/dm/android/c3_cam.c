@@ -302,44 +302,45 @@ static int dl_search(void) {
     LOG("[c3dlook] search: %d places with the view's shape (%d regions full), %.0f MB in %.1f s: now move the view left / right and up / down", g_dln, full, bytes / 1048576.0, (mono() - t0) / 1e9);
     return g_dln;
 }
-// (c3dlook5) found with the view still, without the gyroscope: the game makes copies of its view angles (the log 004411: 46 of 47 places followed the
-// game's own), so among the places with the view's shape, those that share their angles with another are tried: a 2 degree turn written into one, the one
-// that keeps it while a twin follows is the game's own (put back afterwards); a copy is put back by the game; still memory keeps it but nothing follows.
-static int dl_try(int k, const int *tw, int nt) {   // 1 the game's own, 0 not, -1 the view moved meanwhile
-    const float E = 0.035f; float f[3], g[3], o0[8], o1[8]; uint64_t a = g_dlc[k].a;
-    if (!peek1(a, f, 3)) return 0;
-    for (int j = 0; j < nt; j++) { float q[3]; o0[j] = peek1(g_dlc[tw[j]].a, q, 3) ? q[2] : 1e9f; }
-    float y = wrapd(f[2] + E); if (!poke1(a + 8, &y, 1)) return 0;
-    usleep(120000);
-    if (!peek1(a, g, 3)) return 0;
-    float d = wrapd(g[2] - f[2]); int fol = 0;
-    for (int j = 0; j < nt; j++) { float q[3]; o1[j] = peek1(g_dlc[tw[j]].a, q, 3) ? q[2] : 1e9f; if (o0[j] < 1e8f && o1[j] < 1e8f && fabsf(wrapd(o1[j] - o0[j]) - E) < E / 3) fol++; }
-    if (fabsf(d - E) < E / 3) { float b = wrapd(g[2] - E); poke1(a + 8, &b, 1); return fol > 0; }   // kept: the game's own if a twin followed, still memory if not
-    return fabsf(d) < E / 3 ? 0 : -1;
-}
-static int ycmp_i(const void *x, const void *y) { float a = g_dlc[*(const int *)x].prev[2], b = g_dlc[*(const int *)y].prev[2]; return (a > b) - (a < b); }
+// (c3dlook6) found with the view still, without the gyroscope. The log 021154: looking for twins with the same angles found none (the game's copies are
+// quaternions and matrices, not angles). The game's own angles have their quaternion 12 bytes after them, which the game makes from them every frame: so a
+// 2 degree turn is written into the yaw of every place with the view's shape (64 at a time, put back afterwards), and the one that keeps it while its own
+// quaternion follows is the game's own. A copy is put back by the game; still memory keeps it but its quaternion stays as it was.
 static int dl_find_still(void) {   // the index of the game's own among g_dlc, -1 none, -2 the view moved (tried again later)
-    if (g_dln < 2) return -1;
-    int *ix = malloc(sizeof(int) * (size_t)g_dln); if (!ix) return -1;
-    for (int i = 0; i < g_dln; i++) ix[i] = i;
-    qsort(ix, (size_t)g_dln, sizeof *ix, ycmp_i);
-    int res = -1, tests = 0, moved = 0, groups = 0;
-    for (int i = 0; i < g_dln && res < 0 && tests < 48 && moved < 3; ) {
-        int j = i + 1; const float *p = g_dlc[ix[i]].prev;
-        while (j < g_dln && fabsf(g_dlc[ix[j]].prev[2] - p[2]) < 1e-4f && fabsf(g_dlc[ix[j]].prev[0] - p[0]) < 1e-4f) j++;
-        if (j - i >= 2) {   // a group of places with the same angles
-            groups++; int tw[8];
-            for (int m = i; m < j && m < i + 6 && res < 0 && tests < 48 && moved < 3; m++) {
-                int nt = 0; for (int o = i; o < j && nt < 8; o++) if (o != m) tw[nt++] = ix[o];
-                int r = dl_try(ix[m], tw, nt); tests++;
-                if (r > 0) res = ix[m]; else if (r < 0) moved++;
-            }
+    enum { CH = 64 }; const float E = 0.035f;
+    static uint64_t ad[CH]; static uint8_t d0[CH * 28], d1[CH * 28], ok0[CH], ok1[CH];
+    int res = -1, moved = 0, tried = 0, cand[16], nc = 0;
+    for (int i0 = 0; i0 < g_dln && nc < 16; i0 += CH) {
+        int k = g_dln - i0 < CH ? g_dln - i0 : CH;
+        for (int j = 0; j < k; j++) ad[j] = g_dlc[i0 + j].a;
+        peekv(ad, 28, (size_t)k, d0, ok0);
+        for (int j = 0; j < k; j++) { const float *f = (const float *)(d0 + j * 28); if (!ok0[j] || !dl_sig(f)) { ok0[j] = 0; continue; } float y = wrapd(f[2] + E); if (!poke1(ad[j] + 8, &y, 1)) ok0[j] = 0; }
+        usleep(150000);
+        peekv(ad, 28, (size_t)k, d1, ok1);
+        for (int j = 0; j < k; j++) {
+            if (!ok0[j] || !ok1[j]) continue;
+            const float *f = (const float *)(d0 + j * 28), *g = (const float *)(d1 + j * 28); tried++;
+            float d = wrapd(g[2] - f[2]), q0, q1; int kept = fabsf(d - E) < E / 3;
+            int qf = yaw_gen(f + 3, 2, 0, &q0) && yaw_gen(g + 3, 2, 0, &q1) && fabsf(wrapd(q1 - q0) - E) < E / 3;
+            if (kept) { float b = wrapd(g[2] - E); poke1(ad[j] + 8, &b, 1); }   // put back as it was (still memory, and the game's own)
+            if (kept && qf && nc < 16) cand[nc++] = i0 + j;   // written together, a copy of the game's own follows it too: each tried alone below
+            else if (!kept && fabsf(d) > E / 3) moved++;
         }
-        i = j;
     }
-    free(ix);
-    LOG("[c3dlook] still search: %d groups of places with the same angles, %d tried, %s", groups, tests, res >= 0 ? "the game's own found" : moved >= 3 ? "the view moved: again later" : "none");
-    return res >= 0 ? res : moved >= 3 ? -2 : -1;
+    for (int c = 0; c < nc && res < 0; c++) {   // alone: a copy is put back now, the game's own keeps it and its quaternion follows
+        usleep(100000);
+        float f[7], g[7], q0, q1; uint64_t a = g_dlc[cand[c]].a;
+        if (!peek1(a, f, 7) || !dl_sig(f)) continue;
+        float y = wrapd(f[2] + E); if (!poke1(a + 8, &y, 1)) continue;
+        usleep(150000);
+        if (!peek1(a, g, 7)) continue;
+        float d = wrapd(g[2] - f[2]); int kept = fabsf(d - E) < E / 3;
+        int qf = yaw_gen(f + 3, 2, 0, &q0) && yaw_gen(g + 3, 2, 0, &q1) && fabsf(wrapd(q1 - q0) - E) < E / 3;
+        if (kept) { float b = wrapd(g[2] - E); poke1(a + 8, &b, 1); }
+        if (kept && qf) res = cand[c]; else if (!kept && fabsf(d) > E / 3) moved++;
+    }
+    LOG("[c3dlook] still search: %d places tried, %d kept the turn with their quaternion, %s", tried, nc, res >= 0 ? "the game's own found (its quaternion followed)" : moved > 2 ? "the view moved: again later" : "none");
+    return res >= 0 ? res : moved > 2 ? -2 : -1;
 }
 static int dcmp(const void *x, const void *y) { double a = *(const double *)x, b = *(const double *)y; return (a > b) - (a < b); }
 static double fmed(const float *v, int n) { double t[9]; for (int i = 0; i < n; i++) t[i] = v[i]; qsort(t, (size_t)n, sizeof *t, dcmp); return t[n / 2]; }

@@ -1306,7 +1306,12 @@ static void c3_hev_obs(const uint64_t *regs) {
 // (log 094042, the user: rifle first, then bow / rifle / bow ...). dm_c3_bow_now: 1 the bow, 0 a gun, -1 not known yet
 static volatile int g_c3_hudbow = -1;
 int dm_c3_bow_now(void);
-int dm_c3_bow_now(void) { return g_c3_hudbow; }
+int dm_c3_bow_now(void) {   // (c3bow2) the user: the aim also came off after a shot with a Ceph weapon, which is item 0 in hand like the bow. The bow only when
+    // the ammo element's name, once known, is an arrow's ("Arrow..."): another name with item 0 is a picked-up weapon. Unknown name: the item as before
+    if (g_c3_hudbow != 1) return g_c3_hudbow;
+    char nm[48]; dm_c3_ammo_name(nm, sizeof nm);
+    return !nm[0] || strstr(nm, "Arrow") != NULL;
+}
 // (c3det1) the item in hand from the same event (+4), and the detonator's: DM_C3_DET_ID=<id>[,<id>...] (hex or decimal, as [c3item] logs them; unset: not known, nothing changes)
 static volatile int g_c3_item = -1, g_c3_c4;   // (c3det2) g_c3_c4: the HUD's ammo element shows the C4 (c3_ammo_obs)
 static int c3_det_id(int it) {
