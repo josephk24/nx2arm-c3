@@ -1984,7 +1984,8 @@ static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text
         ov_c3_line(cb, SP_MINT, x0 - o, h - cut, x0 + cut - o, h + o, g, glow); ov_c3_line(cb, SP_MINT, x1 + o, h - cut, x1 - cut + o, h + o, g, glow);
         ov_c3_line(cb, SP_MINT, x0 + cut - o, h + o, x1 - cut + o, h + o, g, glow); }
     if (text < 0) return;   // (c3tabrow1) the hub's row is drawn inside
-    { static int tt = -1; if (tt < 0) { const char *e = getenv("DM_C3_TAB_TEXT"); tt = e && atoi(e) > 0; } if (!tt && text) return; }   // (c3tab2: energy full, the tab stays empty; not full, the bar as before) the user: the tab empty (the mark and CRYSIS 3 looked copied from the Crysis 2 port); DM_C3_TAB_TEXT=1 brings them back
+    { static int tt = -1; if (tt < 0) { const char *e = getenv("DM_C3_TAB_TEXT"); tt = e && atoi(e) > 0; } if (!tt && text) { float aw = h * 0.20f, ah = h * 0.10f, ay = h * 0.42f, al = fmaxf(2.f, lw * 1.8f);   // (c3tab3) the user: a small mint chevron in the middle, pointing down (touch: the menu)
+        ov_c3_line(cb, SP_MINT, cx - aw, ay - ah, cx, ay + ah, al, 0.95f); ov_c3_line(cb, SP_MINT, cx, ay + ah, cx + aw, ay - ah, al, 0.95f); return; } }   // (c3tab2: energy full, the tab stays empty; not full, the bar as before) the user: the tab empty (the mark and CRYSIS 3 looked copied from the Crysis 2 port); DM_C3_TAB_TEXT=1 brings them back
     if (text) {
         float lx = x0 + r[2] * 0.14f, ly = h * 0.5f, R = h * 0.30f;   // the mark: a hexagon with a chevron in it
         for (int k = 0; k < 6; k++) { float a0 = (60.f * k + 30.f) * 0.0174533f, a1 = (60.f * (k + 1) + 30.f) * 0.0174533f; ov_c3_line(cb, SP_MINT, lx + R * cosf(a0), ly + R * sinf(a0), lx + R * cosf(a1), ly + R * sinf(a1), lw, 0.95f); }

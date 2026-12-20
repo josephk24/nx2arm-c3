@@ -67,7 +67,7 @@ echo ">> the build tools"
 
 # 3. the payload the app ships
 echo ">> the app's assets"
-if [[ -n $payload_flag ]]; then
+if [[ $payload_flag == *-PnoPayload* ]]; then   # (not -PwithPatch alone: the tester build carries the payload too)
     echo "   skipped (--no-payload): the phone must already have the environment"
 else
     "$py" "$here/build_assets.py" --out "$cache/assets" --apk-out "$cache/apk-assets" \
@@ -91,7 +91,7 @@ echo ">> the Vulkan driver loader"
 [[ -f "$cache/jniLibs/arm64-v8a/libadrenotools.so" ]] || die "the driver loader is not in the app's native library folder"
 
 # Finalize after the C# tools and hooks have joined the tree: the archive is packed again, so it holds them.
-if [[ -z $payload_flag ]]; then
+if [[ $payload_flag != *-PnoPayload* ]]; then
     "$py" "$here/build_assets.py" --out "$cache/assets" --apk-out "$cache/apk-assets" --finalize
 fi
 
