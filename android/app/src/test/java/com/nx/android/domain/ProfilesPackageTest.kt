@@ -18,7 +18,7 @@ class ProfilesPackageTest {
     @Test
     fun `the url of a package is the release's asset`() {
         assertEquals(
-            "https://github.com/zFitness/nx2androidX/releases/download/v0.3.0-alpha15/nx2arm-profiles-r1-bf1e4edd.zip",
+            "https://github.com/josephk24/nx2arm-c3/releases/download/v0.3.0-alpha15/nx2arm-profiles-r1-bf1e4edd.zip",
             ProfilesPackage.assetUrl("v0.3.0-alpha15", "nx2arm-profiles-r1-bf1e4edd.zip"),
         )
     }
@@ -26,7 +26,7 @@ class ProfilesPackageTest {
     @Test
     fun `the assets page is a plain web page`() {
         assertEquals(
-            "https://github.com/zFitness/nx2androidX/releases/expanded_assets/v0.3.0-alpha15",
+            "https://github.com/josephk24/nx2arm-c3/releases/expanded_assets/v0.3.0-alpha15",
             ProfilesPackage.assetsPage("v0.3.0-alpha15"),
         )
     }

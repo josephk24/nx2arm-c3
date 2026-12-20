@@ -266,6 +266,8 @@ class PatchActivity : Activity() {
         // straight to the Claude app when it is installed (the request as the message's text, the zip attached); the share sheet otherwise
         val claude = Intent(s).setPackage("com.anthropic.claude")
         ui.post {
+            // (c3log1) only the tester build goes straight to Claude; the public build always opens the share sheet
+            if (!com.nx.android.BuildConfig.WITH_PATCH) { startActivity(Intent.createChooser(s, t("Send log", "Invia log"))); return@post }
             try { startActivity(claude) } catch (e: Exception) { startActivity(Intent.createChooser(s, t("Send log", "Invia log"))) }
         }
     }

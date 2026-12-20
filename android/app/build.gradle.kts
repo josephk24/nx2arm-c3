@@ -90,6 +90,7 @@ android {
         manifestPlaceholders["patchCategory"] = if (project.hasProperty("withPatch")) "android.intent.category.LAUNCHER" else "android.intent.category.DEFAULT"
         // nx2arm-c3: the assistant is off (no entry, no introduction, no settings page); its code stays, close to upstream
         buildConfigField("boolean", "AGENT", "false")
+        buildConfigField("boolean", "WITH_PATCH", if (project.hasProperty("withPatch")) "true" else "false")   // nx2arm-c3: the tester build (C3 Patch) sends its logs straight to the Claude app
         buildConfigField("String", "C3_VERSION", "\"C3 0.1 alpha\"")   // nx2arm-c3: the fork's own version (versionName stays nx2Arm's: the profiles download uses it)
     }
 
