@@ -10,3 +10,4 @@ int dm_overlay_dpi(void) { return 0; }
 int dm_overlay_custom(int layout, int ctl, float *x, float *y, float *s) { (void)layout; (void)ctl; (void)x; (void)y; *s = 1; return 0; }
 int dm_menu_audio_available(void) { return 0; }
 int dm_menu_lossless_import_available(void) { return 0; }
+int dm_menu_lang_available(void) { return 0; }

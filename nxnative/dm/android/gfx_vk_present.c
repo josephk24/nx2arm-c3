@@ -112,6 +112,7 @@ __attribute__((weak)) int dm_menu_state(void) { return -1; }
 __attribute__((weak)) int dm_menu_scroll_position(void) { return 0; }
 __attribute__((weak)) int dm_menu_audio_available(void) { return 0; }
 __attribute__((weak)) int dm_menu_lossless_import_available(void) { return 0; }   // front_android.c: the App shell's document picker; the Linux front has none
+__attribute__((weak)) int dm_menu_lang_available(void) { return 0; }   // (c3lang2) front_android.c: italian=1 in settings.txt
 __attribute__((weak)) int dm_fps_opts(void) { return FPSO_DEFAULT; }   // front_android.c: the counter's options, packed (overlay_layout.h fpso_*)
 __attribute__((weak)) int dm_overlay_fps(void) { return 0; }   // front_android.c: the pause menu's Show FPS
 __attribute__((weak)) int dm_framegen_enabled(void) { return 0; }

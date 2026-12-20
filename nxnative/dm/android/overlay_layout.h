@@ -365,9 +365,11 @@ static inline int fpso_step(int o, int item) {   // the options after a press on
 }
 int dm_menu_audio_available(void);
 int dm_menu_lossless_import_available(void);
+int dm_menu_lang_available(void);   // (c3lang2) the Language row only with italian=1 in settings.txt
 static inline int ov_menu_item(int tab, int row) {
     int item = row == 0 ? OVM_TAB : row == OVM_ROWS - 1 ? OVM_RESUME : row > 0 && row < OVM_ROWS - 1 ? OVM_TAB_ITEMS[(tab % ovm_tabs() + ovm_tabs()) % ovm_tabs()][row - 1] : -1;
     if (item == OVM_FG_IMPORT && !dm_menu_lossless_import_available()) return -1;
+    if (item == OVM_LANG && !dm_menu_lang_available()) return -1;
     return item == OVM_AUDIO && !dm_menu_audio_available() ? -1 : item;
 }
 #define OV_MENU_ROW 0.115f   // row height, of the window's height

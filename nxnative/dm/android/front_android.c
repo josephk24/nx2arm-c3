@@ -203,6 +203,8 @@ int dm_c3_sw(int bit) { int m = atomic_load(&g_c3sw); if (m < 0) { m = c3sw_env(
     if (bit == C3SW_HAND) return 1; if (bit == C3SW_USERING || bit == C3SW_USEKEY) return 0;   // (c3use2026-12-18) one hand for every action, always; the USE button only pop-up or fixed (the circle and the key are gone)
     return bit >= 0 && bit < C3SW_N && (m >> bit & 1); }
 static _Atomic int g_ui_it;   // nx2arm-c3: the menu in Italian (settings.txt lang_it=1), English by default
+static _Atomic int g_c3_italian, g_c3_advanced;   // (c3lang2) italian=1: the Language row shows (English only otherwise); advanced=1: the app's Advanced button; both kept by settings_save
+int dm_menu_lang_available(void) { return atomic_load(&g_c3_italian) != 0; }
 static _Atomic int g_set_labels = -1;   // a controller's face buttons by their label (1) or their position (0); -1: as env.txt says (pad_labels)
 // the player's own layout (overlay_layout.h dm_overlay_custom): [0] the saved one (settings.txt ui= rows), [1] the layout editor's while it is open; per layout
 // and control: x + 1, y + 1 in 1/10000 of the window's width and height (0 = the layout's place), the size factor in 1/1000 (0 = 1), 1 when hidden
@@ -288,6 +290,8 @@ static void settings_load(void) {
         else if (sscanf(line, "stick_zone=%d", &v) == 1) atomic_store(&g_set_zone, v != 0);
         else if (sscanf(line, "labels=%d", &v) == 1) atomic_store(&g_set_labels, v != 0);
         else if (sscanf(line, "lang_it=%d", &v) == 1) atomic_store(&g_ui_it, v != 0);   // nx2arm-c3
+        else if (sscanf(line, "italian=%d", &v) == 1) atomic_store(&g_c3_italian, v != 0);   // (c3lang2)
+        else if (sscanf(line, "advanced=%d", &v) == 1) atomic_store(&g_c3_advanced, v != 0);   // (c3lang2)
         else if (sscanf(line, "aspect=%d", &v) == 1) atomic_store(&g_c3_aspect, v < 0 || v > 2 ? 0 : v);   // nx2arm-c3 (written by the start page only)
         else if (!strncmp(line, "back_xy=", 8)) { int a = 0, b = 0; if (sscanf(line + 8, "%d,%d", &a, &b) == 2) { atomic_store(&g_back_fx, a); atomic_store(&g_back_fy, b); } }   // nx2arm-c3
         else if (sscanf(line, "c3slowx=%d", &v) == 1) { int l = 0; for (int k = 0; k < 5; k++) if (C3SLOW_X[k] == v) l = k; atomic_store(&g_c3slow, l); }   // nx2arm-c3
@@ -370,6 +374,8 @@ static void settings_save(void) {
     fps_opt_write(f);
     if (atomic_load(&g_set_labels) >= 0) fprintf(f, "labels=%d\n", atomic_load(&g_set_labels));
     fprintf(f, "lang_it=%d\n", atomic_load(&g_ui_it));   // nx2arm-c3
+    if (atomic_load(&g_c3_italian)) fprintf(f, "italian=1\n");   // (c3lang2) the player's own switches, written back as they were
+    if (atomic_load(&g_c3_advanced)) fprintf(f, "advanced=1\n");
     fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), atomic_load(&g_c3_aspect), C3SLOW_X[atomic_load(&g_c3slow) % 5]);
     if (atomic_load(&g_back_fx)) fprintf(f, "back_xy=%d,%d\n", atomic_load(&g_back_fx), atomic_load(&g_back_fy));   // nx2arm-c3   // nx2arm-c3
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
