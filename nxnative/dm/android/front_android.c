@@ -150,6 +150,7 @@ static _Atomic int g_c3slow = 4;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 5 ? 1.0f / (float)C3SLOW_X[l] : 0; }
 int dm_c3_slow_level(void) { return atomic_load(&g_c3slow); }
 // nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (c3hud3: 0 high, 1 the game's own: no move, no map key)
+static _Atomic int g_c3kd = 1, g_c3ka = 2;   // (c3kill1) the silent kill: distance 0 = 2 m, 1 = 3 m; angle 0 = 180, 1 = 240, 2 = 360 (read when the game opens c3/scripts.pak: from the next start)
 static _Atomic int g_c3hudo = 0;   // (c3hudo1) the game's own weapon / ammo box: 0 hidden (patch4.pak's moved HUD file, as before), 1 shown (RomFS/patch/patch4_hudorig.pak is read instead); read when the game opens the pak, at its start
 static _Atomic int g_c3ico = 0;   // (c3styles1) the icon style: 0 colour, 1 green; what the next start uses (the running game keeps the one it started with)
 static _Atomic int g_c3mk = 0, g_c3hsz = 0, g_c3hpos = 1;   // (c3beta1) the minimap and the ammo stay where the game puts them (down): "original" (1) always
@@ -169,7 +170,14 @@ int dm_c3_cloakst(void) { int v = atomic_load(&g_c3clk); if (v < 0) { v = envoff
 int dm_c3_ctl_mode(void) { int v = atomic_load(&g_c3ctl); return v < 0 ? 0 : v; }   // 0 automatic, 1 yes, 2 no
 int dm_c3_ctl_on(void) { int m = dm_c3_ctl_mode(); return m == 1 || (m == 0 && atomic_load(&g_pads) > 0); }   // a physical controller plays: the touch helpers are off
 int dm_c3_hudsz_idx(void) { return atomic_load(&g_c3hsz); }
-int dm_c3_hudorig(void) { return atomic_load(&g_c3hudo); }   // (c3hudo1) hle_fs.c and the menu
+int dm_c3_hudorig(void) { return atomic_load(&g_c3hudo); }
+int dm_c3_kill_saved(int angle);
+int dm_c3_kill_saved(int angle) { return atomic_load(angle ? &g_c3ka : &g_c3kd); }   // (c3kill1) the menu's value (live)
+int dm_c3_kill(int *m, int *deg);
+int dm_c3_kill(int *m, int *deg) {   // (c3kill1) hle_fs.c: the variant the game reads this run (the values at its first call)
+    static int d = -1, a = -1; if (d < 0) { d = atomic_load(&g_c3kd); a = atomic_load(&g_c3ka); }
+    *m = d ? 3 : 2; *deg = a == 2 ? 360 : a == 1 ? 240 : 180; return 1;
+}   // (c3hudo1) hle_fs.c and the menu
 int dm_c3_icostyle_saved(void) { return atomic_load(&g_c3ico); }   // (c3styles1) the menu's row
 int dm_c3_icostyle(void) { static int v = -1; if (v < 0) { v = atomic_load(&g_c3ico); if (v < 0 || v > 1) v = 0; } return v; }   // (c3styles1) the style this run started with: the pad's skin and the prompts' icons read it, once
 static _Atomic int g_back_fx, g_back_fy;   // nx2arm-c3: the menus' back key's place, 1/10000 of the window (0: the default; settings.txt back_xy=)
@@ -292,6 +300,8 @@ static void settings_load(void) {
         else if (sscanf(line, "c3icons=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ico, v);
         else if (!strncmp(line, "c3dlr=", 6)) { double ry = 0, rp = 0; void dm_c3_dlook_set_ratios(double, double); if (sscanf(line + 6, "%lf,%lf", &ry, &rp) == 2) dm_c3_dlook_set_ratios(ry, rp); }   // (c3dlook5) the direct look's learnt ratios
         else if (sscanf(line, "c3hudorig=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3hudo, v);   // (c3hudo1)
+        else if (sscanf(line, "c3kd=%d", &v) == 1 && (v == 2 || v == 3)) atomic_store(&g_c3kd, v == 3);   // (c3kill1) metres, as the app's rows wrote them
+        else if (sscanf(line, "c3ka=%d", &v) == 1 && (v == 180 || v == 240 || v == 360)) atomic_store(&g_c3ka, v == 360 ? 2 : v == 240 ? 1 : 0);
         else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) { /* (c3beta1) the saved place is ignored: the minimap stays down */ }
         else if (sscanf(line, "c3act=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3act, v);   // (c3menu1)
         else if (sscanf(line, "c3top=%d", &v) == 1 && v >= 0 && v < 5) atomic_store(&g_c3hst, v);   // (c3menu3: the Top HUD row; c3menu1's c3hst / c3tabst are not read)
@@ -363,6 +373,7 @@ static void settings_save(void) {
     fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), atomic_load(&g_c3_aspect), C3SLOW_X[atomic_load(&g_c3slow) % 5]);
     if (atomic_load(&g_back_fx)) fprintf(f, "back_xy=%d,%d\n", atomic_load(&g_back_fx), atomic_load(&g_back_fy));   // nx2arm-c3   // nx2arm-c3
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
+    fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 2 ? 360 : atomic_load(&g_c3ka) == 1 ? 240 : 180);   // (c3kill1)
     { double ry, rp; int dm_c3_dlook_ratios(double *, double *); if (dm_c3_dlook_ratios(&ry, &rp)) fprintf(f, "c3dlr=%.4f,%.4f\n", ry, rp); }   // (c3dlook5)
     fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\nc3icons=%d\nc3hudorig=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico), atomic_load(&g_c3hudo));
     { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
@@ -1244,6 +1255,9 @@ static void menu_do(int item) {
     }
     else if (item == OVM_C3_ICO) {   // (c3styles1) Icons: colour <-> green, kept for the next start (the images are read once, at the game's start)
         atomic_store(&g_c3ico, (atomic_load(&g_c3ico) + 1) % 2); atomic_fetch_add(&g_fps_ver, 1); settings_save();
+    }
+    else if (item == OVM_C3_KD || item == OVM_C3_KA) {   // (c3kill1) the silent kill rows: one value on with each press, from the next start
+        _Atomic int *k = item == OVM_C3_KA ? &g_c3ka : &g_c3kd; atomic_store(k, (atomic_load(k) + 1) % (item == OVM_C3_KA ? 3 : 2)); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_DLOOK) {   // (c3dlook1) Direct look (beta): the finger writes the game's view angles (c3_cam.c), live
         (void)dm_c3_sw(0); atomic_fetch_xor(&g_c3sw, 1 << C3SW_DLOOK); atomic_fetch_add(&g_fps_ver, 1); settings_save();

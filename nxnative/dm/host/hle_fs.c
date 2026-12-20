@@ -372,6 +372,11 @@ static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create)
                 char p2[160]; snprintf(p2, sizeof p2, "%s:/patch/patch4_hudorig.pak", g_mnt[i].name);
                 if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) return 1;
             }
+            int dm_c3_kill(int *, int *) __attribute__((weak)); int km, kdeg;   // (c3kill1) the silent kill's distance / angle: c3/scripts.pak from its variant (porter: pak_variants)
+            if (g_mnt[i].ro && !create && dm_c3_kill && !strcasecmp(r2, "c3/scripts.pak") && dm_c3_kill(&km, &kdeg)) {
+                char p2[160]; snprintf(p2, sizeof p2, "%s:/c3/scripts_k%d_%d.pak", g_mnt[i].name, km, kdeg);
+                if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) { static int lg; if (!lg++) LOG("[c3kill] silent kill %d m, %d degrees (c3/scripts_k%d_%d.pak)", km, kdeg, km, kdeg); return 1; }
+            }
         }
         if (g_mnt[i].overlay[0] && !create) return rom_overlay_path(&g_mnt[i], rest, out, n);
         strlcpy(out, g_mnt[i].dir, n);

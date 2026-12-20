@@ -68,6 +68,60 @@
   "note": "the in-game menu's Original ammo row (hle_fs.c reads this pak instead of patch4.pak)"
  },
  {
+  "op": "pak_variants",
+  "pak": "c3/scripts.pak",
+  "entry": "Scripts/Entities/actor/Parameters/Player_Params.xml",
+  "match": [
+   "impulseBone=\"Bip01 Spine2\"",
+   "requiresCloak=\"1\""
+  ],
+  "variants": [
+   {
+    "out": "c3/scripts_k2_180.pak",
+    "set": {
+     "maxDist": "2.0",
+     "angleRange": "180"
+    }
+   },
+   {
+    "out": "c3/scripts_k2_240.pak",
+    "set": {
+     "maxDist": "2.0",
+     "angleRange": "240"
+    }
+   },
+   {
+    "out": "c3/scripts_k2_360.pak",
+    "set": {
+     "maxDist": "2.0",
+     "angleRange": "360"
+    }
+   },
+   {
+    "out": "c3/scripts_k3_180.pak",
+    "set": {
+     "maxDist": "3.0",
+     "angleRange": "180"
+    }
+   },
+   {
+    "out": "c3/scripts_k3_240.pak",
+    "set": {
+     "maxDist": "3.0",
+     "angleRange": "240"
+    }
+   },
+   {
+    "out": "c3/scripts_k3_360.pak",
+    "set": {
+     "maxDist": "3.0",
+     "angleRange": "360"
+    }
+   }
+  ],
+  "note": "the in-game menu's Kill distance / Kill angle rows (hle_fs.c reads the chosen one instead of scripts.pak)"
+ },
+ {
   "op": "pack_replace",
   "file": "mods/main.patched.bin",
   "from": "398ee33f",

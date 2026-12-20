@@ -341,6 +341,17 @@ def rebuild(pack, *, jobs=None, emit=print, config_dir=None, prestaged=False):
                 previous = read_marker(target / 'build.json') if (target / 'build.json').is_file() else None
                 romfs = manifest.pop('romfs_at', '') or (previous.get('romfs') if previous else '')
                 write_marker(target / 'build.json', build_marker(chosen, romfs))
+                # (c3kill1) the copies made from the game's finished paks (game_mods pak_without / pak_variants) at every Run too, not only at a
+                # Port. The RomFS: the marker's, else the pack's env.txt DM_ROMFS (a patch that deleted build.json leaves the marker without it)
+                rdir = romfs
+                if not rdir and (Path(pack) / 'env.txt').is_file():
+                    for l in (Path(pack) / 'env.txt').read_text(encoding='utf-8', errors='replace').splitlines():
+                        if l.startswith('DM_ROMFS='): rdir = l.split('=', 1)[1].strip()
+                if rdir and Path(rdir).is_dir():
+                    try:
+                        from porter import game_mods
+                        game_mods.derive_paks(title_id, Path(rdir))
+                    except Exception as error: emit(f'[RED] derived paks: {error}')
                 manifest.pop('host', None)
                 manifest.pop('host_front', None)
                 manifest['profile_h'] = chosen

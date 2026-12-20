@@ -38,6 +38,11 @@
 #       a copy of the finished pak (after the carried entries are back) without the given entries, beside it. (Crysis 3:
 #       patch4_hudorig.pak, the pak without the moved HUD file, which the in-game menu's "Original ammo" row reads
 #       instead of patch4.pak: nxnative/dm/host/hle_fs.c.) Made again after every Port; nothing when an entry is missing.
+#   {"op": "pak_variants", "pak": "<RomFS path>", "entry": "<path in the pak>", "match": ["<text>", ...],
+#    "variants": [{"out": "<RomFS path>", "set": {"<attribute>": "<value>", ...}}, ...]}
+#       copies of the finished pak whose entry's first line holding every match text has those attributes set (Crysis 3:
+#       the silent kill's maxDist / angleRange in Player_Params.xml, c3/scripts_k<m>_<deg>.pak, which hle_fs.c reads instead
+#       of c3/scripts.pak as the in-game menu's two Kill rows choose).
 import io
 import json
 import os
@@ -266,7 +271,7 @@ def apply_romfs(tid, romfs: Path):
             elif kind == 'pak_files': r = _pak_files(romfs, op, d)
             elif kind == 'gfx_delta': r = _gfx_delta(romfs, op, d)
             elif kind == 'gfx_move': r = _gfx_move(romfs, op)
-            elif kind in ('carry', 'pack_replace', 'pack_copy', 'pak_without'): continue
+            elif kind in ('carry', 'pack_replace', 'pack_copy', 'pak_without', 'pak_variants'): continue
             else: r = f'[RED] unknown operation {kind!r}'
         except Exception as e: r = f'[RED] {op.get("op")}: {e}'
         _say(r)
@@ -325,12 +330,17 @@ def derive_paks(tid, romfs: Path):
     """After carry_restore: the pak_without copies, from the finished paks. Never raises."""
     d = folder(tid)
     if not d or not (d / 'mods.json').is_file(): return
-    try: ops = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') == 'pak_without']
+    try: ops = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') in ('pak_without', 'pak_variants')]
     except Exception: return
     for op in ops:
+        if op.get('op') == 'pak_variants':
+            try: _pak_variants(romfs, op)
+            except Exception as e: _say(f'[RED] pak_variants {op.get("pak")}: {e}')
+            continue
         try:
             src, out = romfs / op['pak'], romfs / op['out']; drop = {x.replace('\\', '/').lower() for x in op['drop']}
             if not src.is_file(): _say(f'{op["pak"]}: not found, no {op["out"]}'); continue
+            if out.is_file() and out.stat().st_mtime >= src.stat().st_mtime: continue   # made from this pak already
             with zipfile.ZipFile(src) as z: infos = z.infolist()
             keep = [i for i in infos if i.filename.replace('\\', '/').lower() not in drop]
             if len(keep) == len(infos): _say(f'[RED] {op["out"]}: {", ".join(op["drop"])} not in {op["pak"]}, not made'); continue
@@ -342,6 +352,33 @@ def derive_paks(tid, romfs: Path):
             os.replace(tmp, out)
             _say(f'{op["out"]}: {op["pak"]} without {", ".join(op["drop"])} ({len(keep)} entries)')
         except Exception as e: _say(f'[RED] pak_without {op.get("out")}: {e}')
+
+
+def _pak_variants(romfs: Path, op):
+    import re
+    src = romfs / op['pak']
+    if not src.is_file(): _say(f'{op["pak"]}: not found, no variants'); return
+    with zipfile.ZipFile(src) as z: infos = z.infolist()
+    want = op['entry'].replace('\\', '/').lower()
+    ent = next((i for i in infos if i.filename.replace('\\', '/').lower() == want), None)
+    if not ent: _say(f'[RED] {op["pak"]}: no {op["entry"]}, no variants'); return
+    text = _raw_read(src, ent).decode('latin-1'); lines = text.split('\n')
+    k = next((n for n, l in enumerate(lines) if all(m in l for m in op['match'])), -1)
+    if k < 0: _say(f'[RED] {op["entry"]}: the line is not there, no variants'); return
+    raw = {i.filename: None for i in infos}; made = 0
+    for v in op['variants']:
+        if (romfs / v['out']).is_file() and (romfs / v['out']).stat().st_mtime >= src.stat().st_mtime: continue   # made from this pak already
+        made += 1
+        line = lines[k]
+        for a, val in v['set'].items(): line = re.sub(r'\b' + re.escape(a) + r'="[^"]*"', f'{a}="{val}"', line)
+        data = '\n'.join(lines[:k] + [line] + lines[k + 1:]).encode('latin-1')
+        out = romfs / v['out']; tmp = out.with_name(out.name + '.mod')
+        with zipfile.ZipFile(tmp, 'w') as z:
+            for i in infos:
+                zi = zipfile.ZipInfo(i.filename, date_time=i.date_time); zi.compress_type = i.compress_type
+                z.writestr(zi, data if i is ent else (raw[i.filename] if raw[i.filename] is not None else _raw_read(src, i)))
+        os.replace(tmp, out)
+    if made: _say(f'{op["pak"]}: {made} variants of {op["entry"]} ({", ".join(v["out"].rsplit("/", 1)[-1] for v in op["variants"])})')
 
 
 def pack_settings(tid, pack: Path):
