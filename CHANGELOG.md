@@ -8,6 +8,11 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta03 - 2026-12-21
+
+Direct look (beta) starts off on a new port (a rare crash while it looks for the view): turn it on in the CRYSIS tab.
+After an app update the game's runtime is rebuilt by itself at the first PLAY (no new PORT needed to get the new code).
+
 ## v0.4.1-beta02 - 2026-12-20
 
 The public build's log page shows only "Send log" and "Back to the game" (no patch picker, no folder field), and the app is no

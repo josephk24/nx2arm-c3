@@ -72,6 +72,13 @@ class RuntimeStorage @Inject constructor(private val paths: AppPaths) {
      */
     fun matches(ported: Ported, marker: RuntimeBuildMarker?): Boolean {
         if (marker == null) return false
+        // nx2arm-c3 (c3upd3): an app update brings new runtime sources (the environment is unpacked again and its stamp
+        // file rewritten), but the runtime compiled before kept running the old code until a Port. A runtime built before
+        // the environment's stamp is rebuilt in place at the next launch (the same rebuild as the player's: the RomFS
+        // place is kept from the old build.json); afterwards build.json is newer and it loads at once again.
+        val built = File(dir(ported.titleId), MARKER_FILE).lastModified()
+        val envAt = File(paths.files, ".nx2a-payload").lastModified()
+        if (built > 0 && envAt > 0 && built < envAt) return false
         return true
     }
 
