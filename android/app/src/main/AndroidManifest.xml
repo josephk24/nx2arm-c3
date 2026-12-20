@@ -70,7 +70,7 @@
         <activity
             android:name=".PatchActivity"
             android:exported="true"
-            android:label="C3 Patch"
+            android:label="${patchLabel}"
             android:launchMode="singleTask"
             android:taskAffinity="com.nx.arm.c3.patch"
             android:theme="@android:style/Theme.DeviceDefault">
@@ -79,8 +79,9 @@
                 <category android:name="${patchCategory}" />
             </intent-filter>
             <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <action android:name="android.intent.action.SEND" />
+                <!-- (c3pub1) the public build is no share target for zips: only the tester build takes a patch from another app -->
+                <action android:name="${patchView}" />
+                <action android:name="${patchSend}" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/x-zip-compressed" />

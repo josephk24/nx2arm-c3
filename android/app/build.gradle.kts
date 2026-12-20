@@ -82,12 +82,16 @@ android {
         targetSdk = 28
         // The version the release's tag carries, without the "v": v0.3.0-alpha02 -> 0.3.0-alpha02. The update
         // check compares the two, so the app can tell which release is newer than the one running.
-        versionCode = 27
-        versionName = "0.4.1-beta01"
+        versionCode = 28
+        versionName = "0.4.1-beta02"
         ndk { abiFilters += listOf("arm64-v8a") }
         // nx2arm-c3 (c3patchapp1): C3 Patch (the NxBridge page, for the maintainer) has its own launcher icon only in a build made with -PwithPatch (build_apk.sh --with-patch);
         // the public APK has no such icon (it still opens a patch zip shared to it)
         manifestPlaceholders["patchCategory"] = if (project.hasProperty("withPatch")) "android.intent.category.LAUNCHER" else "android.intent.category.DEFAULT"
+        // (c3pub1) only the tester build opens a patch zip shared to it; the public one gets actions nothing sends
+        manifestPlaceholders["patchLabel"] = if (project.hasProperty("withPatch")) "C3 Patch" else "Crysis 3 Remastered"
+        manifestPlaceholders["patchView"] = if (project.hasProperty("withPatch")) "android.intent.action.VIEW" else "com.nx.arm.c3.action.NONE_VIEW"
+        manifestPlaceholders["patchSend"] = if (project.hasProperty("withPatch")) "android.intent.action.SEND" else "com.nx.arm.c3.action.NONE_SEND"
         // nx2arm-c3: the assistant is off (no entry, no introduction, no settings page); its code stays, close to upstream
         buildConfigField("boolean", "AGENT", "false")
         buildConfigField("boolean", "WITH_PATCH", if (project.hasProperty("withPatch")) "true" else "false")   // nx2arm-c3: the tester build (C3 Patch) sends its logs straight to the Claude app

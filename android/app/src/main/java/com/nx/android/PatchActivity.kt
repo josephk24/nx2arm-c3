@@ -57,13 +57,17 @@ class PatchActivity : Activity() {
         if (intent.hasExtra(EXTRA_IT)) prefs.edit().putBoolean("it", intent.getBooleanExtra(EXTRA_IT, false)).apply()
         val pad = (16 * resources.displayMetrics.density).toInt()
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
-        col.addView(TextView(this).apply { text = "C3 Patch"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD })
-        col.addView(TextView(this).apply { text = t("Game folder (in files/ports):", "Cartella del gioco (in files/ports):") })
+        col.addView(TextView(this).apply { text = if (com.nx.android.BuildConfig.WITH_PATCH) "C3 Patch" else "Crysis 3"; textSize = 24f; typeface = Typeface.DEFAULT_BOLD })
+        // nx2arm-c3 (c3pub1): the public build shows the log and a way back to the game only; the folder field and the zip picker are the tester build's
+        val tester = com.nx.android.BuildConfig.WITH_PATCH
         packField = EditText(this).apply { setText(prefs.getString("pack", "Crysis3Remastered-data")); isSingleLine = true }
-        col.addView(packField)
-        col.addView(button(t("Apply patch (choose a zip)", "Applica patch (scegli zip)")) { pickZip() })
-        col.addView(button(t("Send log to Claude", "Invia log a Claude")) { bg { sendLogs() } })
-        col.addView(button(t("Open nx2Arm C3", "Apri nx2Arm C3")) { startActivity(Intent(this, MainActivity::class.java)); finish() })
+        if (tester) {
+            col.addView(TextView(this).apply { text = t("Game folder (in files/ports):", "Cartella del gioco (in files/ports):") })
+            col.addView(packField)
+            col.addView(button(t("Apply patch (choose a zip)", "Applica patch (scegli zip)")) { pickZip() })
+        }
+        col.addView(button(if (tester) t("Send log to Claude", "Invia log a Claude") else t("Send log", "Invia log")) { bg { sendLogs() } })
+        col.addView(button(t("Back to the game", "Torna al gioco")) { startActivity(Intent(this, MainActivity::class.java)); finish() })
         status = TextView(this).apply { typeface = Typeface.MONOSPACE; textSize = 12f; setPadding(0, pad, 0, 0) }
         col.addView(status)
         setContentView(ScrollView(this).apply { addView(col) })

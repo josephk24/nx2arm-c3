@@ -8,6 +8,11 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta02 - 2026-12-20
+
+The public build's log page shows only "Send log" and "Back to the game" (no patch picker, no folder field), and the app is no
+longer offered as a target when sharing a zip. README: known limits for the sea's surface and direct look near water.
+
 ## v0.4.1-beta01 - 2026-12-20
 
 First public beta of the Crysis 3 Remastered fork (package `com.nx.arm.c3`). Its notes, in English and Chinese, are in

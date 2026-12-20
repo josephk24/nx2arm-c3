@@ -1402,7 +1402,9 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
             if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_WHEEL) hm = c3hm & wd & ~whl_arrows;
         }
         { int dm_c3_det_now(void) __attribute__((weak)); if (c->kind == OV_BUTTON && c->btn == DM_BTN_ZL && c3cm == ~0u && dm_c3_det_now && dm_c3_det_now() == 1) hm |= DM_BTN_ZL; }
-        if (c->kind == OV_BUTTON && c->btn == DM_BTN_Y && c3cm == ~0u && ov_c3_reload_low()) hm |= DM_BTN_Y;   // (c3reload1) the clip nearly empty: the reload key blinks
+        if (c->kind == OV_BUTTON && c->btn == DM_BTN_Y && c3cm == ~0u && ov_c3_reload_low()) hm |= DM_BTN_Y;
+        { int dm_c3_jcswipe_on(void) __attribute__((weak));   // (c3jcs8) the user: the one jump / crouch key blinks when the game asks for the crouch too (its own key is hidden)
+          if (c->kind == OV_BUTTON && c->btn == DM_BTN_B && c3cm == ~0u && (c3hm & DM_BTN_A) && dm_c3_jcswipe_on && dm_c3_jcswipe_on()) hm |= DM_BTN_B; }   // (c3reload1) the clip nearly empty: the reload key blinks
         { int dm_c3_det_now(void) __attribute__((weak)); if (c->kind == OV_BUTTON && c->btn == DM_BTN_ZR && c3cm == ~0u && dm_c3_det_now && dm_c3_det_now() == 1) hm |= DM_BTN_ZR; }   // (c3styles3) and the fire key, when the theme draws it   // (c3det1) the detonator in hand: the aim button blinks (it fires the charges)
         if (hub_on && c->kind == OV_BUTTON && (c->btn == DM_BTN_PLUS || (c3cm == ~0u && c->btn == DM_BTN_MINUS))) hm = 0;   // (patch-c3hub1/hub2) asked: the gear pulses (+ in every pad, − on the game's)
         if (c->kind == OV_DPAD && hm && c3cm == ~0u && ov_off(c)) { int ar = 0; for (int j = 0; j < OV_N; j++) if (ov_c3_arrow(&L[j]) && !ov_off(&L[j])) ar = 1; if (ar) hm = 0; }   // hidden d-pad, arrows shown: they blink
@@ -1651,27 +1653,28 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
                 if (pr) ov_sprite(cb, SP_RING, b[0], b[1], r * 0.86f, a);
             } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B && dm_c3_jcts && dm_c3_jcts()) {   // (c3jcs3) the old look, measured on the user's screenshot: a rounded frame, TAP, two chevrons up (mint), a thin line, one down (blue), SWIPE
-            float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.45f, hh = R * 0.22f, kk = R * 0.22f / (float)g_ov.gl, fw = R * 0.97f, fh = R * 0.93f, cr = R * 0.24f, fl = fmaxf(1.f, R * 0.02f);
+            float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.45f, hh = R * 0.24f, kk = R * 0.30f / (float)g_ov.gl, fw = R * 0.92f, fh = R * 1.25f, cr = R * 0.24f, fl = fmaxf(1.f, R * 0.02f), vs = 1.35f;   // (c3jcs9) the user: taller (was 0.93), bigger white letters, no mint frame (tapswipe_proposta.png)
             int64_t dm_c3_btn_down(uint64_t) __attribute__((weak)); int dn = dm_c3_btn_down ? dm_c3_btn_down(DM_BTN_A) != 0 : 0; /* (c3jcs7) the crouch the swipe sends: the key's own press is the jump's (B) and never showed it */ float au = pr && !dn ? 1.f : a, ad = dn ? 1.f : a;
             {   // (c3jcs4) the ground the other keys have: a dark see-through rounded square under the frame (three blocks that do not overlap, the corners left to the frame's arcs)
                 float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f);
                 ov_block(cb, SP_BLACK, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] + fh, ga);
                 ov_block(cb, SP_BLACK, b[0] - fw, b[1] - fh + cr, b[0] - fw + cr, b[1] + fh - cr, ga);
                 ov_block(cb, SP_BLACK, b[0] + fw - cr, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, ga);
+                if (pr || dn) { int sp = dn ? SP_BLUE : SP_MINT; float ta = 0.22f * fminf(1.f, op * 1.25f);   // (c3jcs10) the user: pressed, nothing showed: the ground lights (mint the jump, blue the crouch)
+                    ov_block(cb, sp, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] + fh, ta);
+                    ov_block(cb, sp, b[0] - fw, b[1] - fh + cr, b[0] - fw + cr, b[1] + fh - cr, ta);
+                    ov_block(cb, sp, b[0] + fw - cr, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, ta); }
             }
-            ov_c3_line(cb, SP_MINT, b[0] - fw + cr, b[1] - fh, b[0] + fw - cr, b[1] - fh, fl, a * 0.45f); ov_c3_line(cb, SP_MINT, b[0] - fw + cr, b[1] + fh, b[0] + fw - cr, b[1] + fh, fl, a * 0.45f);
-            ov_c3_line(cb, SP_MINT, b[0] - fw, b[1] - fh + cr, b[0] - fw, b[1] + fh - cr, fl, a * 0.45f); ov_c3_line(cb, SP_MINT, b[0] + fw, b[1] - fh + cr, b[0] + fw, b[1] + fh - cr, fl, a * 0.45f);
-            for (int q = 0; q < 4; q++) { float sx = q & 1 ? 1.f : -1.f, sy = q & 2 ? 1.f : -1.f, cx = b[0] + sx * (fw - cr), cy = b[1] + sy * (fh - cr);   // the four rounded corners, 5 pieces each
-                for (int p = 0; p < 5; p++) { float t0 = 1.5707963f * p / 5.f, t1 = 1.5707963f * (p + 1) / 5.f;
-                    ov_c3_line(cb, SP_MINT, cx + sx * cr * cosf(t0), cy + sy * cr * sinf(t0), cx + sx * cr * cosf(t1), cy + sy * cr * sinf(t1), fl, a * 0.45f); } }
+            // (c3jcs9) no mint frame: the dark ground only, as the other keys
             // (c3jcs6) the user: animated. Held for the jump, the two chevrons rise (and the frame lights); swiped down, the blue one drops; a soft beat at rest
             struct timespec ts6; clock_gettime(CLOCK_MONOTONIC, &ts6); float ph = (float)fmod((double)ts6.tv_sec + ts6.tv_nsec / 1e9, 1.6) / 1.6f, bt = 0.5f - 0.5f * cosf(ph * 6.2831853f);
             float jup = pr && !dn ? R * 0.10f : R * 0.025f * bt, jdw = dn ? R * 0.10f : R * 0.025f * bt;
             if (pr || dn) for (int q = 0; q < 2; q++) { float yy = q ? b[1] + fh : b[1] - fh; ov_c3_line(cb, dn ? SP_BLUE : SP_MINT, b[0] - fw + cr, yy, b[0] + fw - cr, yy, fl * 1.5f, a * 0.8f); }
-            for (int k = 0; k < 2; k++) { float y = b[1] - R * (0.565f - 0.255f * k) - jup; ov_c3_line(cb, SP_MINT, b[0] - hw, y + hh, b[0], y, lw, au); ov_c3_line(cb, SP_MINT, b[0], y, b[0] + hw, y + hh, lw, au); }
-            ov_c3_line(cb, SP_MINT, b[0] - hw * 0.9f, b[1] + R * 0.09f, b[0] + hw * 0.9f, b[1] + R * 0.09f, fl, a * 0.5f);
-            { float y = b[1] + R * 0.28f + jdw; ov_c3_line(cb, SP_BLUE, b[0] - hw, y, b[0], y + hh, lw, ad); ov_c3_line(cb, SP_BLUE, b[0], y + hh, b[0] + hw, y, lw, ad); }
-            { const char *t1 = "TAP", *t2 = "SWIPE"; float gh = (float)g_ov.gl * kk; ov_fps_text(cb, 0, t1, b[0] - ov_fps_len(t1, kk) / 2, b[1] - R * 0.82f - gh / 2, kk); ov_fps_text(cb, 0, t2, b[0] - ov_fps_len(t2, kk) / 2, b[1] + R * 0.82f - gh / 2, kk); }
+            for (int k = 0; k < 2; k++) { float y = b[1] - R * vs * (0.565f - 0.255f * k) - jup; ov_c3_line(cb, SP_MINT, b[0] - hw, y + hh, b[0], y, lw, au); ov_c3_line(cb, SP_MINT, b[0], y, b[0] + hw, y + hh, lw, au); }
+            ov_c3_line(cb, SP_MINT, b[0] - hw * 0.9f, b[1] + R * vs * 0.09f, b[0] + hw * 0.9f, b[1] + R * vs * 0.09f, fl, a * 0.5f);
+            { float y = b[1] + R * vs * 0.28f + jdw; ov_c3_line(cb, SP_BLUE, b[0] - hw, y, b[0], y + hh, lw, ad); ov_c3_line(cb, SP_BLUE, b[0], y + hh, b[0] + hw, y, lw, ad); }
+            { const char *t1 = "TAP", *t2 = "SWIPE"; float gh = (float)g_ov.gl * kk, bo = fmaxf(1.f, R * 0.025f);   // (c3jcs9) drawn twice, a little apart: bold
+              for (int q = 0; q < 2; q++) { ov_fps_text(cb, 0, t1, b[0] - ov_fps_len(t1, kk) / 2 + q * bo, b[1] - R * 1.02f - gh / 2, kk); ov_fps_text(cb, 0, t2, b[0] - ov_fps_len(t2, kk) / 2 + q * bo, b[1] + R * 1.02f - gh / 2, kk); } }
         } else if (c->btn == DM_BTN_B) {   // the jump: a dot, 4 arrows up (jump, mint) and 4 down (crouch, amber), the nearest the brightest
             float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.34f, hh = R * 0.22f, st = R * 0.42f, y0 = R * 0.40f;
             ov_sprite(cb, SP_RING, b[0], b[1], R * 0.12f, fmaxf(a, 0.6f));
@@ -1975,8 +1978,9 @@ static void ov_c3_hexkey(VkCommandBuffer cb, float x, float y, float R, int col,
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text, float glow) {   // glow 0..1: the frame blinks (c3tabask1)   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
     float r[4]; if (text < 0) ov_c3_tab_rect_open(W, H, r); else ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
     if (text >= 0) {   // (c3tabrow1: the hub's row open, drawn before this: no dark ground over its icons)
-    ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.70f);
-    for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); } }
+    float bg = 0.0f;   // (c3tabtr1) the user: the tab see-through (was a 0.70 dark ground)
+    if (bg > 0) { ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, bg);
+    for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, bg); } } }
     ov_c3_line(cb, SP_MINT, x0, 0, x0, h - cut, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, 0, x1, h - cut, lw, 0.90f);
     ov_c3_line(cb, SP_MINT, x0, h - cut, x0 + cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, h - cut, x1 - cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x0 + cut, h, x1 - cut, h, lw, 0.90f);
     if (glow > 0) {   // (c3tabask1) the game asks for + or −: the frame again, thicker and a little outside, fading in and out
@@ -2001,11 +2005,11 @@ static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text
         // (c3barra1) the energy fills the whole tab from the left, no segments: lit up to frac, the rest dim (inside the frame, the cut corners followed row by row)
         float in0 = lw * 2.0f, fx = x0 + in0 + (x1 - x0 - 2 * in0) * (frac < 0 ? 0 : frac > 1 ? 1 : frac);
         float ya = in0, yb = h - cut, ye = h - in0;
-        if (fx > x0 + in0) ov_block(cb, SP_MINT, x0 + in0, ya, fminf(fx, x1 - in0), yb, 0.55f);
-        if (fx < x1 - in0) ov_block(cb, SP_MINT, fmaxf(fx, x0 + in0), ya, x1 - in0, yb, 0.12f);
+        if (fx > x0 + in0) ov_block(cb, SP_MINT, x0 + in0, ya, fminf(fx, x1 - in0), yb, 0.30f);
+        if (fx < x1 - in0) ov_block(cb, SP_MINT, fmaxf(fx, x0 + in0), ya, x1 - in0, yb, 0.0f);
         for (float y = yb; y < ye; y += 1.0f) { float l = x0 + in0 + (y - yb), r = x1 - in0 - (y - yb); if (r <= l) break;
-            if (fx > l) ov_block(cb, SP_MINT, l, y, fminf(fx, r), y + 1.0f, 0.55f);
-            if (fx < r) ov_block(cb, SP_MINT, fmaxf(fx, l), y, r, y + 1.0f, 0.12f); }
+            if (fx > l) ov_block(cb, SP_MINT, l, y, fminf(fx, r), y + 1.0f, 0.30f);
+            if (fx < r) ov_block(cb, SP_MINT, fmaxf(fx, l), y, r, y + 1.0f, 0.0f); }
     }
 }
 static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar3) the suit's energy beside the gear, in the theme icons' mint:
