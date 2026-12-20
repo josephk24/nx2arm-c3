@@ -193,5 +193,10 @@ sprite	phone	c3back	-	held	756	2280	150	150	-25.00	-25.00
 # patch-c3zl1: ZL semplice (lettere bianche) per i pad dei menu, come A B X Y
 sprite	phone	zl	-	plain	908	2280	172	172	-28.67	-28.67
 sprite	phone	zl	-	plainheld	1082	2280	172	172	-28.67	-28.67
+# (c3plainlr1) L and R as plain letters in the menus and the films, like the face buttons
+sprite	phone	l	-	plain	0	2455	184	184	-30.67	-30.67
+sprite	phone	l	-	plainheld	186	2455	184	184	-30.67	-30.67
+sprite	phone	r	-	plain	372	2455	184	184	-30.67	-30.67
+sprite	phone	r	-	plainheld	558	2455	184	184	-30.67	-30.67
 # patch-c3press1: anello ciano intorno al tasto premuto
 sprite	phone	c3press	-	idle	1256	2280	172	172	-28.67	-28.67

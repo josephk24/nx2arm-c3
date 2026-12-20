@@ -336,7 +336,7 @@ fun C3Home(
     }
 }
 
-/** The gear: the in-game menu's four tabs, on the same settings.txt; a tap steps a row to its next value. */
+/** The gear: a pointer to the in-game menu (every setting lives there), Advanced with advanced=1, Close. */
 @Composable
 private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClose: () -> Unit) {
     fun t(en: String, itText: String) = if (ital) itText else en
@@ -359,44 +359,12 @@ private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClos
                     drawLine(c, o, Offset(o.x + d.x * k, o.y), w); drawLine(c, o, Offset(o.x, o.y + d.y * k), w)
                 }
             }.padding(horizontal = 22.dp, vertical = 16.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                C3Rows.tabs.forEachIndexed { i, (en, itName, _) ->
-                    Box(Modifier.weight(1f).height(38.dp).background(if (i == tab) CYAN else Color(0xFF121A20))
-                        .border(1.dp, if (i == tab) CYAN else LINE).clickable { tab = i },
-                        contentAlignment = Alignment.Center) {
-                        Text(if (ital) itName else en, color = if (i == tab) BG else TEXT, fontWeight = FontWeight.Black, fontSize = 15.sp, letterSpacing = 1.5.sp)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                if (file == null) Text(t("Port the game first: the settings live in its folder.", "Fai prima il Port: le impostazioni stanno nella sua cartella."), color = DIM, modifier = Modifier.padding(top = 12.dp))
-                else C3Rows.tabs[tab].third.forEach { row ->
-                    val cur = row.read(file)
-                    val label = row.choices.getOrNull(cur)?.let { (en, itL) -> if (ital) itL else en } ?: "?"
-                    val isSwitch = row.choices.size == 2 && row.choices[0].first == "Off" && row.choices[1].first == "On"
-                    Row(Modifier.fillMaxWidth().height(48.dp).clickable { row.write(file, (cur + 1) % row.choices.size); ver++ }.padding(horizontal = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (ital) row.itl else row.en, color = TEXT, fontSize = 16.sp)
-                        C3Help.of(row.en, ital)?.let { h ->   // the row's "?": what it does
-                            Box(Modifier.padding(start = 8.dp).size(24.dp).clip(RoundedCornerShape(12.dp)).border(1.dp, DIM, RoundedCornerShape(12.dp))
-                                .clickable { help = (if (ital) row.itl else row.en) to h }, contentAlignment = Alignment.Center) {
-                                Text("?", color = DIM, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Spacer(Modifier.weight(1f))
-                        if (isSwitch) {   // the in-game switch: a track, the knob right and cyan when on
-                            val on = cur == 1
-                            Box(Modifier.width(54.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) CYAN.copy(alpha = 0.35f) else Color(0xFF26303A)),
-                                contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-                                Box(Modifier.padding(3.dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) CYAN else Color(0xFF8A9AA6)))
-                            }
-                        } else Box(Modifier.clip(RoundedCornerShape(14.dp)).border(1.5.dp, CYAN, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
-                            Text(label, color = CYAN, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(LINE.copy(alpha = 0.7f)))
-                }
+            // (c3gear2) the settings live only in the in-game menu (it has every row); the gear keeps Close and, with advanced=1, Advanced
+            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(t("SETTINGS", "IMPOSTAZIONI"), color = CYAN, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Spacer(Modifier.height(10.dp))
+                Text(t("Every setting is in the game's own menu: start the game and tap the gear at the top.",
+                    "Tutte le impostazioni sono nel menu del gioco: avvia il gioco e tocca la rotella in alto."), color = TEXT, fontSize = 16.sp)
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
