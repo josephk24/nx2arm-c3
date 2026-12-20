@@ -31,6 +31,10 @@ A new APK signed with the same key installs over the old one (every release uses
 - Direct look, saves export and import, and a 30 fps starting setting.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
 
+## Tip
+
+If the game seems stuck (a loading screen, a message, after dying), try pressing **Y**: in many cases it moves things on.
+
 ## Known limits
 
 - Beta, one tested phone. No performance promises on other devices.
