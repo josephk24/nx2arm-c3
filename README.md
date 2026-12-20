@@ -40,7 +40,7 @@ If the game seems stuck (a loading screen, a message, after dying), try pressing
 - Beta, one tested phone. No performance promises on other devices.
 - No dedicated gamepad layout for vehicles yet (you play on the normal one). Tested up to level 4 only.
 - In some places the sea's surface is not drawn (you swim as if in air); you can still play.
-- Direct look (beta) may stop following the finger in some places (seen after loading a save near water): turn it off in the CRYSIS tab of the in-game menu.
+- Direct look (beta) may stop following the finger in some places, and in rare cases the game crashes while it looks for the view: turn it off in the CRYSIS tab of the in-game menu.
 - The intro/story videos play as in the original game; skipping them is not implemented.
 - The game is in English. An Italian text option exists in the code but is off by default.
 - Crysis 1 and 2 are not in this build.
