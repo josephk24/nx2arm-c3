@@ -250,7 +250,9 @@ fun C3Home(
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (running) BigButton(t("STOP", "FERMA"), RED, true, Modifier.weight(1f)) { actions.onCancelPort() }
                         else BigButton("PORT", CYAN, canPort, Modifier.weight(1f)) {
-                            actions.onStartPort(src, library.configOf(src))
+                            // (c3exp1) Crysis 3 has no nx2Arm profile: its own one (porter/mods/<title ID>/game.tsv) is used by the
+                            // experimental port, so a fresh install must start it that way (the nx2Arm library ticks it itself)
+                            actions.onStartPort(src, library.configOf(src).copy(experimental = true))
                         }
                         BigButton(t("PLAY", "GIOCA"), OK, entry != null && !running, Modifier.weight(1.4f)) {
                             entry?.pack?.let { p ->
