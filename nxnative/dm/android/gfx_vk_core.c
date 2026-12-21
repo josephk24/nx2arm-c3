@@ -2112,7 +2112,7 @@ static void *completion_main(void *a) {
             if (o->q >= 0 && tend && vkGetQueryPoolResults(V.dev, g_cq, (uint32_t)o->q, 1, 8, &tq, 8, VK_QUERY_RESULT_64_BIT) == VK_SUCCESS && tq && tq <= tend)
                 ts = g_ts_o + (uint64_t)((double)tq * V.props.limits.timestampPeriod * DM_GAME_GPU_TICK_NUM / 625);
             // render_cond: a timestamp report's counter field is 0, as on the GPU (gfx_vk_exec.c render_cond evaluates conditions on it)
-#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull
+#if DM_GAME_PROGRAM_ID == 0x0100E66010ADE000ull || DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull   // nx2arm-c3 (c3oceano1): Crysis 3 too (the ocean hidden by its query)
             // Crysis Remastered only. Samples passed is a running count on the queue (nvn_mtl.m "Occlusion queries"), and this game takes the difference of a report before and one after each
             // box (hundreds in a row over its 288x180 depth). One fixed value made every difference 0, "hidden": rocks, plants and terrain gone until close. Nothing is counted here, so each
             // report is 2^20 above the one before it: every query says "visible"

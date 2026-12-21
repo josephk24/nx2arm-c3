@@ -12,6 +12,7 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 
 Direct look (beta) starts off on a new port (a rare crash while it looks for the view): turn it on in the CRYSIS tab.
 After an app update the game's runtime is rebuilt by itself at the first PLAY (no new PORT needed to get the new code).
+The sea's surface is drawn in more places: the game's visibility questions are answered yes for Crysis 3 too, as in the Crysis 1 build pack (a little slower in some scenes).
 
 ## v0.4.1-beta02 - 2026-12-20
 
