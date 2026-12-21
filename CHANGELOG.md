@@ -16,6 +16,7 @@ The sea's surface is drawn in more places: the game's visibility questions are a
 
 A key blinks only while the game's written hint is on screen (up to 30 s), and stops when the hint goes or when you press it; the gear and the top tab blink as long as the hint stays. The cross icons all show their rest look (only the chosen one keeps its ring), and the combined jump / crouch key gets the cyan outline when pressed.
 The bow's R3 key (let go of the drawn bow) stays lit while the game's message is on screen. The cross's centre shows the weapon key and the weapon menu when one of them is the last choice. The night vision eye switches off on a second tap: the key is let go and pressed again if it was still held.
+With the jump and crouch keys apart, the jump key is the green tile with two chevrons (blue circle when pressed) instead of the TAP / SWIPE drawing.
 
 ## v0.4.1-beta02 - 2026-12-20
 
