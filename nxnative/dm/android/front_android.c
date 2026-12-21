@@ -779,7 +779,11 @@ int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in
     if (!atomic_load(&g_edit) && dm_c3_jcswipe_on()) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_BTN_A) return 1; }   // (c3jcs1) the jump key's swipe crouches: no key apart for it
     return c3_gone_named(ctl) || whl_has(atomic_load(&g_edit) ? 1 : 0, ctl);
 }
+int dm_c3_ask_armour(void) __attribute__((weak));   // loader.c
 int dm_overlay_hidden(int layout, int ctl) {
+    // (c3corazza1) the armour key is hidden while the armour is automatic, but the tutorial waits for a press of it: shown and touchable while the game's message asks for it
+    if (ctl >= 0 && ctl < OV_N && layout >= 0 && layout <= 1 && OV_LAYOUTS[layout][ctl].kind == OV_BUTTON && OV_LAYOUTS[layout][ctl].btn == DM_BTN_L && !atomic_load(&g_edit) && atomic_load(&g_cset) == 0
+        && dm_c3_ask_armour && dm_c3_ask_armour()) return 0;
     return layout >= 0 && layout <= 1 && ctl >= 0 && ctl < OV_N
         && (atomic_load(&g_cust[atomic_load(&g_edit) ? 1 : 0][layout][ctl][3]) || (OV_LAYOUTS[layout][ctl].kind == OV_MENU && !atomic_load(&g_menu_btn))
               // (c3cross1) the cross off no longer hides the Left, Right and Down keys: they are plain keys on the pad (the fire mode's three bullets, ...)
@@ -2396,7 +2400,8 @@ static void touch_event(const struct dm_front_input *in) {
     if (!held[0]) g_run = 0;
     atomic_store(&g_c3_run, g_run);   // (patch-c3skin3)
     if (c3_det() && g_zl_latched) { g_zl_latched = 0; LOG("[c3det] detonator in hand: aim switch off"); }   // (c3det1) the detonator: the aim button is a plain button (it fires the charges)
-    (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL) && !c3_det()) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
+    if (g_zl_latched && dm_c3_ctx_mask() != ~0u) { g_zl_latched = 0; LOG("[c3zl] aim off: a menu"); }   // (c3zlmenu1) ZL in a menu (the map's zoom) flipped the aim switch: back in play the aim was on by itself (log 212921, 568 s)
+    (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL) && !c3_det() && dm_c3_ctx_mask() == ~0u) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
         static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0 && !zr_hold();
         if (raw && !raw_prev) { int dm_c3_hp(void); int was = g_zl_latched; g_zl_latched = !g_zl_latched;
             static int zn; if (zn++ < 400) LOG("[c3zl] tap: latch %d -> %d (run %d, hp %d)", was, g_zl_latched, (int)g_run, dm_c3_hp()); }   // (c3zldiag1) one line per press of the aim button, to tell a double tap from a stale latch

@@ -2104,6 +2104,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
                 ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
                 float by = ty + h + H * 0.012f, lw = fmaxf(1.5f, h * 0.07f);
+                if (top != 1 && top != 2) { bcx = x + wa + wb + h * 0.45f + (float)nb * H * 0.0125f / 2.f; by = ty + h * 0.5f - H * 0.0106f; }   // (c3colpi1) the user: under the count the bullets lay over the game's writings: beside it, as the bow's arrow
                 for (int k = 0; k < nb; k++) {   // (c3hudbullet1) the fire mode as the sheet's bullets (orange): a body, a pointed tip, a base line; 1 or 3
                     float bx = bcx + (k - (nb - 1) / 2.f) * H * 0.0125f, hw = H * 0.0042f, u = H * 0.0036f;
                     ov_block(cb, SP_AMBER, bx - hw, by + u * 2.4f, bx + hw, by + u * 5.2f, 1.f);   // the case
@@ -2111,7 +2112,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                     ov_block(cb, SP_AMBER, bx - hw, by + u * 5.5f, bx + hw, by + u * 5.9f, 1.f);   // the base
                 }
                 if (bow == 1 && top != 1 && top != 2) {   // (c3hudfreccia2/3) the user: the bow's count had nothing with it, the counter under the tab: the sheet's arrow beside it, in the arrow kind's colour
-                    int ac = ov_c3_ammo_col(nm); g_wicon_sp = ac >= 0 ? ac : SP_MINT;
+                    int ac = (sz > 0 ? cl : 0) + rs > 0 ? ov_c3_ammo_col(nm) : -1; g_wicon_sp = ac >= 0 ? ac : SP_MINT;
                     ov_c3_wicon(cb, x + wa + wb + h * 0.35f, ty, h, h, 1); g_wicon_sp = SP_MINT; }
             } else {
             char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
@@ -2124,7 +2125,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 ov_c3_glow(cb, SP_WHITE, bx - bw, by + H * 0.008f, bx + bw, by + H * 0.030f, 0.85f, H * 0.0015f); ov_c3_glow(cb, SP_WHITE, bx - bw * 0.55f, by, bx + bw * 0.55f, by + H * 0.008f, 0.85f, H * 0.0015f);
             }
             }
-            int ac = ov_c3_ammo_col(nm);
+            int ac = (sz > 0 ? cl : 0) + rs > 0 ? ov_c3_ammo_col(nm) : -1;   // (c3colpi1) no arrows left: no colour round the crosshair
             if (ac >= 0) {   // the bow: the arrow's kind as a ring round the crosshair
                 static int rg = -1; if (rg < 0) { const char *e = getenv("DM_C3_HUD_RING"); rg = !(e && !atoi(e)); }
                 if (rg) { float R = H * 0.05f, d = H * 0.0030f; for (int k = 0; k < 56; k++) { float an = (float)k * 6.2831853f / 56.f; if (sinf(an) < -0.0001f) continue;   /* (c3mezzo1) a half circle: the lower half, round the crosshair (was two short side arcs) */ float rx = W * 0.5f + R * cosf(an), ry = H * 0.5f + R * sinf(an); ov_c3_glow(cb, ac, rx - d, ry - d, rx + d, ry + d, 0.75f, d * 0.9f); } }

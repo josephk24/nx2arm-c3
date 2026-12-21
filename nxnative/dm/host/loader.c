@@ -857,7 +857,7 @@ static void c3_wpn_obs(const uint64_t *regs) {
 // (patch-c3ctx5) a menu's pad that stayed: the options' legend (menu_back, menu_apply on A / B, title screen and pause) is not released through
 // CControllerButtons (log 122139: from 570.9 s the legend pad stayed through the loading film, whose skip pad never came, and into play). It goes when
 // a film, a loading screen or death begins, and (one opened with the HUD stopped) once the HUD has run again for 0.3 s (dm_c3_ctx_mask)
-static volatile int g_c3x_leg_hud;
+static volatile int g_c3x_leg_hud; static volatile int64_t g_c3x_leg_t;   // (c3ctx6) when the legend came
 static void c3_ctx_menus_gone(const char *why) {
     if (!g_c3x_legend && !g_c3x_weapon) return;
     g_c3x_legend = g_c3x_weapon = 0; g_c3x_nw = 0; g_c3x_keys = 0;
@@ -871,7 +871,9 @@ static void c3_ctx_hint(const char *act, int b, uint64_t w) {
     if (weap || leg) {
         if (weap && !g_c3x_weapon) { g_c3x_weapon = 1; g_c3x_legend = 0; g_c3x_nw = 0; g_c3x_keys = 0; }
         else if (leg && !g_c3x_legend && !g_c3x_weapon) { g_c3x_legend = 1; g_c3x_nw = 0; g_c3x_keys = 0;
-            g_c3x_leg_hud = g_c3v_on >= 0 && now_ns() - g_c3v_t < 200000000; }   // (patch-c3ctx5) opened over the running game (its HUD updated in the last 0.2 s: the suit's menu) or not (title, pause, options)
+            g_c3x_leg_t = now_ns();
+            g_c3x_leg_hud = strcmp(act, "menu_apply") && g_c3v_on >= 0 && g_c3x_leg_t - g_c3v_t < 200000000; }   // (c3ctx6) menu_apply is never the suit's menu: in the tutorial + opens a menu with it over the running HUD, and its pad stayed in play (log 212921)
+          // (patch-c3ctx5) opened over the running game (its HUD updated in the last 0.2 s: the suit's menu) or not (title, pause, options)
         if (g_c3x_nw < 24) g_c3x_w[g_c3x_nw++] = w;
         if (b >= 0) g_c3x_keys |= 1u << b;
         return;
@@ -989,7 +991,7 @@ uint32_t dm_c3_ctx_mask(void) {
     static int64_t film_hold = -1; if (film_hold < 0) { const char *e = getenv("DM_C3_FILM_HOLD_MS"); film_hold = (int64_t)(e && atoi(e) >= 0 ? atoi(e) : 0) * 1000000; }   // nx2arm-c3: an in-engine film keeps the HUD running, so the menus' pad stays this long after its skip request
     if (g_c3x_film && run && now - run_since > 500000000 && now - g_c3x_film_t > 300000000 && !(g_c3x_fkind == 2 && now - g_c3x_film_t < film_hold)) g_c3x_film = 0;   // the HUD back for half a second: the film is over
     if (g_c3x_death && !run) g_c3x_death = 0;   // the reload after a death
-    if (g_c3x_legend && !g_c3x_leg_hud && run && now - run_since > 300000000) c3_ctx_menus_gone("the game's HUD runs again");   // (patch-c3ctx5)
+    if (g_c3x_legend && !g_c3x_leg_hud && run && (run_since > g_c3x_leg_t ? now - run_since > 300000000 : now - g_c3x_leg_t > 1000000000)) c3_ctx_menus_gone("the game's HUD runs again");   // (patch-c3ctx5)
     // (patch-c3ctx2) before the in-game HUD's first update (title screen, main menu, the first loading) the pad is the menu's too, once the gates are in
     int ctx = g_c3x_weapon ? C3X_WEAPON : g_c3x_legend ? C3X_LEGEND : g_c3x_film ? C3X_FILM : g_c3x_death ? C3X_DEATH : (!run && (g_c3v_on >= 0 || g_c3h_base)) ? C3X_PAUSE : C3X_GAME;
     enum { BA = 1u << 0, BB = 1u << 1, BY = 1u << 3, BPLUS = 1u << 10, BMINUS = 1u << 11, DP = 0xfu << 12 };   // the DM_BTN_* bits (dm_input.h): A B X Y LS RS L R ZL ZR + - left up right down
@@ -1041,6 +1043,7 @@ static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = 
 // (the action buttons, USA / PRENDI), then by key = the icon of the touch button for that key. 0 = the game's own (menus' and films' legends: the
 // plain pads show letters there). DM_C3_ICON: 0 off, 1 all (default), 2 only NANOVISIONE / MENU ARMA / GRANATA
 int dm_c3_touch_ui(void) __attribute__((weak));   // front_android.c (patch-c3icon5): 0 = a controller is in use
+static volatile int g_c3v_melee;   // (c3mischia1) the written hint on screen is a lesson for R3 "special" with no target (the tutorial's melee): our punch / knife key, not the hand
 static int c3_icon_for(const char *act, const char *key) {
     if (dm_c3_ctx_set() == 2 && c3_icon_mode() && !(dm_c3_touch_ui && !dm_c3_touch_ui())) {   // nx2arm-c3 (c3wmhex4): the weapon customisation menu's letters as the touch pad's
         // coloured hexagons (A red, B violet, X blue, Y green): Buttons.gfx frames DM_C3_WM_HEXFRAME.. +3 (default 53, patch4.pak of patch-c3wmhex4); DM_C3_WM_HEX=0: the game's letters
@@ -1058,13 +1061,14 @@ static int c3_icon_for(const char *act, const char *key) {
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
     if (!strcmp(act, "use")) return 46;          // the USA pop-up's hand
     if (!strcmp(act, "special")) { int dm_c3_bow_drawn(void); if (dm_c3_bow_drawn()) return 39; }   // (c3giro3) R3 with the bow drawn (let it go): our R3 key's icon, as the key that lights
+    if (g_c3v_melee && !strcmp(act, "special")) return 39;   // (c3mischia1)
     if (dm_c3_sw && dm_c3_sw(9) && (strstr(act, "ickup") || !strcmp(act, "special"))) return 46;   // (c3giro2) one hand for every action: R3 "special" (kick, silent kill) too   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
     if (0) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
     if (!strcmp(act, "visor_hacking") || (!strncmp(act, "minigame_", 9) && !strcmp(key, "nx_y"))) return 48;   // (patch-c3pop2 / c3pop3) the VIOLA pop-up's padlock
     { int dm_c3_cloakst(void) __attribute__((weak)); if (!strcmp(key, "nx_r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return 57; }   // (c3eye1) the cloak key shows the crossed eye (menu: Cloak key = Eye): the prompt shows it too (frame 57, devtools/c3_buttons_eye.py)
     { int dm_c3_jcswipe_on(void) __attribute__((weak)); static int ja = -1; if (ja < 0) { const char *e = getenv("DM_C3_JUMP_ARROWS"); ja = !(e && !strcmp(e, "0")); }
-      int dm_c3_jcts(void) __attribute__((weak)); if (!strcmp(key, "nx_b") && ja && dm_c3_jcswipe_on && dm_c3_jcswipe_on()) return dm_c3_jcts && dm_c3_jcts() ? 59 : 58; }   // (c3jcs2) 59: the old TAP / SWIPE look   // (c3jump1) the jump key drawn as arrows (up: jump, down: crouch): the prompt shows them too (frame 58)
+      int dm_c3_jcts(void) __attribute__((weak)); if ((!strcmp(key, "nx_b") || !strcmp(key, "nx_a")) && ja && dm_c3_jcswipe_on && dm_c3_jcswipe_on()) return dm_c3_jcts && dm_c3_jcts() ? 59 : 58; }   // (c3jcs2) 59: the old TAP / SWIPE look   // (c3jump1) the jump key drawn as arrows (up: jump, down: crouch): the prompt shows them too (frame 58)   // (c3jcs13) the crouch's prompt (A) too: with the one key on, A has no key of its own on the pad
     { static int fi = -1; if (fi < 0) { const char *e = getenv("DM_C3_FIRE_ICON"); fi = !(e && !strcmp(e, "0")); } if (fi && !strcmp(key, "nx_zr")) return 60; }   // (c3fire1) the fire key's own look (a white ring and bullet): the prompt shows it too (frame 60)
     static const char *const keys[16] = {"nx_a", "nx_b", "nx_x", "nx_y", "nx_l", "nx_r", "nx_zl", "nx_zr", "nx_l3", "nx_r3", "nx_start", "nx_select", "nx_up", "nx_down", "nx_left", "nx_right"};
     for (int i = 0; i < 16; i++) if (!strcmp(key, keys[i])) return 30 + i;
@@ -1192,7 +1196,7 @@ int dm_c3_grab_state(void) {
     {   // (c3silenzio1) R3 "special" (silent kill / kick) asked for: the pop-up by ZR again, with the R3 button's knife (gfx_vk_present.c draws it for 1); a swipe over it does it. DM_C3_SILENT_POP=0: the lit R3 button as before
         static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = !(e && !strcmp(e, "0")); }
         uint32_t dm_c3_touch_btn(void); int64_t t = g_c3h_t[5];
-        /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (on && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
+        /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (on && !g_c3v_melee && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
     }
     return 0;
 }
@@ -1206,6 +1210,13 @@ void dm_c3_use_off(float *dx, float *dy) {
 }   // the buttons whose last request was an interaction (gfx_vk_present.c: green halo)
 // the buttons to light now: asked for in the last DM_C3_HINT_MS (default 1500) milliseconds, not held now, not pressed in the last
 // DM_C3_HINT_QUIET_MS (default 700: the prompt that goes away after the press stops asking meanwhile), blinking (on 350 ms, off 250 ms)
+int dm_c3_ask_armour(void);
+int dm_c3_ask_armour(void) {   // (c3corazza1) the written hint on screen asked for the armour (L): front_android.c shows its key until the message goes, although hidden (automatic armour)
+    static _Atomic int64_t asked; int64_t t = g_c3h_t[6], now = now_ns();   // (kept past the press, which clears g_c3h_t: a press the game missed can be repeated)
+    if (g_c3v_on != 1 || now - g_c3v_t > 500000000) { atomic_store(&asked, 0); return 0; }
+    if (t) atomic_store(&asked, t);
+    int64_t a = atomic_load(&asked); return a && now - a < 60000000000LL && dm_c3_ctx_mask() == ~0u;
+}
 uint32_t dm_c3_hint_asked(void) {   // (patch-c3ctx1) the buttons asked for now, without the blink
     static int ms = -1; if (ms < 0) { const char *e = getenv("DM_C3_HINT_MS"); ms = e && atoi(e) > 0 ? atoi(e) : 4000; }
     int64_t now = now_ns(); uint32_t m = 0;
@@ -1260,7 +1271,11 @@ static void c3_vis_obs(const uint64_t *regs) {
           if (i >= 3 && i < 48 && !a[i] && strcmp(a, "use") && !strstr(a, "ickup")) nu = 1;
           g_c3v_visor = i >= 3 && i < 48 && !a[i] && !strcmp(a, "nanosuit_visor");
           static int nl; if (nu && !g_c3v_notuse && nl < 100) { nl++; LOG("[c3hint] the prompt is the hint '%s': no USA / PRENDI pop-up for it", a); } }
-      g_c3v_notuse = nu; }
+      g_c3v_notuse = nu;
+      int ml = 0; if (on && e0 >= 0x10000) { const char *lb = (const char *)e0 + 0x438; char b[64]; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { b[k] = lb[k]; k++; } b[k] = 0;
+          ml = b[0] == '@' && !strcmp((const char *)e0 + 0x4d8, "special") && !strncmp((const char *)e0 + 0x490, "None", 5) && !strstr(b, "tealth") && !strstr(b, "BowCharge");
+          static int nm; if (ml && !g_c3v_melee && nm < 40) { nm++; LOG("[c3hint] melee lesson '%s': the R3 key, no hand", b); } }
+      g_c3v_melee = ml; }
     if (on && was == 0) g_c3m_t = 0;   // (patch-c3pop4) a prompt again: the hacking minigame is over
     static int n; if (was != on && n < 300) { n++; LOG("[c3hint] interaction prompt %s", on ? "shown" : "gone"); }
     static uint64_t last_e; static int nd; uint64_t e = regs[25];
