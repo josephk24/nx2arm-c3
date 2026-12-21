@@ -1158,7 +1158,7 @@ int dm_c3_r3bow(void) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_R3_BOW"); on = !(e && !strcmp(e, "0")); }
     if (!on || dm_c3_ctx_mask() != ~0u) return 0;
     int64_t now = now_ns(), t = g_c3h_t[5]; uint32_t dm_c3_touch_btn(void);
-    if (!t || now - t > 4000000000LL || (dm_c3_touch_btn() >> 5 & 1) || now - g_c3h_press[5] < 700000000LL) return 0;
+    if (!t || now - t > (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) || (dm_c3_touch_btn() >> 5 & 1) || now - g_c3h_press[5] < 700000000LL) return 0;   // (lamp9) while the message is on screen
     if (!(dm_c3_touch_btn() >> 9 & 1)) return 0;   // (c3giro2) the bow drawn = fire (ZR) held: otherwise it is a kick or a silent kill (log 224157: the same "special")
     char nm[48]; dm_c3_ammo_name(nm, sizeof nm); return strstr(nm, "Arrow") != NULL;
 }
@@ -1192,7 +1192,7 @@ int dm_c3_grab_state(void) {
     {   // (c3silenzio1) R3 "special" (silent kill / kick) asked for: the pop-up by ZR again, with the R3 button's knife (gfx_vk_present.c draws it for 1); a swipe over it does it. DM_C3_SILENT_POP=0: the lit R3 button as before
         static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = !(e && !strcmp(e, "0")); }
         uint32_t dm_c3_touch_btn(void); int64_t t = g_c3h_t[5];
-        if (on && g_c3h_lasty == 3 && t && now - t < 4000000000LL && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
+        /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (on && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
     }
     return 0;
 }

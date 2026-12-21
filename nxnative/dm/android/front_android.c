@@ -1993,6 +1993,7 @@ static int c3_hold_ms(void) { static int ms = -1; if (ms < 0) { const char *e = 
 static _Atomic uint64_t g_ah_bits;
 static void *c3_ah_thread(void *a) { usleep((useconds_t)c3_hold_ms() * 1000); if (atomic_load(&g_ah_gen) == (uint32_t)(uintptr_t)a) c3_pad_clear(atomic_exchange(&g_ah_bits, 0)); return NULL; }
 static void c3_autohold(uint32_t bits) {
+    if (atomic_load(&g_c3_pad) & bits) { c3_pad_clear(bits); usleep(80000); }   // (c3occhio3) already held (a second tap inside the hold): let go and press again, else the game sees one long press and never toggles
     uint32_t gen = atomic_fetch_add(&g_ah_gen, 1) + 1; atomic_fetch_or(&g_ah_bits, bits); c3_pad_or(bits);
     LOG("[c3hint] buttons %#x held for %d ms", bits, c3_hold_ms());
     pthread_t t; if (pthread_create(&t, NULL, c3_ah_thread, (void *)(uintptr_t)gen)) c3_pad_clear(bits); else pthread_detach(t);

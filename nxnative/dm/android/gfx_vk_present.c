@@ -1806,6 +1806,7 @@ static void ov_c3_wheel_look(VkCommandBuffer cb, const ov_theme *t, int ctl, int
     int cap = -1, hs = 0; for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == ctl) { if (cap < 0 && t->sp[j].state == OVT_IDLE) cap = j; if (t->sp[j].state == OVT_HELD) hs = 1; }
     if (cap < 0 || t->sp[cap].w <= 0) return;
     float kk = d * t->scale / t->sp[cap].w; int want = held && hs ? OVT_HELD : OVT_IDLE, first = 1;
+    if (icon_only && want == OVT_HELD) { int nh = 0; for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == ctl && t->sp[j].state == OVT_HELD) nh++; if (nh < 2) want = OVT_IDLE; }   // (c3centro1) the weapon key and the weapon menu have only the key cap when held: the centre drew nothing, so their idle look (cap + icon)
     int xp = ov_c3_isexpl(&OV_LAYOUTS[t->layout][ctl]); if (xp) ov_c3_expl_q(x, y, d, alpha);   // (c3giro4) its icon drawn later
     for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == ctl && t->sp[j].state == want) {
         if (xp && !first) continue;
