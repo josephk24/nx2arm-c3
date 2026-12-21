@@ -797,12 +797,14 @@ int dm_module_write(module_t *m, uint64_t off, const void *src, size_t len) {
 // prologue go to a host stub that enters the common gate (_dm_gate via thread slot KGATE, like patch_nso.py's site_obs), runs those 4 words and
 // jumps back. The callback only reads x0 (the key name) and the caller's return address, and marks that button as "asked for" with a time.
 static volatile int64_t g_c3h_t[24]; static uint64_t g_c3h_base; static volatile int g_c3h_n;
+static volatile int64_t g_c3h_press[24];   // (c3lamp1) forward: the press time of each button (defined again below)
 // (patch-c3hint6) per button, what the game's last request for it was: g_c3h_hold = an action only "on hold" (CryEngine activation flags: 1 press,
 // 2 release, 4 hold; itemPickup / skip_cutscene = 0x4), g_c3h_take = an interaction (use, itemPickup): drawn with a green halo
 static volatile uint8_t g_c3h_hold[24]; static volatile uint32_t g_c3h_take;
 // (patch-c3use3) g_c3h_lasty: the prompt widget's last button request (UpdateActionButton) was Y for use / pickup;
 // g_c3v_on / g_c3v_t: the interaction prompt shown or not, as CHUD_Interactive::Update decides it each frame (-1: never seen), and when
 static volatile int g_c3h_lasty, g_c3v_on = -1; static volatile int64_t g_c3v_t;
+static volatile int g_c3v_visor;   // (c3lamp6) moved up: the visor hint is on screen
 static volatile int g_c3v_notuse;   // (patch-c3use11, c3_vis_obs) the prompt on screen is a hint naming another action: no USA / PRENDI pop-up
 static volatile int64_t g_c3g_last;   // (patch-c3use7) the last time the AFFERRA prompt was on screen; 0 once R3 is pressed
 // (patch-c3use8) the prompt's target is a person: the shown entry's class name at +0x490 is "Human" (log 05/12 15:24: "use" on Human 3755 = afferra una persona);
@@ -1113,7 +1115,7 @@ static void c3_hint_obs(const uint64_t *regs) {
     }
     if (act && b >= 0) {   // (patch-c3act2) night vision (Up held) and the weapon menu (− held) have their own buttons: the light goes there, not on Up / −
         int mb = !strcmp(act, "nanosuit_toggleVision") ? 17 : !strcmp(act, "menu_open_customizeweapon") ? 18 : -1;
-        if (mb >= 0) { g_c3h_t[mb] = now_ns(); g_c3h_hold[mb] = 0; return; }
+        if (mb >= 0) { if (now_ns() - g_c3h_press[mb] < 2000000000LL) { static int nl2; if (nl2++ < 200) LOG("[c3lamp] ask IGNORED (own key %d) %s: %d ms after its press", mb, act, (int)((now_ns() - g_c3h_press[mb]) / 1000000)); return; } { static int nl3; if (nl3++ < 200) LOG("[c3lamp] ask ACCEPTED (own key %d) %s: blinks", mb, act); } /* (c3lamp1) the game asks again while its prompt goes away: not a new request */ g_c3h_t[mb] = now_ns(); g_c3h_hold[mb] = 0; return; }
     }
     if (act && !strncmp(act, "menu_", 5) && strncmp(act, "menu_storyinfo_", 15) && strcmp(act, "menu_open_customizeperks")) return;   // a menu's own legend (confirm / back / apply): no light
                                                      // (patch-c3hub4: but + "a new item in the story's info" and − "customize the suit" are asked in play: the gear blinks for them)
@@ -1125,6 +1127,8 @@ static void c3_hint_obs(const uint64_t *regs) {
     if (b < 0) return;
     g_c3h_hold[b] = act && (fl & 4) && !(fl & 3);
     if (act && (!strcmp(act, "use") || strstr(act, "ickup") || !strcmp(act, "visor_hacking") || !strncmp(act, "minigame_", 9))) __atomic_or_fetch(&g_c3h_take, 1u << b, __ATOMIC_RELAXED);   // (c3pop2: + VIOLA, its pop-up instead of Y's light) else __atomic_and_fetch(&g_c3h_take, ~(1u << b), __ATOMIC_RELAXED);
+    if (!(g_c3h_take >> b & 1) && now - g_c3h_press[b] < 2000000000LL) { static int nl4; if (nl4++ < 200) LOG("[c3lamp] ask IGNORED (bit %d) %s: %d ms after its press", b, act ? act : "?", (int)((now - g_c3h_press[b]) / 1000000)); return; }
+    { static int nl5; if (nl5++ < 200) LOG("[c3lamp] ask ACCEPTED (bit %d) %s: blinks", b, act ? act : "?"); }   // (c3lamp1) the user: after the press the game asks again for a second or two while its prompt goes away: that is not a new request, the key stays quiet
     burst |= 1u << b; g_c3h_t[b] = now;
     if (__builtin_popcount(burst) >= 3) for (int i = 0; i < 16; i++) if (burst >> i & 1) g_c3h_t[i] = 0;
 }
@@ -1138,6 +1142,7 @@ uint32_t dm_c3_hint_pressed(uint32_t bits) {
     for (int i = 0; i < 19; i++) if (bits >> i & 1) {
         int64_t t = g_c3h_t[i]; if (t && g_c3h_hold[i] && now - t < (int64_t)win * 1000000) hold |= 1u << i;
         if (i == 5) g_c3g_last = 0;   // (patch-c3use7) R3 pressed: AFFERRA no longer lingers
+        { static int nl6; if (nl6++ < 200) LOG("[c3lamp] PRESS bit %d (was %s)", i, t ? "asked/blinking" : "not asked"); }
         g_c3h_t[i] = 0; g_c3h_press[i] = now; }
     return hold;
 }
@@ -1214,9 +1219,10 @@ uint32_t dm_c3_hint_mask(void) {
       if (r != run) { static int nr; if (nr++ < 400) LOG("[c3ctx] HUD update %s", r ? "running" : "stopped"); run = r; } }
     { static int soft = -1; if (soft < 0) { const char *e = getenv("DM_C3_SOFT"); soft = !(e && !strcmp(e, "0")); }   // (patch-c3pop4) soft: steady here, gfx_vk_present.c pulses it
       if (!soft && (now / 1000000) % 600 >= 350) return 0; }
+    if (g_c3v_on == 0) return 0;   // (c3lamp3) no written hint on screen: nothing blinks
     uint32_t dm_c3_touch_btn(void); uint32_t held = dm_c3_touch_btn();
     uint32_t m = 0; for (int i = 0; i < 19; i++) { int64_t t = g_c3h_t[i];
-        if (t && now - t < (int64_t)ms * 1000000 && !(held >> i & 1) && now - g_c3h_press[i] > (int64_t)quiet * 1000000) m |= 1u << i; }
+        if (t && now - t < (int64_t)(g_c3v_on == 1 && !g_c3v_visor ? 30000 : ms) * 1000000 && !(held >> i & 1) && now - g_c3h_press[i] > (int64_t)quiet * 1000000) m |= 1u << i; }
     m &= ~g_c3h_take;   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
     { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1) m &= ~(1u << 5); }   // (c3giro3: the bow's R3: no pop-up, our R3 key itself lights)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
     return m;
@@ -1240,12 +1246,14 @@ static void c3_dump_entry(uint64_t e, uint64_t hud) {
 // (patch-c3use11) the prompt on screen names its own action at entry+0x4d8 when it is a hint (menu_open_customizeweapon, nanosuit_visor, special ...; a "use" prompt
 // on an object has none there): such a prompt is not a use prompt, so the hand does not come back for it (log 124918: the "open weapon customization" prompt
 // showed the USA hand, the Y use of 15 s before still the last Y request)
-static volatile int g_c3v_visor;   // (patch-c3visor1) the prompt on screen is the hint 'nanosuit_visor': the visor is on (log 090549: up, prompt shown; up again, gone)
+// (patch-c3visor1) (declared above, c3lamp6)
+// the prompt on screen is the hint 'nanosuit_visor': the visor is on (log 090549: up, prompt shown; up again, gone)
 int dm_c3_visor_on(void);
 int dm_c3_visor_on(void) { return g_c3v_on > 0 && g_c3v_visor; }
 static void c3_vis_obs(const uint64_t *regs) {
     int on = (int)(regs[20] & 1), was = g_c3v_on; g_c3v_t = now_ns(); g_c3v_on = on;
     if (!on) g_c3v_visor = 0;
+    if (!on && was != 0) { for (int i = 0; i < 24; i++) g_c3h_t[i] = 0; { static int nl7; if (nl7++ < 200) LOG("[c3lamp] message gone: the blinking stops"); } }   // (c3lamp3) the written hint is gone: every key stops
     { int nu = 0; uint64_t e0 = regs[25];
       if (on && e0 >= 0x10000) { const char *a = (const char *)e0 + 0x4d8; int i = 0;
           while (i < 48 && ((a[i] >= 'a' && a[i] <= 'z') || (a[i] >= 'A' && a[i] <= 'Z') || (a[i] >= '0' && a[i] <= '9') || a[i] == '_')) i++;

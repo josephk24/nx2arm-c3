@@ -14,6 +14,8 @@ Direct look (beta) starts off on a new port (a rare crash while it looks for the
 After an app update the game's runtime is rebuilt by itself at the first PLAY (no new PORT needed to get the new code).
 The sea's surface is drawn in more places: the game's visibility questions are answered yes for Crysis 3 too, as in the Crysis 1 build pack (a little slower in some scenes).
 
+A key blinks only while the game's written hint is on screen (up to 30 s), and stops when the hint goes or when you press it; the gear and the top tab blink as long as the hint stays. The cross icons all show their rest look (only the chosen one keeps its ring), and the combined jump / crouch key gets the cyan outline when pressed.
+
 ## v0.4.1-beta02 - 2026-12-20
 
 The public build's log page shows only "Send log" and "Back to the game" (no patch picker, no folder field), and the app is no

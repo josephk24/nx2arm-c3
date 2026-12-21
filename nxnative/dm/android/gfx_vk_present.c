@@ -1664,6 +1664,7 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
                 { float so = fmaxf(2.f, R * 0.05f); ov_c3_rrect(cb, SP_BLACK, b[0] - fw, b[1] - fh + so, b[0] + fw, b[1] + fh + so, cr, ga * 0.6f); }   // (c3jcs12) the user: the shading the other keys have: a soft shadow under it
                 ov_c3_rrect(cb, SP_BLACK, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, ga);   // (c3jcs11) the user: the corners rounded (the frame's arcs used to round them)
                 if (pr || dn) ov_c3_rrect(cb, dn ? SP_BLUE : SP_MINT, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, 0.22f * fminf(1.f, op * 1.25f));   // (c3jcs10) the user: pressed, nothing showed: the ground lights (mint the jump, blue the crouch)
+                if (pr || dn) ov_sprite_wh(cb, SP_GLOW, b[0], b[1], fw / 0.74f, fh / 0.74f, 1.f);   // (c3croce2) the user: the cyan outline the other keys have when pressed
             }
             // (c3jcs9) no mint frame: the dark ground only, as the other keys; (c3jcs12) a thin light rim as the other keys' tiles
             { float ra = a * 0.22f;
@@ -1884,7 +1885,7 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
             if (askd) anyask = 1;
             if (s2) ov_c3_wheel_disc(cb, t, ring, x, y, D * 1.55f, 1.f);
             else if (askd) ov_c3_wheel_disc(cb, t, ring, x, y, D * (1.5f + 0.5f * pz), 0.4f + 0.6f * pz);   // (c3wheelask3) the small icons hid the pulse: the asked one grows and its ring too
-            ov_c3_wheel_look(cb, t, ci[i], 1, 0, x, y, D * (s2 ? 1.2f : askd ? 1.f + 0.45f * pz : 1.f), askd ? 1.f : al);   // every one in its lit (coloured) look
+            ov_c3_wheel_look(cb, t, ci[i], 0, 0, x, y, D * (s2 ? 1.2f : askd ? 1.f + 0.45f * pz : 1.f), askd ? 1.f : al);   // (c3croce2) the user: every one in its rest look, none with a cyan frame (the chosen one has its ring)
         }
         {   // (c3croce2) the button itself: a round key, the last action's icon in it (a quick tap does it again), the bare ring when there is none yet
             float d0 = 2.f * half * 0.92f; int in = 0; for (int i = 0; i < n; i++) if (ci[i] >= 0 && ci[i] == last) in = 1;
@@ -2072,7 +2073,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
         struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); int64_t nowns = (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; static int64_t ask_t; static uint32_t was;
         if (hm && !was && c3_blink_start_ok(nowns, hm)) ask_t = nowns; was = hm;
     if (!c3_hub_blink_on()) ask_t = 0;   // (c3noblink4) a game menu opened (the suit's, the objectives): the blink in flight stops at once and does not come back
-        float glow = 0; if (ask_t && nowns - ask_t < 8000000000LL) { double tt = (double)nowns / 1e9; glow = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307)); if (glow < 0.02f) glow = 0; }
+        float glow = 0; if (ask_t && nowns - ask_t < (hm ? 30000000000LL : 8000000000LL)) { double tt = (double)nowns / 1e9; glow = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307)); if (glow < 0.02f) glow = 0; }
         { int dm_c3_hub(int *item) __attribute__((weak)); int it; if (dm_c3_hub && dm_c3_hub(&it) == 2) { ov_c3_tab(cb, W, H, 0, -1, glow); } else   // (c3tabrow1) the row open in the tab: the frame only, the icons over it
         ov_c3_tab(cb, W, H, en > 100 ? 1.f : en / 100.f, en >= 99 && su != 2, glow); } } }   // (c3tab1) the tab: CRYSIS 3 when full, else the bar
     else if (on && en >= 0 && dm_c3_top && (dm_c3_top() == 1 || dm_c3_top() == 2)) ov_c3_arc(cb, +1, cx, W, H, ytop, en > 100 ? 1.f : en / 100.f, su == 1 ? SP_AMBER : su == 2 ? SP_VIOLET : SP_ACCENT, 0);   // (c3menu5) Bars: the energy alone, on the right, the health bar's twin
@@ -2263,8 +2264,8 @@ static void ov_c3_hub_draw(VkCommandBuffer cb, const ov_theme *t) {
     if (hm && !was && c3_blink_start_ok(nowns, hm)) ask_t = nowns; was = hm;
     if (!c3_hub_blink_on()) ask_t = 0;   // (c3noblink4) a game menu opened (the suit's, the objectives): the blink in flight stops at once and does not come back
     static uint32_t lastm; if (hm) lastm = hm;   // (c3tabrow6) which of + and − the game asked for last
-    uint32_t askm = ov_c3_hub_in_tab() ? (ask_t && nowns - ask_t < 8000000000LL ? lastm : 0) : hm;   // in the tab: asked in the last 8 s (as the frame), its icon blinks once the row is open
-    int blink = st != 2 && ask_t && nowns - ask_t < 8000000000LL && !ov_c3_hub_in_tab();   // (c3tabrow5: in the tab only its frame blinks)
+    uint32_t askm = ov_c3_hub_in_tab() ? (ask_t && nowns - ask_t < (hm ? 30000000000LL : 8000000000LL) ? lastm : 0) : hm;   // in the tab: asked in the last 8 s (as the frame), its icon blinks once the row is open
+    int blink = st != 2 && ask_t && nowns - ask_t < (hm ? 30000000000LL : 8000000000LL) && !ov_c3_hub_in_tab();   // (c3tabrow5: in the tab only its frame blinks)
     if (st == 2 && !ov_c3_hub_in_tab() && !ov_c3_pm()) ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.5f, 0.9f);   // (c3pm1: with + and - always shown no disc round the gear)   // (c3tabrow1: in the tab, no disc round the gear)
     else if (blink) { float bz = 0.5f - 0.5f * cosf((float)(fmod(tt, 0.6) / 0.6 * 6.283185307));
         ov_c3_wheel_disc(cb, t, ring, b[0], b[1], fmaxf(b[2], b[3]) * 2.4f, 0.15f + 0.85f * bz);
