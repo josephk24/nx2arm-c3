@@ -28,7 +28,8 @@ A new APK signed with the same key installs over the old one (every release uses
 ## What is in this fork
 
 - A touch gamepad laid out for Crysis 3, with the game's on-screen button prompts matching the keys.
-- Direct look, saves export and import, and a 30 fps starting setting.
+- Direct look (beta): turns the camera straight from your finger on the screen. It needs a bit of movement to find the game's camera in memory; until then, or if it fails, the phone's gyroscope does the aiming. Turn it on in the CRYSIS tab.
+- Saves export and import, and a 30 fps starting setting.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
 
 ## Tip
@@ -39,8 +40,10 @@ If the game seems stuck (a loading screen, a message, after dying), try pressing
 
 - Beta, one tested phone. No performance promises on other devices.
 - No dedicated gamepad layout for vehicles yet (you play on the normal one). Tested up to level 4 only.
-- In some places the sea's surface is not drawn (you swim as if in air); you can still play.
 - Direct look (beta) may stop following the finger in some places, and in rare cases the game crashes while it looks for the view: turn it off in the CRYSIS tab of the in-game menu.
+- The aim lock (tap to lock) can release by itself when a reload finishes.
+- With jump and crouch as separate keys, the crouch key reacts like a swipe instead of a plain press.
+- Hint blinking and some touch areas are still being tuned.
 - The intro/story videos play as in the original game; skipping them is not implemented.
 - The game is in English. An Italian text option exists in the code but is off by default.
 - Crysis 1 and 2 are not in this build.
