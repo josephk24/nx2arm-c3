@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -50,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nx.android.PatchActivity
 import com.nx.android.app.AppActions
@@ -76,6 +78,7 @@ private val TEXT = Color(0xFFE8F1F5)
 private val DIM = Color(0xFF8A9AA6)
 private val OK = Color(0xFF40D678)
 private val RED = Color(0xFFFF4D4D)
+private val WARN = Color(0xFFFFB84D)
 
 /**
  * nx2arm-c3: the one start page. Setup on the left (keys, the game file, firmware, driver), the game on the
@@ -139,6 +142,10 @@ fun C3Home(
     // nx2arm-c3 (c3upd1): a newer patch on the fork's releases, offered once per opening
     var avail by remember { mutableStateOf<C3PatchCheck.Patch?>(null) }
     LaunchedEffect(Unit) { avail = C3PatchCheck.newest(ctx) }
+
+    // (c3check1) counts the returns to this page: the files may have been moved meanwhile in a file manager
+    var resumed by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) { resumed++; onPauseOrDispose { } }
 
     val running = port.running
     val failed = port.phase == PortPhase.FAILED || port.phase == PortPhase.INTERRUPTED
@@ -254,8 +261,25 @@ fun C3Home(
                             Spacer(Modifier.weight(1f))
                             Text("%d:%02d".format(secs / 60, secs % 60), color = DIM, fontSize = 12.sp)
                         }
+                        Text(t("About 7 minutes on a Snapdragon 8 Gen 1, more on slower phones. Keep the app open.", "Circa 7 minuti su uno Snapdragon 8 Gen 1, di più sui telefoni più lenti. Tieni l'app aperta."), color = DIM, fontSize = 12.sp)
                     }
-                    if (entry == null && !running && !failed) Text(t("You need the base game and update 1.3.0, both files in the same folder.", "Servono il gioco base e l'aggiornamento 1.3.0, tutti e due i file nella stessa cartella."), color = DIM, fontSize = 12.sp)
+                    // (c3check1) before the first port, and after a failed one: are the files and the space there? Read again when the page comes back or a file is chosen
+                    if ((entry == null || failed) && !running) {
+                        val check by produceState<C3FileCheck.Result?>(null, gameFile, port.phase, resumed) {
+                            value = if (!src.isFile || otherGame) null else withContext(Dispatchers.IO) {
+                                runCatching { C3FileCheck.of(C3FileCheck.Dump(src.name, src.length()), C3FileCheck.list(src), ctx.filesDir.usableSpace) }.getOrNull()
+                            }
+                        }
+                        val c = check
+                        if (c == null) {
+                            if (!failed) Text(t("You need the base game and update 1.3.0, both files in the same folder.", "Servono il gioco base e l'aggiornamento 1.3.0, tutti e due i file nella stessa cartella."), color = DIM, fontSize = 12.sp)
+                        } else {
+                            CheckRow(c.base, t("Base game", "Gioco base"), t("not found: choose the file with [0100CD3010AE2000]", "non trovato: scegli il file con [0100CD3010AE2000]"))
+                            CheckRow(c.update, t("Update 1.3.0", "Aggiornamento 1.3.0"), t("not seen in this folder: put the file with [0100CD3010AE2800] here", "non visto in questa cartella: metti qui il file con [0100CD3010AE2800]"))
+                            // a game already ported has its files in place: the estimate is for the first port only
+                            if (entry == null) CheckRow(c.space, t("Free space", "Spazio libero") + (if (c.space) " (${c.freeGb} GB)" else ""), t("about ${c.needGb} GB needed, ${c.freeGb} GB free", "servono circa ${c.needGb} GB, liberi ${c.freeGb} GB"))
+                        }
+                    }
                     if (!canPort && !running) {
                         val why = when {
                             keys.isBlank() -> t("Choose the keys first.", "Scegli prima le chiavi.")
@@ -402,6 +426,11 @@ private fun Panel(modifier: Modifier, content: @Composable () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(PANEL).border(1.dp, LINE, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(5.dp)) { content() }
 }
+
+/** (c3check1) one line of the check before PORT: a tick, or a mark with what to do */
+@Composable
+private fun CheckRow(ok: Boolean, name: String, fix: String) =
+    Text(if (ok) "✓  $name" else "!  $name: $fix", color = if (ok) OK else WARN, fontSize = 13.sp)
 
 @Composable
 private fun Heading(text: String) = Text(text, color = CYAN, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
