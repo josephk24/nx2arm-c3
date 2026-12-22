@@ -227,8 +227,8 @@ fun C3Home(
                     if (failed) {   // (c3fail1) why it stopped, on the page itself: a screenshot is enough to help
                         val why = remember(port.log, port.phase) { C3PortFailure.of(port.log, port.phase == PortPhase.INTERRUPTED) }
                         if (why.hint.isNotEmpty()) Text(t(why.hint, why.hintIt), color = TEXT, fontSize = 13.sp)
-                        if (why.line.isNotEmpty()) Text(why.line, color = RED, fontSize = 12.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
-                        Text(t("Press Send log and attach it to an issue on GitHub.", "Premi Invia log e allegalo a una segnalazione su GitHub."), color = DIM, fontSize = 12.sp)
+                        if (!why.known && why.line.isNotEmpty()) Text(why.line, color = RED, fontSize = 12.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                        if (!why.known) Text(t("Press Send log and attach it to an issue on GitHub.", "Premi Invia log e allegalo a una segnalazione su GitHub."), color = DIM, fontSize = 12.sp)
                     }
                     // (c3fail2) the screen's shape works on a ported game only: shown when there is one
                     if (!failed && entry != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

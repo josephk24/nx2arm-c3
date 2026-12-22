@@ -29,6 +29,7 @@
 #       a Flash file from the game's own copy in src_pak with the top-level PlaceObject2 at each of depths moved by
 #       dx, dy (twips, 20 per pixel), written into pak under each name of entries. Every depth must be found, or
 #       nothing changes. (Crysis 3: the HUD's weapon / ammo box out of the way, our own counter stands for it.) scale resizes it in place;
+#       "font": {"<text field id>": [<old height>, <new height>]} (twips) changes the letters of a text field, only from the old height;
 #       every_run: done at every rebuild of the runtime too, not only at the Port (derive_paks).
 #   {"op": "pak_text", "src_pak": ..., "entry": ..., "pak": ..., "sub": [["<regex>", "<text>"], ...], "count": <n>, "if_file": "<name>", "backup_save": "<name>"}
 #       done at every rebuild: a text file of the game's src_pak, with the substitutions, written into pak - only while the file if_file lies in the
@@ -183,6 +184,24 @@ def _swf_move(body: bytes, depths, dx, dy, scale=1.0):
     return bytes(out), moved
 
 
+def _swf_font(body: bytes, fonts):
+    """The SWF body with the letter height (twips) of the DefineEditText fields in fonts ({id: [old, new]}) changed. A field whose
+    height is not the old one is left alone. Returns the body and the ids changed."""
+    import struct
+    pos = (5 + 4 * (body[0] >> 3) + 7) // 8 + 4; out = bytearray(body); done = set()
+    while pos + 2 <= len(body):
+        h, = struct.unpack('<H', body[pos:pos + 2]); code, L = h >> 6, h & 63; pos += 2
+        if L == 63: L, = struct.unpack('<I', body[pos:pos + 4]); pos += 4
+        if code == 0: break
+        if code == 37:
+            cid, = struct.unpack('<H', body[pos:pos + 2]); want = fonts.get(str(cid))
+            at = pos + 2 + (5 + 4 * (body[pos + 2] >> 3) + 7) // 8; f0, f1 = body[at], body[at + 1]
+            if want and f0 & 1 and not f1 & 0x80:   # HasFont, no font class: flags (2), font id (2), height (2)
+                if struct.unpack('<H', body[at + 4:at + 6])[0] == want[0]: out[at + 4:at + 6] = struct.pack('<H', want[1]); done.add(str(cid))
+        pos += L
+    return bytes(out), done
+
+
 def _gfx_move(romfs, op):
     import struct, zlib
     src, pak = romfs / op['src_pak'], romfs / op['pak']
@@ -195,6 +214,9 @@ def _gfx_move(romfs, op):
     if orig[:3] not in (b'CFX', b'CWS'): return f'[RED] {op["src_entry"]}: not a compressed Flash file, left alone'
     body, moved = _swf_move(zlib.decompress(orig[8:]), set(op['depths']), int(op.get('dx', 0)), int(op.get('dy', 0)), float(op.get('scale', 1)))
     if moved != set(op['depths']): return f'[RED] {op["src_entry"]}: depths {sorted(set(op["depths"]) - moved)} not found, left alone'
+    if op.get('font'):
+        body, done = _swf_font(body, op['font'])
+        if done != set(op['font']): return f'[RED] {op["src_entry"]}: text fields {sorted(set(op["font"]) - done)} not as expected, left alone'
     gfx = orig[:4] + struct.pack('<I', len(body) + 8) + zlib.compress(body, 9)
     changed = _put_entries(pak, {e: gfx for e in op['entries']})
     return f'{op["pak"]}: {", ".join(op["entries"])} ' + ('moved' if changed else 'already there')

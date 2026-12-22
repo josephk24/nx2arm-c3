@@ -10,6 +10,7 @@ class C3PortFailureTest {
         val r = C3PortFailure.of(listOf("[RED] a warning", "step", "[RED] bad keys", "The port ended"), false)
         assertEquals("bad keys", r.line)
         assertEquals("", r.hint)
+        assertFalse(r.known)
     }
 
     @Test fun aRealFailedPortNamesTheMissingUpdate() {   // the log of a port of the base game alone, beta06
@@ -21,6 +22,7 @@ class C3PortFailureTest {
             "[RED] exit 1", "The port ended without an artifact: see the log"), false)
         assertTrue(r.line.startsWith("no NSP for update"))
         assertTrue(r.hint.contains("1.3.0"))
+        assertTrue(r.known)
     }
 
     @Test fun aKilledPortAndAnotherGamesFile() {
@@ -39,6 +41,8 @@ class C3PortFailureTest {
     @Test fun noSpaceAndNoMessageAndInterrupted() {
         assertTrue(C3PortFailure.of(listOf("[RED] not enough disk space on /: the port needs 3 GB"), false).hint.contains("free space"))
         assertTrue(C3PortFailure.of(listOf("a line"), false).hint.contains("without a message"))
+        assertFalse(C3PortFailure.of(listOf("a line"), false).known)
         assertTrue(C3PortFailure.of(emptyList(), true).hint.contains("Android closed"))
+        assertTrue(C3PortFailure.of(emptyList(), true).known)
     }
 }

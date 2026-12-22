@@ -6,7 +6,8 @@ package com.nx.android.feature.c3
  * Android, so the tests run on the JVM.
  */
 object C3PortFailure {
-    data class Reason(val hint: String, val hintIt: String, val line: String)
+    /** [known]: the hint says it all, so the page needs neither the porter's own line nor the log */
+    data class Reason(val hint: String, val hintIt: String, val line: String, val known: Boolean = false)
 
     private const val RED = "[RED]"
     private val EXIT = Regex("exit -?\\d+")
@@ -17,7 +18,7 @@ object C3PortFailure {
 
     fun of(log: List<String>, interrupted: Boolean): Reason {
         if (interrupted) return Reason("Android closed the app during the port. Keep it open, close the other apps and press PORT again.",
-            "Android ha chiuso l'app durante il port. Tienila aperta, chiudi le altre app e premi di nuovo PORT.", "")
+            "Android ha chiuso l'app durante il port. Tienila aperta, chiudi le altre app e premi di nuovo PORT.", "", known = true)
         // the app adds its own "[RED] exit 1" after the porter's words, and every port of this game starts with the
         // provisional profile's warning: neither is the reason
         val line = log.map { it.substringAfter(RED, "").trim() }
@@ -38,6 +39,6 @@ object C3PortFailure {
             else -> "" to ""
         }
         // no [RED] line: the last thing the port said (the app's own closing line comes after it)
-        return Reason(en, itText, line.ifEmpty { log.dropLast(1).lastOrNull { it.isNotBlank() && !it.contains(RED) }?.trim().orEmpty() })
+        return Reason(en, itText, line.ifEmpty { log.dropLast(1).lastOrNull { it.isNotBlank() && !it.contains(RED) }?.trim().orEmpty() }, known = en.isNotEmpty() && line.isNotEmpty())
     }
 }

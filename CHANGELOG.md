@@ -13,6 +13,7 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 The reason of a failed PORT is the real one (beta06 showed "exit 1"), with what to do when update 1.3.0 is missing.
 Before the first PORT the start page checks the base game, update 1.3.0 and the free space, and says what is missing. During PORT it says how long it takes.
 It refuses another game's file, and shows the screen shapes only once the game is ported.
+The game's hints: the coloured key pictures are as large as the green ones, the crosshair has thicker lines, the cloak's eye has no ring, and the hints with no picture are larger. No new PORT is needed.
 
 ## v0.4.1-beta06 - 2026-12-22
 

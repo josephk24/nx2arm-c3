@@ -2,7 +2,7 @@
 import struct
 import unittest
 
-from porter.game_mods import _swf_move
+from porter.game_mods import _swf_font, _swf_move
 
 
 def _bits(values):
@@ -52,6 +52,13 @@ class GfxMove(unittest.TestCase):
         body = head + _place(400, 0, 0) + _tag(0, b'')
         _, moved = _swf_move(body, {400, 394}, 10, 10)
         self.assertEqual(moved, {400})
+
+    def test_letter_height_of_one_field(self):
+        head = _bits([(15, 5), (0, 15), (16000, 15), (0, 15), (11520, 15)]) + b'\x00\x1e\x01\x00'
+        field = lambda cid, height: _tag(37, struct.pack('<H', cid) + _bits([(8, 5), (0, 8), (100, 8), (0, 8), (90, 8)]) + b'\xed\x33' + struct.pack('<HH', 1, height) + b'\xff' * 4 + b'\0\0')
+        body = head + field(2, 320) + field(7, 480) + _tag(0, b'')
+        self.assertEqual(_swf_font(body, {'2': [320, 400]}), (head + field(2, 400) + field(7, 480) + _tag(0, b''), {'2'}))
+        self.assertEqual(_swf_font(body, {'2': [300, 400]}), (body, set()))
 
 
 if __name__ == '__main__':

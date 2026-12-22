@@ -62,8 +62,14 @@
    1
   ],
   "scale": 0.7,
+  "font": {
+   "2": [
+    320,
+    400
+   ]
+  },
   "every_run": true,
-  "note": "the written hints (Press / Hold ... to ...) at 70%: at full size the long ones reached under the touch keys"
+  "note": "the written hints (Press / Hold ... to ...) at 70%: at full size the long ones reached under the touch keys; the ones with no icon, smaller in the game (16 px against 24), written at 20"
  },
  {
   "op": "pak_text",
