@@ -810,6 +810,7 @@ static volatile int64_t g_c3g_last;   // (patch-c3use7) the last time the AFFERR
 // (patch-c3use8) the prompt's target is a person: the shown entry's class name at +0x490 is "Human" (log 05/12 15:24: "use" on Human 3755 = afferra una persona);
 // g_c3g_key: the AFFERRA pop-up's button, 1 = R3 ("special", uccisione silenziosa), 2 = Y ("use" on a Human, afferra)
 static volatile int g_c3v_human, g_c3g_key;
+#define C3_SILENT_POP_DEFAULT 0   // (c3silenzio2) 0: the melee key (played and liked by the user), 1: the hand
 static int c3h_bit(const char *k) {
     static const char *nm[] = {"nx_a","nx_b","nx_x","nx_y","nx_l3","nx_r3","nx_l","nx_r","nx_zl","nx_zr","nx_start","nx_select","nx_left","nx_up","nx_right","nx_down"};
     for (int i = 0; i < 16; i++) if (!strcmp(k, nm[i])) return i;   // = the DM_BTN_* bit order (dm_input.h)
@@ -1006,9 +1007,16 @@ static uint32_t c3_warn_keys(void) {
     }
     return keys;
 }
+// (c3edpad1) front_android.c: the layout editor shows any of the pads, not only the one in use: the buttons each may have. -1: the one in use again
+static volatile uint32_t g_c3x_ed;
+void dm_c3_ctx_edit(int set);
+void dm_c3_ctx_edit(int set) {   // 0 the game's, 1 the menus', 2 the weapon menu's, 3 the suit menu's (the bits: dm_c3_ctx_mask below)
+    static const uint32_t M[4] = {~0u, 0xf5cf, 0x104080f, 0xfdcf}; g_c3x_ed = set >= 0 && set < 4 ? M[set] : 0;
+}
 uint32_t dm_c3_ctx_mask(void) {
     static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_CTX"); en = e ? atoi(e) != 0 : 1; if (en) LOG("[c3ctx] pads by context on (DM_C3_CTX=0 turns them off)"); }
     if (!en) return ~0u;
+    if (g_c3x_ed) return g_c3x_ed;   // (c3edpad1)
     if (g_c3x_frozen) return g_c3x_mask;   // (patch-c3ctx3)
     static int64_t pause_ns = -1; if (pause_ns < 0) { const char *e = getenv("DM_C3_PAUSE_MS"); pause_ns = (int64_t)(e && atoi(e) > 0 ? atoi(e) : 300) * 1000000; }   // nx2arm-c3: 0.3 s (was 0.7): the menu's pad comes sooner
     int64_t now = now_ns(); int run = g_c3v_on >= 0 && now - g_c3v_t < pause_ns;   // the HUD's update: seen in the last DM_C3_PAUSE_MS (frame hitches stay "running")
@@ -1072,6 +1080,8 @@ static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = 
 // plain pads show letters there). DM_C3_ICON: 0 off, 1 all (default), 2 only NANOVISIONE / MENU ARMA / GRANATA
 int dm_c3_touch_ui(void) __attribute__((weak));   // front_android.c (patch-c3icon5): 0 = a controller is in use
 static volatile int g_c3v_bowmsg;   // (c3arcomano1) the written hint on screen is the drawn bow's (@ui_prompt_cancelBowCharge, R3 lets it go): our R3 key all the time it is there, never the hand
+// (c3silenzio2) the silent kill on the hand by the fire key (1, as before) or on the melee key alone (0: the key blinks and the game's hint shows its picture). DM_C3_SILENT_POP
+static int c3_silent_pop(void) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = e ? strcmp(e, "0") != 0 : C3_SILENT_POP_DEFAULT; } return on; }
 static volatile int g_c3v_melee;   // (c3mischia1) the written hint on screen is a lesson for R3 "special" with no target (the tutorial's melee): our punch / knife key, not the hand
 static int c3_icon_for(const char *act, const char *key) {
     int play = strncmp(act, "menu_", 5) && strncmp(act, "skip_", 5) && strcmp(act, "respawn");   // (c3iconx1) an action of play: its hint, asked again while a menu closes (the pad follows 0.3 s later), kept the game's letter (log 223840, 357 s)
@@ -1091,7 +1101,7 @@ static int c3_icon_for(const char *act, const char *key) {
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
     if (!strcmp(act, "use")) return 46;          // the USA pop-up's hand
     if (!strcmp(act, "special")) { int dm_c3_bow_drawn(void); if (g_c3v_bowmsg || dm_c3_bow_drawn()) return 39; }   // (c3giro3) R3 with the bow drawn (let it go): our R3 key's icon, as the key that lights
-    if (g_c3v_melee && !strcmp(act, "special")) return 39;   // (c3mischia1)
+    if ((g_c3v_melee || !c3_silent_pop()) && !strcmp(act, "special")) return 39;   // (c3mischia1); (c3silenzio2) no hand: the melee key's own picture
     if (dm_c3_sw && dm_c3_sw(9) && (strstr(act, "ickup") || !strcmp(act, "special"))) return 46;   // (c3giro2) one hand for every action: R3 "special" (kick, silent kill) too   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
     if (0) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
@@ -1219,6 +1229,14 @@ int dm_c3_use_state(void) {
 // "raccogli" prompt shows; touching it with no prompt does nothing (it never reloads: only the pop-up's hit area, with a prompt, sends Y). DM_C3_FIXEDUSE=0: the pop-up as before
 int dm_c3_use_fixed(void) { if (dm_c3_sw) return dm_c3_sw(6); static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_FIXEDUSE"); v = !(e && !strcmp(e, "0")); } return v; }   // (nx2arm-c3: the Crysis tab's Use button row, live; bit 6 = C3SW_USEFIX)
 // (patch-c3use6) the second pop-up, AFFERRA (R3 "special"), by ZR: only with the prompt's own state (no timer); DM_C3_GRAB_DX / DY Y-radii from ZR's centre
+static int c3_silent_asked(void) {   // R3 "special" with a target asked for (a silent kill, a kick), not the drawn bow's, not the melee lesson
+    uint32_t dm_c3_touch_btn(void); int64_t now = now_ns(), t = g_c3h_t[5];
+    /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (!g_c3v_melee && !g_c3v_bowmsg && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
+    return 0;
+}
+// (c3silenzio2) without the hand the melee key blinks for the silent kill; a finger that only slides over it (the left stick is beside it) does not do it: a press does
+int dm_c3_silent_key(void);
+int dm_c3_silent_key(void) { return dm_c3_ctx_mask() == ~0u && !c3_silent_pop() && c3_silent_asked(); }
 int dm_c3_grab_state(void) {
     if (dm_c3_ctx_mask() != ~0u) return 0;   // (patch-c3ctx1)
     static int linger = -1; if (linger < 0) { const char *e = getenv("DM_C3_GRAB_LINGER_MS"); linger = e && atoi(e) >= 0 ? atoi(e) : 1500; }
@@ -1226,9 +1244,7 @@ int dm_c3_grab_state(void) {
     (void)linger;   // (patch-c3use10) R3 "special" has no pop-up any more: the player's own R3 lights (it is the same button, corpo a corpo / uccisione silenziosa)
     if (g_c3v_on > 0 && now - g_c3v_t < 500000000 && g_c3h_lasty == 1 && g_c3v_human) return 2;   // (patch-c3use8) Y "use" on a person: shown as long as its prompt
     {   // (c3silenzio1) R3 "special" (silent kill / kick) asked for: the pop-up by ZR again, with the R3 button's knife (gfx_vk_present.c draws it for 1); a swipe over it does it. DM_C3_SILENT_POP=0: the lit R3 button as before
-        static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = !(e && !strcmp(e, "0")); }
-        uint32_t dm_c3_touch_btn(void); int64_t t = g_c3h_t[5];
-        /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (on && !g_c3v_melee && !g_c3v_bowmsg && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
+        if (c3_silent_pop() && c3_silent_asked()) return 1;
     }
     return 0;
 }

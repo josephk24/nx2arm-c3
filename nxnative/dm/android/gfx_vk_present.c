@@ -844,7 +844,7 @@ static const char *ovm_label(int it) {
     case OVM_LANG: return TR("Language", "语言");
     case OVM_HAPT: return TR("Touch feedback", "触感反馈");
     case OVM_C3_AA: return TR("Automatic armour", "自动护甲");
-    case OVM_C3_ZL: return TR("Aim: lock with a tap (beta)", "瞄准：点按锁定");
+    case OVM_C3_ZL: return TR("Aim: lock with a tap", "瞄准：点按锁定");
     case OVM_C3_BOW: return TR("Bow: aim off after the shot", "弓：射击后取消瞄准");
     case OVM_C3_SLOW: return TR("Slow motion in the weapon menu", "武器菜单慢动作");
     case OVM_C3_SWIPE: return TR("Action swipe", "动作滑动");
@@ -1048,13 +1048,23 @@ static void ov_menu_panel(const ov_canvas *cv, int st, int position) {
 }
 // The layout editor's toolbar and prompt (overlay_layout.h ov_ed_*), at half the window's scale in the raster's panel rectangle: the toolbar at its top, the
 // prompt under it (gfx_vk_present.c ov_render draws each where overlay_layout.h puts it)
+int dm_is_c3(void);
 static void ov_ed_rects_for(float W, float H, float pw, float ph, float tb[4], float pr[4]) {
     float a[4], b[4]; ov_ed_rect(W, H, a); ov_ed_prompt_rect(W, H, b);
-    tb[0] = 0; tb[1] = 0; tb[2] = fminf(a[2] / 2, pw); tb[3] = a[3] / 2;
+    float k = fminf(1, pw / a[2]); k = fminf(k, (ph - b[3] / 2 - 4) / a[3]); if (k < 0.5f) k = 0.5f;   // (c3edpad1) as sharp as the raster's room allows (it was half the window's scale)
+    tb[0] = 0; tb[1] = 0; tb[2] = fminf(a[2] * k, pw); tb[3] = a[3] * k;
     pr[0] = 0; pr[1] = tb[3] + 2; pr[2] = fminf(b[2] / 2, pw); pr[3] = fminf(b[3] / 2, ph - pr[1]);
 }
 static void ov_ed_rects(float tb[4], float pr[4]) { ov_ed_rects_for((float)g_sext.width, (float)g_sext.height, (float)g_ov.pw, (float)g_ov.ph, tb, pr); }
 static const char *ov_ctl_name(const ov_ctl *c) {
+    if (dm_is_c3() && dm_c3_ctx_mask() == ~0u && c->kind == OV_BUTTON) switch (c->btn) {   // (c3edpad1) on the game's pad: what the key does, not its Switch letter
+    case DM_BTN_ZR: return TR("Fire", "开火"); case DM_BTN_ZL: return TR("Aim", "瞄准"); case DM_BTN_B: return TR("Jump", "跳跃"); case DM_BTN_A: return TR("Crouch", "下蹲");
+    case DM_BTN_Y: return TR("Use / reload", "使用/换弹"); case DM_BTN_X: return TR("Change weapon", "切换武器"); case DM_BTN_L: return TR("Armour", "护甲"); case DM_BTN_R: return TR("Cloak", "隐身");
+    case DM_BTN_LS: return TR("Run", "奔跑"); case DM_BTN_RS: return TR("Melee", "近战"); case DM_BTN_UP: return TR("Binoculars", "望远镜"); case DM_BTN_DOWN: return TR("Bow", "弓");
+    case DM_BTN_LEFT: return TR("Fire mode", "射击模式"); case DM_BTN_RIGHT: return TR("Explosives", "爆炸物"); case DM_C3_BTN_GRENADE: return TR("Grenade", "手雷");
+    case DM_C3_BTN_NIGHTVIS: return TR("Night vision", "夜视"); case DM_C3_BTN_WEAPONMENU: return TR("Weapon menu", "武器菜单"); case DM_C3_BTN_USE: return TR("Use hand", "使用手势");
+    case DM_C3_BTN_WHEEL: return TR("Cross", "十字"); case DM_BTN_MINUS: return TR("Suit menu", "战甲菜单"); case DM_BTN_PLUS: return TR("Pause", "暂停"); default: break; }
+    if (dm_is_c3() && dm_c3_ctx_mask() != ~0u && c->kind == OV_BUTTON && (c->btn == DM_C3_BTN_WEAPONMENU || c->btn == DM_BTN_MINUS)) return TR("Back", "返回");   // (c3edpad2) drawn as the back arrow there
     return c->kind == OV_STICK_L ? TR("Left stick", "左摇杆") : c->kind == OV_STICK_R ? TR("Right stick", "右摇杆")
          : c->kind == OV_DPAD ? TR("D-pad", "十字键") : c->kind == OV_MENU ? TR("Menu button", "菜单键")
          : !strcmp(c->label, "-") ? TR("Minus", "减号键") : !strcmp(c->label, "+") ? TR("Plus", "加号键") : c->label;
@@ -1064,9 +1074,12 @@ static const char *ov_ed_word(int i) {
     case OVE_SMALLER: return "-";
     case OVE_BIGGER: return "+";
     case OVE_RESET: return TR("Reset", "重置");
-    case OVE_CANCEL: return TR("Cancel", "取消");
+    case OVE_CANCEL: return TR("Exit", "退出");   // (c3edpad1: "Annulla" is Undo in Italian)
+    case OVE_PREV: return "<";
+    case OVE_NEXT: return ">";
+    case OVE_UNDO: return TR("Undo", "撤销");
     case OVE_SAVE: return TR("Save", "保存");
-    case OVE_GRID: return TR("Snap to grid: Off", "吸附网格：关");
+    case OVE_GRID: return TR("Grid: Off", "网格：关");
     case OVE_HIDE: return TR("Hide", "隐藏");
     case OVE_WHEEL: return "Metti in ruota";   // (patch-c3wsel1)
     case OVE_CROSS: return dm_c3_cross_off && dm_c3_cross_off() ? TR("Cross: Off", "十字：关") : TR("Cross: On", "十字：开");   // (c3edcross1)
@@ -1075,32 +1088,64 @@ static const char *ov_ed_word(int i) {
     default: return "";
     }
 }
+// (c3edpad1) the editor's words at any size, smooth: the pixel font's dots as small rectangles that cover part of a pixel (cv_text takes whole sizes only, so the words
+// of one row came out in two sizes). A little heavier than the plain font
+typedef struct { float *a, f; int w, h; } ed_ink;
+static void ed_plot(void *u, int x, int y) {
+    const ed_ink *k = u; float g = k->f * 0.16f, x0 = x * k->f + 2 - g, x1 = (x + 1) * k->f + 2 + g, y0 = y * k->f + 2 - g, y1 = (y + 1) * k->f + 2 + g;
+    for (int py = (int)y0; py <= (int)y1 && py < k->h; py++) for (int q = (int)x0; q <= (int)x1 && q < k->w; q++) { if (py < 0 || q < 0) continue;
+        float cx = fminf(x1, q + 1) - fmaxf(x0, q), cy = fminf(y1, py + 1) - fmaxf(y0, py), *c = &k->a[py * k->w + q]; if (cx > 0 && cy > 0) *c = fminf(1, *c + cx * cy); }
+}
+static float ed_text_w(const char *t, float cap) { return pf_width(dm_overlay_font(), t) * cap / PF_CAP; }
+static void ed_text(const ov_canvas *cv, float cx, float cy, const char *t, float cap, const uint8_t c[4]) {   // centred on (cx, cy); cap: the capitals' height
+    float f = cap / PF_CAP; int w = (int)(pf_width(dm_overlay_font(), t) * f) + 6, h = (int)((PF_CAP + 8) * f) + 6; float *a = calloc((size_t)w * h, sizeof *a); if (!a) return;
+    ed_ink k = {a, f, w, h}; pf_draw(dm_overlay_font(), t, 0, PF_CAP + 4, 1, ed_plot, &k);
+    int x0 = (int)roundf(cx - (w - 4) / 2.0f), y0 = (int)roundf(cy - (4 + PF_CAP / 2.0f) * f - 2);
+    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (a[y * w + x] > 0.02f) cv_blend(cv, x0 + x, y0 + y, c, a[y * w + x]);
+    free(a);
+}
+static const uint8_t ED_BG[4] = {16, 22, 25, 236}, ED_FACE[4] = {44, 55, 60, 255}, ED_RIM[4] = {96, 112, 118, 255}, ED_ON[4] = {12, 92, 108, 255}, ED_FADE[4] = {92, 104, 110, 255}, ED_RED[4] = {120, 42, 42, 255};
+enum { ED_PLAIN, ED_LIT, ED_MAIN, ED_GONE, ED_BAD };
+static void ed_button(const ov_canvas *cv, const float b[4], const char *l, float cap, int look, int held) {   // a flat key as the gamepad's: a dark face, a thin rim; lit: cyan rim; gone: nothing to do
+    float rad = b[3] * 0.24f, t = fmaxf(1.5f, b[3] * 0.035f); const uint8_t *rim = held || look == ED_LIT || look == ED_MAIN ? C_ACCENT : ED_RIM, *face = held ? C_ACCENT : look == ED_MAIN || look == ED_LIT ? ED_ON : look == ED_BAD ? ED_RED : ED_FACE;
+    if (look != ED_GONE) { cv_rrect(cv, b[0], b[1], b[0] + b[2], b[1] + b[3], rad, rim); cv_rrect(cv, b[0] + t, b[1] + t, b[0] + b[2] - t, b[1] + b[3] - t, rad - t, face); }
+    else cv_rrect(cv, b[0], b[1], b[0] + b[2], b[1] + b[3], rad, C_HI);
+    if (l) ed_text(cv, b[0] + b[2] / 2, b[1] + b[3] / 2, l, cap, look == ED_GONE ? ED_FADE : C_WHITE);
+}
+static void ed_stroke(const ov_canvas *cv, float x0, float y0, float x1, float y1, float r, const uint8_t c[4]) { int n = (int)(hypotf(x1 - x0, y1 - y0) / fmaxf(1, r * 0.6f)) + 1; for (int i = 0; i <= n; i++) cv_disc(cv, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, r, c); }
 static void ov_edit_panel(const ov_canvas *cv, int st, float W, float H) {
     float tb[4], pr[4]; ov_ed_rects_for(W, H, (float)cv->w, (float)cv->h, tb, pr);
-    int held = (st >> 4 & 15) - 1, sel = (st >> 8 & 255) - 1;
-    cv_rrect(cv, tb[0], tb[1], tb[0] + tb[2], tb[1] + tb[3], tb[3] * 0.14f, C_BG);
-    char hint[96]; int hid = (st & OVE_SEL_HIDDEN) != 0, can_hide = sel >= 0 && sel < OV_N && OV_CTLS[sel].kind != OV_MENU;
-    if (sel >= 0 && sel < OV_N && (st & OVE_SEL_WHEEL)) snprintf(hint, sizeof hint, "%s%s", ov_ctl_name(&OV_CTLS[sel]), ": nella ruota");   // (patch-c3wsel1)
-    else if (sel >= 0 && sel < OV_N && OV_CTLS[sel].kind == OV_BUTTON && OV_CTLS[sel].btn == DM_C3_BTN_WHEEL) snprintf(hint, sizeof hint, "%s", "Ruota: trascina un tasto su un posto, o un'icona fuori");
-    else if (sel >= 0 && sel < OV_N && hid) snprintf(hint, sizeof hint, "%s%s", ov_ctl_name(&OV_CTLS[sel]), TR(": hidden, Show", "：已隐藏，点击显示"));
-    else if (sel >= 0 && sel < OV_N) snprintf(hint, sizeof hint, "%s%s", ov_ctl_name(&OV_CTLS[sel]), TR(": drag, pinch, - +", "：拖动、双指缩放、- +"));   // (short: 2x-scale letters on a phone)
-    else snprintf(hint, sizeof hint, "%s", TR("Drag to move, pinch to resize", "拖动移动，双指缩放"));
-    int hs = (int)fmaxf(1, roundf(tb[3] * 0.11f / PF_CAP)); while (hs > 1 && cv_text_w(hint, hs) > tb[2] * 0.94f) hs--;
-    cv_text(cv, tb[0] + (tb[2] - cv_text_w(hint, hs)) / 2, tb[1] + tb[3] * 0.14f, hint, hs, sel >= 0 ? C_WHITE : C_DIM);
-    for (int i = 0; i < OVE_N; i++) { float b[4]; ov_ed_button(i, tb, b); int grid = i == OVE_GRID && (st & OVE_GRID_ON);
-        if (i == OVE_WHEEL) continue;   // (c3edwheel2) not shown
-        if (i == OVE_WHEEL && !(st & OVE_WHEEL_OK)) { const char *hw = ov_ed_word(i); cv_rrect(cv, b[0], b[1], b[0] + b[2], b[1] + b[3], b[3] * 0.3f, C_OFF); int ws = (int)fmaxf(1, roundf(b[3] * 0.45f / 7));   // (patch-c3wsel1) nothing to put in
-            while (ws > 1 && cv_text_w(hw, ws) > b[2] * 0.9f) ws--; cv_text(cv, b[0] + (b[2] - cv_text_w(hw, ws)) / 2, b[1] + b[3] / 2, hw, ws, C_DIM); continue; }
-        if (i == OVE_CROSS) { cv_button(cv, b, ov_ed_word(i), !(dm_c3_cross_off && dm_c3_cross_off()), i == held); continue; }   // (c3edcross1) lit while the cross is on
-        if (i == OVE_WHEEL) { cv_button(cv, b, st & OVE_SEL_WHEEL ? "Togli dalla ruota" : ov_ed_word(i), (st & OVE_SEL_WHEEL) != 0, i == held); continue; }
-        if (i == OVE_HIDE && !can_hide) { const char *hw = ov_ed_word(i); cv_rrect(cv, b[0], b[1], b[0] + b[2], b[1] + b[3], b[3] * 0.3f, C_OFF); int ws = (int)fmaxf(1, roundf(b[3] * 0.45f / 7));
-            while (ws > 1 && cv_text_w(hw, ws) > b[2] * 0.9f) ws--; cv_text(cv, b[0] + (b[2] - cv_text_w(hw, ws)) / 2, b[1] + b[3] / 2, hw, ws, C_DIM); continue; }   // nothing to hide
-        cv_button(cv, b, i == OVE_HIDE && hid ? TR("Show", "显示") : grid ? TR("Snap to grid: On", "吸附网格：开") : ov_ed_word(i), i == OVE_SAVE || grid || (i == OVE_HIDE && hid), i == held); }
+    int held = (st >> 4 & 15) - 1, sel = (st >> 8 & 255) - 1; if (sel >= OV_N) sel = -1;
+    int hid = (st & OVE_SEL_HIDDEN) != 0, pad = OVE_PAD(st), can_hide = sel >= 0 && (hid ? OV_CTLS[sel].kind != OV_MENU : !ov_ed_keep(&OV_CTLS[sel], dm_is_c3() ? pad : 0)), c3 = dm_is_c3(), cross = !(dm_c3_cross_off && dm_c3_cross_off()), grid = (st & OVE_GRID_ON) != 0;
+    // (c3edpad1) the user: the editor was poor to look at, and the pads could not be gone through. The first row: the pad's name between two arrows, a dot for each pad;
+    // the second: the chosen control with its size between - and +, Hide, Undo; the third: Grid, Cross, Reset, Exit, Save. All its words in one size
+    cv_rrect(cv, tb[0], tb[1], tb[0] + tb[2], tb[1] + tb[3], tb[3] * 0.10f, ED_BG);
+    const char *pn = pad == 1 ? TR("Menu pad", "菜单手柄") : pad == 2 ? TR("Weapon menu pad", "武器菜单手柄") : pad == 3 ? TR("Suit menu pad", "战甲菜单手柄") : TR("Game pad", "游戏手柄");
+    float pc = tb[3] * 0.085f; while (pc > 6 && ed_text_w(pn, pc) > tb[2] * 0.70f) pc -= 0.5f;
+    ed_text(cv, tb[0] + tb[2] / 2, tb[1] + tb[3] * 0.135f, pn, pc, C_WHITE);
+    if (c3) for (int k = 0; k < 4; k++) cv_disc(cv, tb[0] + tb[2] / 2 + (k - 1.5f) * tb[3] * 0.085f, tb[1] + tb[3] * 0.265f, tb[3] * (k == pad ? 0.022f : 0.015f), k == pad ? C_ACCENT : ED_FADE);
+    const char *w[OVE_N]; for (int i = 0; i < OVE_N; i++) w[i] = ov_ed_word(i);
+    w[OVE_GRID] = grid ? TR("Grid: On", "网格：开") : TR("Grid: Off", "网格：关"); if (hid) w[OVE_HIDE] = TR("Show", "显示");
+    float cap = tb[3] * 0.075f;
+    for (int i = 0; i < OVE_N; i++) { float b[4]; if (i == OVE_WHEEL || i <= OVE_BIGGER || i == OVE_PREV || i == OVE_NEXT) continue; ov_ed_button(i, tb, b); while (cap > 6 && ed_text_w(w[i], cap) > b[2] * 0.88f) cap -= 0.5f; }
+    for (int i = 0; i < OVE_N; i++) { float b[4]; ov_ed_button(i, tb, b);
+        if (i == OVE_WHEEL || ((i == OVE_PREV || i == OVE_NEXT) && !c3)) continue;   // (c3edwheel2) not shown
+        int look = i == OVE_SAVE ? ED_MAIN : (i == OVE_GRID && grid) || (i == OVE_HIDE && hid) || (i == OVE_CROSS && cross) ? ED_LIT : ED_PLAIN;
+        if ((i == OVE_UNDO && !(st & OVE_UNDO_OK)) || (i == OVE_CROSS && pad) || (i == OVE_HIDE && !can_hide)) look = ED_GONE;
+        int sign = i <= OVE_BIGGER || i == OVE_PREV || i == OVE_NEXT; ed_button(cv, b, sign ? NULL : w[i], cap, look, i == held);
+        float cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, a = b[3] * 0.20f, q = fmaxf(1, b[3] * 0.045f);
+        if (i <= OVE_BIGGER) { ed_stroke(cv, cx - a, cy, cx + a, cy, q, C_WHITE); if (i == OVE_BIGGER) ed_stroke(cv, cx, cy - a, cx, cy + a, q, C_WHITE); }
+        else if (sign) { float d = i == OVE_PREV ? -1 : 1; ed_stroke(cv, cx - d * a * 0.5f, cy - a, cx + d * a * 0.5f, cy, q, C_WHITE); ed_stroke(cv, cx + d * a * 0.5f, cy, cx - d * a * 0.5f, cy + a, q, C_WHITE); } }
+    { char pct[16]; float b0[4], b1[4]; ov_ed_button(OVE_SMALLER, tb, b0); ov_ed_button(OVE_BIGGER, tb, b1); float x = (b0[0] + b0[2] + b1[0]) / 2, room = (b1[0] - b0[0] - b0[2]) * 0.92f, y = b0[1], h = b0[3];
+      const char *nm = sel >= 0 ? ov_ctl_name(&OV_CTLS[sel]) : TR("All keys", "全部按键"); float nc = cap * 1.12f; while (nc > 6 && ed_text_w(nm, nc) > room) nc -= 0.5f;
+      snprintf(pct, sizeof pct, "%d%%", OVE_PCT(st));
+      ed_text(cv, x, y + h * (sel >= 0 ? 0.27f : 0.5f), nm, nc, sel >= 0 ? C_WHITE : C_DIM); if (sel >= 0) ed_text(cv, x, y + h * 0.76f, pct, cap, C_ACCENT); }
     if (!(st & 1)) return;
-    cv_rrect(cv, pr[0], pr[1], pr[0] + pr[2], pr[1] + pr[3], pr[3] * 0.10f, C_BG);
-    const char *q = TR("Discard your changes?", "放弃更改？"); int qs = (int)fmaxf(1, roundf(pr[3] * 0.13f / PF_CAP)); while (qs > 1 && cv_text_w(q, qs) > pr[2] * 0.9f) qs--;
-    cv_text(cv, pr[0] + (pr[2] - cv_text_w(q, qs)) / 2, pr[1] + pr[3] * 0.27f, q, qs, C_WHITE);
-    for (int i = OVE_DISCARD; i <= OVE_KEEP; i++) { float b[4]; ov_ed_button(i, pr, b); cv_button(cv, b, ov_ed_word(i), i == OVE_DISCARD, i == held); }
+    cv_rrect(cv, pr[0], pr[1], pr[0] + pr[2], pr[1] + pr[3], pr[3] * 0.10f, ED_BG);
+    const char *q = TR("Discard your changes?", "放弃更改？"); float qc = pr[3] * 0.11f; while (qc > 6 && ed_text_w(q, qc) > pr[2] * 0.9f) qc -= 0.5f;
+    ed_text(cv, pr[0] + pr[2] / 2, pr[1] + pr[3] * 0.27f, q, qc, C_WHITE);
+    float kc = pr[3] * 0.09f; for (int i = OVE_DISCARD; i <= OVE_KEEP; i++) { float b[4]; ov_ed_button(i, pr, b); while (kc > 6 && ed_text_w(ov_ed_word(i), kc) > b[2] * 0.88f) kc -= 0.5f; }
+    for (int i = OVE_DISCARD; i <= OVE_KEEP; i++) { float b[4]; ov_ed_button(i, pr, b); ed_button(cv, b, ov_ed_word(i), kc, i == OVE_DISCARD ? ED_BAD : ED_MAIN, i == held); }
 }
 // The save picker (overlay_layout.h OVS_*): the menu panel's rows, as front_android.c fills them (dm_save_rows); letters as the menu's (notes a little smaller),
 // each kind of row at one size: the largest at which all its rows' two texts fit
@@ -2428,6 +2473,7 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
     if (edit) {   // every control's box faintly, the chosen one in the accent colour; the toolbar; the prompt over a darker frame
         int sel = (menu >> 8 & 255) - 1; float t = fmaxf(2, H * 0.003f);
         for (int i = 0; i < OV_N; i++) { float b[4]; ov_box(&OV_CTLS[i], W, H, b);
+            if (OV_CTLS[i].kind == OV_MENU && ov_c3_hub_on()) continue;   // (c3edpad3) the gear is not a key to place: no touch area shown
             if (!ov_c3_ctx_shows(&OV_CTLS[i], dm_c3_ctx_mask())) continue;   // (patch-c3ctx3) not on the pad being changed
             if (dm_overlay_gone && dm_overlay_gone(dm_overlay_layout(), i)) continue;   // (patch-c3gone1)
             if (ov_off(&OV_CTLS[i])) continue;   // nx2arm-c3: hidden in a menu's editor: not drawn at all
@@ -2438,13 +2484,10 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
             if (dm_overlay_hidden(dm_overlay_layout(), i)) ov_block(cb, SP_BLACK, b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], 0.60f);   // hidden in play: darkened here
             // patch-c3run5 (NxBridge): al posto del rettangolo, un disco grande quanto l'area di tocco vera (tonda): chiaro, piu' acceso per il comando scelto
             { float rr = fminf(b[2], b[3]); (void)t; ov_sprite(cb, SP_DISC, b[0], b[1], rr, i == sel ? 0.45f : 0.15f); } }
+        if ((menu & OVE_DRAGGING) && sel >= 0 && sel < OV_N) { float b[4]; ov_box(&OV_CTLS[sel], W, H, b); float g = fmaxf(1, H * 0.0018f);   // (c3edpad1) two lines through the dragged control: what it is level with
+            ov_block(cb, SP_ACCENT, 0, b[1] - g / 2, W, b[1] + g / 2, 0.55f); ov_block(cb, SP_ACCENT, b[0] - g / 2, 0, b[0] + g / 2, H, 0.55f); }
         float tb[4], pr[4], a[4], p[4], y0 = (float)(g_ov.h + g_ov.sh); ov_ed_rects(tb, pr); ov_ed_rect(W, H, a); ov_ed_prompt_rect(W, H, p);
-        ov_rect(cb, a[0], a[1], a[0] + a[2], a[1] + a[3], tb[0], y0 + tb[1], tb[0] + tb[2], y0 + tb[1] + tb[3], 1);
-        if (g_ov.gl) {   // (patch-c3ctx3) which pad the editor changes, over the toolbar
-            int dm_c3_ctx_set(void); static const char *const nm[4] = {"PAD GIOCO", "PAD MENU", "PAD MENU ARMA", "PAD ARMATURA"}; int cs = dm_c3_ctx_set(); const char *ct = nm[cs >= 0 && cs < 4 ? cs : 0];
-            float kk = H * 0.05f / (float)g_ov.gl, ww = ov_fps_len(ct, kk);
-            ov_fps_text(cb, 2, ct, W / 2 - ww / 2, H * 0.04f, kk); ov_fps_text(cb, 0, ct, W / 2 - ww / 2, H * 0.04f, kk);
-        }
+        if (!(menu & OVE_DRAGGING)) ov_rect(cb, a[0], a[1], a[0] + a[2], a[1] + a[3], tb[0], y0 + tb[1], tb[0] + tb[2], y0 + tb[1] + tb[3], 1);   // (c3edpad1) out of the way while a control is dragged
         if (menu & 1) {
             ov_rect(cb, 0, 0, W, H, bx - 2, by - 2, bx + 2, by + 2, 0.45f);
             ov_rect(cb, p[0], p[1], p[0] + p[2], p[1] + p[3], pr[0], y0 + pr[1], pr[0] + pr[2], y0 + pr[1] + pr[3], 1);

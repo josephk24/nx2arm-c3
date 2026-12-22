@@ -251,7 +251,8 @@ static _Atomic uint64_t g_dl_a; static _Atomic int g_dl_ready, g_dl_on, g_dl_sta
 static pthread_mutex_t g_dl_mu = PTHREAD_MUTEX_INITIALIZER; static double g_dl_f[2];   // the finger's turn since the last sample (rev): [0] up / down, [1] left / right
 static double g_dl_r[2]; static int g_dl_learnt;
 static double g_dl_w[2];   // (c3dlook7) what the finger wrote since the last check (rad): [0] pitch, [1] yaw   // learnt: the view's turn (rad) per finger rev, [0] pitch, [1] yaw (kept across levels)
-static int dl_play(void) { return dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u; }
+int dm_menu_state(void) __attribute__((weak));   // front_android.c: -1 while the overlay's menu is shut
+static int dl_play(void) { return dm_c3_ctx_mask && dm_c3_ctx_mask() == ~0u && !(dm_menu_state && dm_menu_state() >= 0); }   // (c3dlook14) not while the menu or the layout editor is open (the editor shows the game's pad: it looked like play, log 100820)
 static int dl_sig(const float *f) {   // the view's shape: angles (pitch, 0, yaw) and, after them, a quaternion with the same yaw
     if (!(f[1] == 0.f && fabsf(f[0]) <= 1.58f && fabsf(f[2]) <= 6.3f)) return 0;
     float qy; return yaw_gen(f + 3, 2, 0, &qy) && fabsf(wrapd(qy - f[2])) < 0.05f;

@@ -12,12 +12,15 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 
 Direct look (beta): the crash while it looks for the view is fixed (it could write over memory the game had already given back). It could also
 take another character's view for yours, and yours stuck: now it takes only the one that turns with your finger. Found sooner after a death, with fewer stutters. It still starts off on a new port: turn it on in the CRYSIS tab.
-The single jump / crouch key: a swipe up jumps at once, a swipe down crouches, and its drawing is the arrows alone, on the key and in the game's hints. The crouch key and
+New pad editor (Edit layout): all four pads can be edited (game, menus, weapon menu, suit menu; the arrows or a swipe over the name), with Undo, key names, sizes in percent,
+the toolbar out of the way while a key is dragged, and Reset to the starting layout. The keys a menu cannot do without cannot be hidden.
+The single jump / crouch key (CRYSIS tab, Jump / crouch: Swipe): a swipe up jumps at once, a swipe down crouches, and its drawing is the arrows alone, on the key and in the game's hints. The silent kill is on the melee key, which blinks for it, as the game's hint shows; no hand by the fire key for it any more. The crouch key and
 its hint are two red chevrons down. Quick taps are never lost, and the touch areas follow the drawings more closely.
 Tap to aim: the aim stays on through a reload, and aiming wins over running.
 The opening film can be skipped the first time too (the film key). The game's yes / no questions during play show only the keys they ask for.
 The game's hints are smaller, their icons no longer blink in jerks and match the keys in both icon styles; the cloak eye, the fire key and the explosives are redrawn.
-The fire key's ring is empty when no arrows are left, and lights round when pressed. A new port starts with the pad layout of the latest play tests.
+The fire key's ring is empty when no arrows are left, and lights round when pressed. A new port starts with the settings of the latest play tests: two keys for jump and
+crouch, aim locked with a tap. A physical controller needs no option any more: the touch keys go and come back by themselves. Your own settings are not touched.
 The log a player sends no longer holds our own notes on every touch (`DM_LOG_ALL=1` brings them back).
 
 ## v0.4.1-beta03 - 2026-12-21

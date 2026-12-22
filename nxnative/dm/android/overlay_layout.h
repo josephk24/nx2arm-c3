@@ -35,6 +35,11 @@ static inline const char *tr_it(const char *en) {
         {"Cross: On", "Croce: S\xc3\xac"}, {"Cross: Off", "Croce: No"}, {"Drag to move, pinch to resize", "Trascina per spostare, pizzica per ridimensionare"}, {"Snap to grid: Off", "Griglia: spenta"}, {"Snap to grid: On", "Griglia: accesa"},
         {"Unavailable", "Non disponibile"}, {"Failed", "Non riuscito"}, {"Exporting...", "Esporto..."}, {"No save yet", "Nessun salvataggio"},
         {"Import a save", "Importa un salvataggio"}, {"Import this save?", "Importare questo salvataggio?"}, {"Import and close", "Importa e chiudi"},
+        {"Game pad", "Pad di gioco"}, {"Menu pad", "Pad dei menu"}, {"Weapon menu pad", "Pad del menu armi"}, {"Suit menu pad", "Pad del menu tuta"}, {"Undo", "Annulla"}, {"Exit", "Esci"},
+        {"All keys", "Tutti i tasti"}, {"Grid: On", "Griglia: S\xc3\xac"}, {"Grid: Off", "Griglia: No"},
+        {"Fire", "Spara"}, {"Aim", "Mira"}, {"Jump", "Salta"}, {"Crouch", "Abbassati"}, {"Use / reload", "Usa / ricarica"}, {"Change weapon", "Cambia arma"}, {"Armour", "Armatura"},
+        {"Run", "Corri"}, {"Melee", "Corpo a corpo"}, {"Binoculars", "Binocolo"}, {"Bow", "Arco"}, {"Fire mode", "Modo di fuoco"}, {"Explosives", "Esplosivi"}, {"Grenade", "Granata"},
+        {"Night vision", "Nanovisione"}, {"Weapon menu", "Menu arma"}, {"Use hand", "Mano USA"}, {"Suit menu", "Menu tuta"}, {"Pause", "Pausa"},
         {"Left stick", "Stick sinistro"}, {"Right stick", "Stick destro"}, {"D-pad", "Croce"}, {"Menu button", "Tasto menu"},
     };
     for (unsigned i = 0; i < sizeof T / sizeof T[0]; i++) { const char *a = T[i][0], *b = en; while (*a && *a == *b) a++, b++; if (!*a && !*b) return T[i][1]; }
@@ -317,7 +322,8 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 // nx2arm-c3: four tabs. Gioco: what a player touches while playing (the gamepad, the counter, the gyroscope, rumble, saves, audio);
 // Grafica: the picture and the frame rate; Crysis: the game's own switches (patch-c3 series, next step); Prove: the technical rows
 // (the approved mock-up, crysis2/layout/menu_*.png: only these rows; the rest of nx2Arm's rows are gone from the menu, their settings stay as they are)
-static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_C3_CTL, OVM_EDIT, OVM_OPACITY, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1},   // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
+static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1, -1},   // (c3ctlauto1) no Physical controller row: it works by itself
+                                                           // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
                                                          {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1},
                                                          {OVM_C3_USE, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_RING, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA},
                                                          {OVM_C3_HSTYLE, OVM_C3_AMMO, OVM_C3_ACT, OVM_C3_CLOAKST, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_C3_HUDO, -1, -1, -1}};
@@ -470,7 +476,7 @@ static inline int ov_menu_track_pct(float x, const float p[4], float row) {   //
 // ---- the layout editor (front_android.c, from the menu's Edit layout): the game stays held; every control (the menu button too) can be dragged, and
 // resized by a pinch or the toolbar's - and + (the tapped control, or all of them when none is). A toolbar under the top edge: its hint line and buttons;
 // Cancel with changes asks first, in a prompt in the middle. Both are drawn into the menu panel's raster (gfx_vk_present.c ov_edit_panel) ----
-enum { OVE_SMALLER, OVE_BIGGER, OVE_RESET, OVE_CANCEL, OVE_SAVE, OVE_GRID, OVE_HIDE, OVE_WHEEL, OVE_CROSS, OVE_N, OVE_DISCARD = OVE_N, OVE_KEEP, OVE_ALL };   // OVE_HIDE: hide / show the chosen control
+enum { OVE_SMALLER, OVE_BIGGER, OVE_RESET, OVE_CANCEL, OVE_SAVE, OVE_GRID, OVE_HIDE, OVE_WHEEL, OVE_CROSS, OVE_PREV, OVE_NEXT, OVE_UNDO, OVE_N, OVE_DISCARD = OVE_N, OVE_KEEP, OVE_ALL };   // OVE_HIDE: hide / show the chosen control
 // the editor's state in dm_menu_state: bit 17, bit 0 the prompt is open, bit 1 something changed, bit 2 grid snapping, bit 3 the chosen control is hidden,
 // bits 4..7 the button held + 1, bits 8..15 the chosen control + 1
 #define OVE_ST 0x20000
@@ -478,6 +484,13 @@ enum { OVE_SMALLER, OVE_BIGGER, OVE_RESET, OVE_CANCEL, OVE_SAVE, OVE_GRID, OVE_H
 #define OVE_SEL_HIDDEN 8
 #define OVE_SEL_WHEEL 0x100000   // (patch-c3wsel1) the chosen control is in the wheel
 #define OVE_WHEEL_OK 0x200000   // (patch-c3wsel1) the chosen control can go in the wheel (a button, on the game's pad)
+// (c3edpad1) the pad being edited (bits 22, 23: 0 the game's, 1 the menus', 2 the weapon menu's, 3 the suit menu's), a control being dragged (the toolbar is out of the way),
+// something to undo, and the chosen control's size (bits 26..30: 5% steps from 50%)
+#define OVE_PAD(st) ((st) >> 22 & 3)
+#define OVE_DRAGGING 0x1000000
+#define OVE_UNDO_OK 0x2000000
+#define OVE_PCT(st) (50 + 5 * ((st) >> 26 & 31))
+#define OVE_HEAD 0.30f   // the toolbar's first row, as a fraction of its height: the pad's name between two arrows (a swipe over it changes the pad too)
 #define OVE_GRID_ROWS 20   // Snap to grid's rows; its cells are square
 #define OVE_SCALE_MIN 0.5f   // a control's size factor
 #define OVE_SCALE_MAX 2.0f
@@ -488,7 +501,7 @@ static inline float ov_ed_scale(void) {   // (c3edbig1) the user: bigger letters
     static float k = 0; if (k <= 0) { const char *e = getenv("DM_ED_SCALE"); k = e && atof(e) >= 0.5 && atof(e) <= 2 ? (float)atof(e) : 1.25f; } return k;
 }
 static inline void ov_ed_rect_top(float W, float H, float r[4]) {   // the toolbar's own place: under the top edge, in the middle (below the menu button's place)
-    float s = ov_menu_scale() * ov_ed_scale(); r[2] = fminf(0.85f * H * s, W * 0.96f); r[3] = fminf(0.30f * H * s, 0.42f * H); r[0] = (W - r[2]) / 2; r[1] = 0.13f * H;
+    float s = ov_menu_scale() * ov_ed_scale(); r[2] = fminf(0.85f * H * s, W * 0.96f); r[3] = fminf(0.29f * H * s, 0.40f * H); r[0] = (W - r[2]) / 2; r[1] = 0.13f * H;
 }
 static inline void ov_ed_rect(float W, float H, float r[4]) {   // the toolbar, in window pixels (at the bottom while the chosen control is under its own place)
     ov_ed_rect_top(W, H, r); if (dm_overlay_ed_low && dm_overlay_ed_low()) r[1] = H - r[3] - 0.06f * H;
@@ -499,9 +512,18 @@ static inline void ov_ed_prompt_rect(float W, float H, float r[4]) {   // the di
 static inline void ov_ed_button(int i, const float p[4], float b[4]) {   // button i in its panel p (the toolbar's, or the prompt's for OVE_DISCARD, OVE_KEEP)
     // (c3edcross1) the second row: Grid, Cross (Action cross on / off), Ruota, Hide
     // (c3edwheel2) the user: "Metti in ruota" is not needed (a key is dragged onto the wheel): no room for it, the row is Grid, Cross, Hide
-    static const float x0[OVE_ALL] = {0.15f, 1.30f, 2.80f, 5.25f, 7.70f, 0.15f, 6.65f, 0.f, 3.40f, 0.50f, 5.20f}, w[OVE_ALL] = {1.0f, 1.0f, 2.30f, 2.30f, 2.15f, 3.10f, 3.20f, 0.f, 3.10f, 4.30f, 4.30f};
-    static const float y0[OVE_ALL] = {0.28f, 0.28f, 0.28f, 0.28f, 0.28f, 0.68f, 0.68f, 0.68f, 0.68f, 0.50f, 0.50f}, h[OVE_ALL] = {0.34f, 0.34f, 0.34f, 0.34f, 0.34f, 0.28f, 0.28f, 0.28f, 0.28f, 0.36f, 0.36f};
+    // (c3edpad1) three rows: the pad's name between its arrows; - and + with the chosen control's name and size between them, Hide, Undo; Grid, Cross, Reset, Cancel, Save
+    static const float x0[OVE_ALL] = {0.15f, 5.10f, 4.35f, 6.40f, 8.10f, 0.15f, 6.40f, 0.f, 2.35f, 0.15f, 8.75f, 8.10f, 0.50f, 5.20f}, w[OVE_ALL] = {1.10f, 1.10f, 1.95f, 1.60f, 1.75f, 2.10f, 1.60f, 0.f, 1.90f, 1.10f, 1.10f, 1.75f, 4.30f, 4.30f};
+    static const float y0[OVE_ALL] = {0.36f, 0.36f, 0.69f, 0.69f, 0.69f, 0.69f, 0.36f, 0.69f, 0.69f, 0.05f, 0.05f, 0.36f, 0.50f, 0.50f}, h[OVE_ALL] = {0.26f, 0.26f, 0.26f, 0.26f, 0.26f, 0.26f, 0.26f, 0.26f, 0.26f, 0.25f, 0.25f, 0.26f, 0.36f, 0.36f};
     float u = p[2] / 10; b[0] = p[0] + x0[i] * u; b[1] = p[1] + y0[i] * p[3]; b[2] = w[i] * u; b[3] = h[i] * p[3];
+}
+// (c3edpad2) a control the pad cannot do without: the editor does not hide it (hidden, there was no way out of the weapon menu, or no way to confirm). pad: OVE_PAD
+static inline int ov_ed_keep(const ov_ctl *c, int pad) {
+    if (c->kind == OV_MENU) return 1;
+    if (pad == 0) return 0;
+    if (c->kind == OV_DPAD) return pad != 2;
+    if (c->kind != OV_BUTTON) return 0;
+    return pad == 2 ? c->btn == DM_C3_BTN_WEAPONMENU : c->btn == DM_BTN_A || c->btn == DM_BTN_B || (pad == 1 ? c->btn == DM_BTN_Y : c->btn == DM_BTN_MINUS);
 }
 static inline int ov_ed_button_at(float x, float y, const float p[4], int first, int n) {   // the button of first..first+n-1 under (x, y), -1 none
     for (int i = first; i < first + n; i++) { float b[4]; ov_ed_button(i, p, b); if (x >= b[0] && x < b[0] + b[2] && y >= b[1] && y < b[1] + b[3]) return i; }
@@ -577,6 +599,7 @@ static inline int ov_c3_use_box(const ov_ctl *L, float W, float H, float o[3]) {
 uint32_t dm_c3_ctx_mask(void); uint32_t dm_c3_hint_asked(void);
 static inline int ov_c3_ctx_shows(const ov_ctl *c, uint32_t cm) {
     if (cm == ~0u) return 1;
+    if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_USE) return 0;   // (c3edpad2) the USA hand pops up in play only: not a key of the menus' pads
     { static int plain = -1; if (plain < 0) { const char *pe = getenv("DM_C3_MENU_PLAIN"); plain = pe && atoi(pe) > 0; } if (plain) return 1; }   // (patch-c3plain2) the menus' pads show every control (their places: the factory's, or the player's own)
     if (ov_c3_arrow(c)) return 0;   // (patch-c3sep2) the arrows: the game's pad only
     if (c->kind == OV_BUTTON) return (c->btn & cm) != 0;

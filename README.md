@@ -23,27 +23,114 @@ This repository and its releases contain **no game files and no keys**. You brin
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
 
 Updating the app later: the app checks this repository's latest release and tells you when a newer one exists.
-A new APK signed with the same key installs over the old one (every release uses the same key); the beta APK was not yet tested with an in-place update that keeps the port.
+A new APK installs over the old one. Updating in place while keeping the port was not tested yet: export your saves first.
+
+## Screenshots
+
+Taken on the test phone during development; a few icons have changed since.
+
+| Colour icons | Green icons, with the FPS counter |
+|---|---|
+| ![Colour icons](docs/c3/img/icons-colour.jpg) | ![Green icons](docs/c3/img/icons-green.jpg) |
+| **Top HUD set to Arcs (health and energy)** | **The pad editor** |
+| ![Arcs](docs/c3/img/hud-arcs.jpg) | ![Pad editor](docs/c3/img/pad-editor.jpg) |
 
 ## What is in this fork
 
-- A touch gamepad laid out for Crysis 3, with the game's on-screen button prompts matching the keys.
-- Direct look (beta): turns the camera straight from your finger on the screen. It needs a bit of movement to find the game's camera in memory; until then, or if it fails, the phone's gyroscope does the aiming. Turn it on in the CRYSIS tab.
-- Saves export and import, and a 30 fps starting setting.
+- A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
+- Two icon styles, colour and green, and several looks for the health and energy bars at the top.
+- A pad editor for the game pad and for the menu pads.
+- Helpers for touch: automatic armour, aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
+- Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
+- Saves export and import.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
 
-## Tip
+## Playing with the touch gamepad
 
-If the game seems stuck (a loading screen, a message, after dying), try pressing **Y**: in many cases it moves things on.
+- **Gear, top centre**: opens the menu. The **+** (pause) and the **suit menu** are in its row.
+- **Aim**: a tap turns it on, another tap turns it off. Prefer holding? Turn off *Aim: lock with a tap*.
+- **Fire with the bow**: hold to draw, let go to shoot. To put the arrow back, press the melee key while it is drawn.
+- **Hand**: appears near the fire key when there is something to use, pick up or grab.
+- **Silent kill**: cloaked and behind an enemy, the melee key blinks: press it.
+- **Explosives key**: picks grenades, C4 or the JAW in turn.
+- **Night vision and weapon menu** have their own keys, one tap each.
+
+### Moving the keys
+
+Menu, GAME tab, **Edit layout**.
+
+- The arrows (or a swipe over the name) change the pad: game, menus, weapon menu, suit menu.
+- Drag a key to move it. Pinch, or use **-** and **+**, to resize it. With no key chosen, **-** and **+** resize them all.
+- **Undo** takes back one change at a time. **Reset** gives the starting layout again. Nothing is kept until **Save**.
+- The gear, the + and the suit key are part of the HUD and stay where they are.
+
+## Options
+
+Tap the gear. Changes apply at once, except the rows marked *restart*.
+
+### GAME
+
+| Option | What it does | Start |
+|---|---|---|
+| Edit layout | The pad editor | |
+| Opacity | How see-through the keys are | 80% |
+| Show FPS, watts, battery temp. | A counter in a corner | Off |
+| Motion aiming | Aim by moving the phone (gyroscope) | On |
+| Rumble | The game's vibration | On |
+| Touch feedback | A short tap of vibration on each press | On |
+| Export save / Import save | Copies your saves out, or back in | |
+
+### GRAPHICS
+
+| Option | What it does | Start |
+|---|---|---|
+| Profile | 30, 40 or 60 fps. 30 is the tested one; the others heat the phone more and drop in heavy places | 30 |
+| Dynamic resolution | Lowers the resolution when the scene is heavy | Off |
+| Mode | Handheld or docked. Docked is heavier | Handheld |
+| Super resolution | Sharpens the enlarged picture, costs little | On |
+| GPU turbo | Keeps the graphics chip at full speed: fewer drops, more heat | On |
+
+### CRYSIS
+
+| Option | What it does | Start |
+|---|---|---|
+| Use button | The hand appears only when needed, or is always there | Pop-up |
+| Automatic armour | Turns the armour on when you are hit | On |
+| Aim: lock with a tap | On: tap to aim. Off: hold to aim | On |
+| Bow: aim off after the shot | Leaves the aim by itself after an arrow | On |
+| Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | 5x |
+| Outline on the pressed button | A cyan outline on the key you press | On |
+| Jump / crouch (beta) | OFF: two keys. Swipe or Arrows: one key, swipe up to jump, down to crouch | OFF |
+| Icons (beta, *restart*) | Colour or green | Colour |
+| Direct look (beta) | The finger turns the camera directly instead of through the gyroscope. See the known limits | Off |
+| Kill distance (*restart*) | How close you must be for a silent kill: 2 or 3 m | 3 m |
+| Kill angle (*restart*) | From which side it works: 180, 240 or 360 degrees | 360 |
+
+### HUD
+
+| Option | What it does | Start |
+|---|---|---|
+| Top HUD | Health and energy at the top: Tab, Bars, Bars + health, Arcs, or Off | Tab |
+| Ammo in the centre | Our ammo counter in the middle, instead of the game's box | Yes |
+| Action cross | Groups some keys in one cross | No |
+| Cloak key | Its picture: the crossed eye or the classic one | Eye |
+| Minimap place, size and key | Moves the minimap to the top (experimental). Size and key count only there | Original |
+| Original ammo (*restart*) | Shows the game's own ammo box | No |
+
+## Tips
+
+- If the game seems stuck (a loading screen, a message, after dying), try pressing **Y**: in many cases it moves things on.
+- The films can be skipped, the opening one too.
+- Play with the phone cool and unplugged. On the charger one test ran at about 24 fps, and at 30 again once cool.
 
 ## Known limits
 
 - Beta, one tested phone. No performance promises on other devices.
-- No dedicated gamepad layout for vehicles yet (you play on the normal one). Tested up to level 4 only.
-- Direct look (beta) needs a few seconds at the start of a level, after a death or after some scenes to find the view; look left and right with your finger, then let go for a moment. Until then the gyroscope does the aiming. If it misbehaves, turn it off in the CRYSIS tab of the in-game menu.
-- A hot phone slows down: in one test on the charger the game ran at about 24 fps, and at 30 again once cool and unplugged.
-- Hint blinking and some touch areas are still being tuned.
-- The game is in English. An Italian text option exists in the code but is off by default.
+- No dedicated gamepad layout for vehicles yet: you play on the normal one.
+- Direct look (beta) is off at the start and still being worked on. It needs a few seconds to find the view: look left and right with your finger, then let go for a moment. When the game runs slowly, or after you leave the app and come back, it can take much longer or make the game stutter. Until it is found the gyroscope does the aiming. If it bothers you, turn it off.
+- Some heavy places drop to about 25 fps.
+- Some touch areas are still being tuned.
+- With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.
 - Crysis 1 and 2 are not in this build.
 
 ## Feedback
