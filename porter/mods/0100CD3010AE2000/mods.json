@@ -105,6 +105,28 @@
   "note": "the in-game menu's Original ammo row (hle_fs.c reads this pak instead of patch4.pak)"
  },
  {
+  "op": "pak_gfx_scale",
+  "pak": "patch/patch4.pak",
+  "entry": "Libs/UI/2D_Interactive.gfx",
+  "depths": [
+   1
+  ],
+  "scale": 0.007,
+  "out": "patch/patch4_nohint.pak",
+  "note": "the in-game menu's Game hints row off (hle_fs.c reads this pak)"
+ },
+ {
+  "op": "pak_gfx_scale",
+  "pak": "patch/patch4_hudorig.pak",
+  "entry": "Libs/UI/2D_Interactive.gfx",
+  "depths": [
+   1
+  ],
+  "scale": 0.007,
+  "out": "patch/patch4_hudorig_nohint.pak",
+  "note": "the in-game menu's Game hints row off (hle_fs.c reads this pak)"
+ },
+ {
   "op": "pak_variants",
   "pak": "c3/scripts.pak",
   "entry": "Scripts/Entities/actor/Parameters/Player_Params.xml",

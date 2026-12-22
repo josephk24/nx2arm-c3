@@ -44,6 +44,8 @@
 #       a copy of the finished pak (after the carried entries are back) without the given entries, beside it. (Crysis 3:
 #       patch4_hudorig.pak, the pak without the moved HUD file, which the in-game menu's "Original ammo" row reads
 #       instead of patch4.pak: nxnative/dm/host/hle_fs.c.) Made again after every Port; nothing when an entry is missing.
+#   {"op": "pak_gfx_scale", "pak": "<RomFS path>", "entry": "<path>", "depths": [...], "scale": <factor>, "out": "<RomFS path>"}
+#       a copy of the finished pak with that Flash entry's clips at depths resized (Crysis 3: the in-game menu's "Game hints" row; hle_fs.c reads it)
 #   {"op": "pak_variants", "pak": "<RomFS path>", "entry": "<path in the pak>", "match": ["<text>", ...],
 #    "variants": [{"out": "<RomFS path>", "set": {"<attribute>": "<value>", ...}}, ...]}
 #       copies of the finished pak whose entry's first line holding every match text has those attributes set (Crysis 3:
@@ -396,9 +398,14 @@ def derive_paks(tid, romfs: Path):
         for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')):
             if op.get('op') == 'pak_text' and (m := _pak_text(tid, romfs, op, d)): _say(m)
     except Exception as e: _say(f'[RED] pak_text: {e}')
-    try: ops = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') in ('pak_without', 'pak_variants')]
+    try: ops = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') in ('pak_without', 'pak_variants', 'pak_gfx_scale')]
     except Exception: return
     for op in ops:
+        if op.get('op') == 'pak_gfx_scale':
+            try:
+                if m := _pak_gfx_scale(romfs, op): _say(m)
+            except Exception as e: _say(f'[RED] pak_gfx_scale {op.get("out")}: {e}')
+            continue
         if op.get('op') == 'pak_variants':
             try: _pak_variants(romfs, op)
             except Exception as e: _say(f'[RED] pak_variants {op.get("pak")}: {e}')
@@ -418,6 +425,26 @@ def derive_paks(tid, romfs: Path):
             os.replace(tmp, out)
             _say(f'{op["out"]}: {op["pak"]} without {", ".join(op["drop"])} ({len(keep)} entries)')
         except Exception as e: _say(f'[RED] pak_without {op.get("out")}: {e}')
+
+
+def _pak_gfx_scale(romfs: Path, op):
+    """A copy of the finished pak with one Flash entry's clips resized (Crysis 3: the written hints, too small to see)."""
+    import struct, zlib
+    src, out = romfs / op['pak'], romfs / op['out']; want = op['entry'].lower()
+    if not src.is_file(): return f'{op["pak"]}: not found, no {op["out"]}'
+    if out.is_file() and out.stat().st_mtime >= src.stat().st_mtime: return None   # made from this pak already
+    with zipfile.ZipFile(src) as z: infos = z.infolist()
+    ent = next((i for i in infos if i.filename.replace('\\', '/').lower() == want), None)
+    if ent is None: return f'[RED] {op["out"]}: {op["entry"]} not in {op["pak"]}, not made'
+    gfx = _raw_read(src, ent); body, moved = _swf_move(zlib.decompress(gfx[8:]), set(op['depths']), 0, 0, float(op['scale']))
+    if gfx[:3] not in (b'CFX', b'CWS') or moved != set(op['depths']): return f'[RED] {op["entry"]}: not as expected, {op["out"]} not made'
+    data = gfx[:4] + struct.pack('<I', len(body) + 8) + zlib.compress(body, 9); tmp = out.with_name(out.name + '.mod')
+    with zipfile.ZipFile(tmp, 'w') as z:
+        for i in infos:
+            zi = zipfile.ZipInfo(i.filename, date_time=i.date_time); zi.compress_type = i.compress_type
+            z.writestr(zi, data if i is ent else _raw_read(src, i))
+    os.replace(tmp, out)
+    return f'{op["out"]}: {op["pak"]} with {op["entry"]} at {op["scale"]}'
 
 
 def _pak_variants(romfs: Path, op):
@@ -457,6 +484,18 @@ def pack_settings(tid, pack: Path):
         if cur.is_file() and any(l.startswith('ui=') for l in cur.read_text(encoding='utf-8', errors='replace').splitlines()): return
         shutil.copyfile(d / 'settings.txt', cur); _say('settings.txt: our gamepad layout')
     except Exception as e: _say(f'[RED] settings.txt: {e}')
+
+
+def pack_theme(tid, pack: Path, theme: Path):
+    """The gamepad's pictures of this version into a pack ported by an older one (its overlay/ is written at the Port only).
+    For our games alone; the player's layout and settings are in settings.txt, which this does not touch."""
+    there = pack / 'overlay'
+    if not folder(tid) or not (there / 'theme.tsv').is_file() or not (theme / 'theme.tsv').is_file(): return None
+    new = [f for f in sorted(theme.iterdir()) if f.suffix in ('.tsv', '.png')
+           and not ((there / f.name).is_file() and (there / f.name).read_bytes() == f.read_bytes())]
+    for f in sorted(new, key=lambda f: f.suffix == '.tsv'):   # the table last: it names places in the pictures
+        tmp = there / (f.name + '.new'); shutil.copyfile(f, tmp); os.replace(tmp, there / f.name)
+    return f'gamepad pictures updated: {", ".join(f.name for f in new)}' if new else None
 
 
 def pack_env(tid, pack: Path):

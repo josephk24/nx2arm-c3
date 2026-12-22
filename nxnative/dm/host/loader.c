@@ -1081,7 +1081,8 @@ static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = 
 int dm_c3_touch_ui(void) __attribute__((weak));   // front_android.c (patch-c3icon5): 0 = a controller is in use
 static volatile int g_c3v_bowmsg;   // (c3arcomano1) the written hint on screen is the drawn bow's (@ui_prompt_cancelBowCharge, R3 lets it go): our R3 key all the time it is there, never the hand
 // (c3silenzio2) the silent kill on the hand by the fire key (1, as before) or on the melee key alone (0: the key blinks and the game's hint shows its picture). DM_C3_SILENT_POP
-static int c3_silent_pop(void) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = e ? strcmp(e, "0") != 0 : C3_SILENT_POP_DEFAULT; } return on; }
+int dm_c3_silpop(void) __attribute__((weak));   // (c3silpop1) front_android.c: the menu's row, live; without it DM_C3_SILENT_POP
+static int c3_silent_pop(void) { if (dm_c3_silpop) return dm_c3_silpop(); static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = e ? strcmp(e, "0") != 0 : C3_SILENT_POP_DEFAULT; } return on; }
 static volatile int g_c3v_melee;   // (c3mischia1) the written hint on screen is a lesson for R3 "special" with no target (the tutorial's melee): our punch / knife key, not the hand
 static int c3_icon_for(const char *act, const char *key) {
     int play = strncmp(act, "menu_", 5) && strncmp(act, "skip_", 5) && strcmp(act, "respawn");   // (c3iconx1) an action of play: its hint, asked again while a menu closes (the pad follows 0.3 s later), kept the game's letter (log 223840, 357 s)

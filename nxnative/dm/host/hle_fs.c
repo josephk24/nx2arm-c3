@@ -368,9 +368,14 @@ static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create)
         {   // (c3hudo1) Crysis 3: with the player's "Game HUD" on, the game's patch4.pak is read from patch4_hudorig.pak (the same pak without the moved HUD file) when it is there
             int dm_c3_hudorig(void) __attribute__((weak));
             const char *r2 = rest; while (*r2 == '/') r2++;
-            if (g_mnt[i].ro && !create && dm_c3_hudorig && dm_c3_hudorig() && !strcasecmp(r2, "patch/patch4.pak")) {
-                char p2[160]; snprintf(p2, sizeof p2, "%s:/patch/patch4_hudorig.pak", g_mnt[i].name);
-                if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) return 1;
+            int dm_c3_hints_saved(void) __attribute__((weak));   // (c3hints1) the written hints off: the same pak with them too small to see (porter: pak_gfx_scale)
+            if (g_mnt[i].ro && !create && !strcasecmp(r2, "patch/patch4.pak")) {
+                int ho = dm_c3_hudorig && dm_c3_hudorig(), nh = dm_c3_hints_saved && !dm_c3_hints_saved(); char p2[160];
+                for (; nh >= 0; nh--) {   // (without its file: the pak with the hints)
+                    if (!ho && !nh) break;
+                    snprintf(p2, sizeof p2, "%s:/patch/patch4%s%s.pak", g_mnt[i].name, ho ? "_hudorig" : "", nh ? "_nohint" : "");
+                    if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) { static int lg; if (!lg++) LOG("[c3hints] patch4.pak read from %s", p2); return 1; }
+                }
             }
             int dm_c3_kill(int *, int *) __attribute__((weak)); int km, kdeg;   // (c3kill1) the silent kill's distance / angle: c3/scripts.pak from its variant (porter: pak_variants)
             if (g_mnt[i].ro && !create && dm_c3_kill && !strcasecmp(r2, "c3/scripts.pak") && dm_c3_kill(&km, &kdeg)) {

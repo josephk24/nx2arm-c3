@@ -171,6 +171,9 @@ int dm_c3_ctl_mode(void) { return 0; }   // (c3ctlauto1) always automatic: the r
 int dm_c3_ctl_on(void) { int m = dm_c3_ctl_mode(); return m == 1 || (m == 0 && atomic_load(&g_pads) > 0); }   // a physical controller plays: the touch helpers are off
 int dm_c3_hudsz_idx(void) { return atomic_load(&g_c3hsz); }
 int dm_c3_hudorig(void) { return atomic_load(&g_c3hudo); }
+static _Atomic int g_c3hints = 1, g_c3silpop;   // (c3hints1) the game's written hints shown (0: hle_fs.c reads patch4*_nohint.pak, from the next start; the keys blink all the same); (c3silpop1) the silent kill: 0 on the melee key, 1 a knife by the fire key (live, loader.c)
+int dm_c3_hints_saved(void); int dm_c3_hints_saved(void) { return atomic_load(&g_c3hints); }
+int dm_c3_silpop(void); int dm_c3_silpop(void) { return atomic_load(&g_c3silpop); }
 int dm_c3_kill_saved(int angle);
 int dm_c3_kill_saved(int angle) { return atomic_load(angle ? &g_c3ka : &g_c3kd); }   // (c3kill1) the menu's value (live)
 int dm_c3_kill(int *m, int *deg);
@@ -303,6 +306,8 @@ static void settings_load(void) {
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
         else if (sscanf(line, "c3icons=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ico, v);
         else if (!strncmp(line, "c3dlr=", 6)) { double ry = 0, rp = 0; void dm_c3_dlook_set_ratios(double, double); if (sscanf(line + 6, "%lf,%lf", &ry, &rp) == 2) dm_c3_dlook_set_ratios(ry, rp); }   // (c3dlook5) the direct look's learnt ratios
+        else if (sscanf(line, "c3hints=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3hints, v);   // (c3hints1)
+        else if (sscanf(line, "c3silpop=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3silpop, v);   // (c3silpop1)
         else if (sscanf(line, "c3hudorig=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3hudo, v);   // (c3hudo1)
         else if (sscanf(line, "c3kd=%d", &v) == 1 && (v == 2 || v == 3)) atomic_store(&g_c3kd, v == 3);   // (c3kill1) metres, as the app's rows wrote them
         else if (sscanf(line, "c3ka=%d", &v) == 1 && (v == 180 || v == 240 || v == 360)) atomic_store(&g_c3ka, v == 360 ? 2 : v == 240 ? 1 : 0);
@@ -381,6 +386,7 @@ static void settings_save(void) {
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
     fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 2 ? 360 : atomic_load(&g_c3ka) == 1 ? 240 : 180);   // (c3kill1)
     { double ry, rp; int dm_c3_dlook_ratios(double *, double *); if (dm_c3_dlook_ratios(&ry, &rp)) fprintf(f, "c3dlr=%.4f,%.4f\n", ry, rp); }   // (c3dlook5)
+    fprintf(f, "c3hints=%d\nc3silpop=%d\n", atomic_load(&g_c3hints), atomic_load(&g_c3silpop));
     fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\nc3icons=%d\nc3hudorig=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico), atomic_load(&g_c3hudo));
     { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
       if (a >= 0) fprintf(f, "c3act=%d\n", a); if (h >= 0) fprintf(f, "c3top=%d\n", h); (void)t; if (m >= 0) fprintf(f, "c3ammo=%d\n", m); if (c >= 0) fprintf(f, "c3ctl=%d\n", c); if (atomic_load(&g_c3clk) >= 0) fprintf(f, "c3clk=%d\n", atomic_load(&g_c3clk)); }   // nx2arm-c3 (c3hud1)
@@ -1300,6 +1306,9 @@ static void menu_do(int item) {
     else if (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the HUD tab's rows, one value on with each press, live
         _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : item == OVM_C3_HUDPOS ? 2 : 3;
         atomic_store(a, (atomic_load(a) + 1) % n); atomic_fetch_add(&g_fps_ver, 1); settings_save();
+    }
+    else if (item == OVM_C3_HINTS || item == OVM_C3_SKP) {   // (c3hints1) from the next start; (c3silpop1) live
+        _Atomic int *a = item == OVM_C3_HINTS ? &g_c3hints : &g_c3silpop; atomic_store(a, !atomic_load(a)); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_HUDO) {   // (c3hudo1) Game HUD: hidden <-> shown, kept for the next start (the game opens its pak once)
         atomic_store(&g_c3hudo, !atomic_load(&g_c3hudo)); atomic_fetch_add(&g_fps_ver, 1); settings_save();

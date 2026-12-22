@@ -352,6 +352,11 @@ def rebuild(pack, *, jobs=None, emit=print, config_dir=None, prestaged=False):
                         from porter import game_mods
                         game_mods.derive_paks(title_id, Path(rdir))
                     except Exception as error: emit(f'[RED] derived paks: {error}')
+                try:   # (c3theme1) a new app's gamepad pictures reach a pack ported before it too, without a new Port
+                    from porter import game_mods
+                    from porter.upstream import android_profile
+                    if said := game_mods.pack_theme(title_id, Path(pack), Path(android_profile.theme(title_id))): emit(said)
+                except Exception as error: emit(f'[RED] gamepad theme: {error}')
                 manifest.pop('host', None)
                 manifest.pop('host_front', None)
                 manifest['profile_h'] = chosen

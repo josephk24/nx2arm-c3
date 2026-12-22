@@ -15,6 +15,8 @@ Before the first PORT the start page checks the base game, update 1.3.0 and the 
 It refuses another game's file, and shows the screen shapes only once the game is ported.
 The game's hints: the coloured key pictures are as large as the green ones, the crosshair has thicker lines, the cloak's eye has no ring, and the hints with no picture are larger. No new PORT is needed.
 The menus' touch keys are white hexagons, like the game's own look.
+Two new rows in the HUD tab: Game hints (No: a clean screen, the keys still blink; from the next start) and Silent kill button (on the melee key, or by the fire key).
+Your settings and the places of your keys stay as they are.
 
 ## v0.4.1-beta06 - 2026-12-22
 
