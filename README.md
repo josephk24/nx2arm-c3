@@ -27,13 +27,17 @@ A new APK installs over the old one. Updating in place while keeping the port wa
 
 ## Screenshots
 
-Taken on the test phone during development; a few icons have changed since.
+Taken on the test phone; a few icons have changed since.
 
-| Colour icons | Green icons, with the FPS counter |
-|---|---|
-| ![Colour icons](docs/c3/img/icons-colour.jpg) | ![Green icons](docs/c3/img/icons-green.jpg) |
-| **Top HUD set to Arcs (health and energy)** | **The pad editor** |
-| ![Arcs](docs/c3/img/hud-arcs.jpg) | ![Pad editor](docs/c3/img/pad-editor.jpg) |
+![The touch gamepad with the colour icons, the top HUD set to Tab](docs/c3/img/icons-colour.jpg)
+
+The top HUD set to Arcs (health and energy):
+
+![Top HUD, Arcs](docs/c3/img/hud-arcs.jpg)
+
+The pad editor:
+
+![Pad editor](docs/c3/img/pad-editor.jpg)
 
 ## What is in this fork
 
