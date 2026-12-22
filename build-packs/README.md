@@ -15,10 +15,8 @@ You need the game with **update 1.8.0**. Played on one phone only: Xiaomi 12 (Sn
 
 Good to know:
 
-- **The first launch may have problems.** Close the game and start it again.
-- **Black screen when a level starts?** Exit, **select the pack again** (step 2: the choice goes back to
-  "Built-in (main)"), press **PORT**, then PLAY. Some shaders are found only while playing: each new
-  port adds them. You may need to do this again in later levels.
+- **Black screen when the first level starts? This is expected.** A few shaders are found only while playing. Stay in the level a few seconds, exit,
+  **select the pack again** (step 2: the choice goes back to "Built-in (main)"), press **PORT**, then PLAY. It may happen again in a later level.
 - The app may say that the pack fits another version (0.4.1). It was played on 0.5.0-alpha01 all the same.
 - The picture is made for 20:9 screens. For 16:9, set `DM_C1_WIDE=0` and `DM_VK_STRETCH=0` in the game's `env.txt`.
 - It uses nx2Arm's standard touch keys. A gamepad is the best way to play.
