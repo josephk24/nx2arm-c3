@@ -10,8 +10,8 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 
 ## v0.4.1-beta04 - 2026-12-22
 
-Direct look (beta): the crash while it looks for the view is fixed (it could write over memory the game had already given back). It is found with the finger moving
-too, sooner after a death or a scene, with fewer stutters. It still starts off on a new port: turn it on in the CRYSIS tab.
+Direct look (beta): the crash while it looks for the view is fixed (it could write over memory the game had already given back). It could also
+take another character's view for yours, and yours stuck: now it takes only the one that turns with your finger. Found sooner after a death, with fewer stutters. It still starts off on a new port: turn it on in the CRYSIS tab.
 The single jump / crouch key: a swipe up jumps at once, a swipe down crouches, and its drawing is the arrows alone, on the key and in the game's hints. The crouch key and
 its hint are two red chevrons down. Quick taps are never lost, and the touch areas follow the drawings more closely.
 Tap to aim: the aim stays on through a reload, and aiming wins over running.

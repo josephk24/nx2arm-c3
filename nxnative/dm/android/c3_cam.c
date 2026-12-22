@@ -332,14 +332,18 @@ static int dl_search(uint64_t wlo, uint64_t whi) {   // the window [wlo, whi) of
 // (c3dlook10) which of the places is the game's own, also while the view moves (before, it had to be still: after a death the finger never let it, log 013948). A 1 degree
 // turn is written into the yaw and taken off again, three to five times; the turn between the two readings is twice that where it is kept, whatever the finger adds in the meantime
 // (its share is about the same both times and goes away in the difference). The game's own keeps it AND its quaternion, made from it every frame, follows; a copy is
-// put back; still memory keeps it but its quaternion stays. All together first, then, if more than one passes, each alone (a copy may follow the game's own).
+// put back; still memory keeps it but its quaternion stays.
 static double fmed(const float *v, int n);
+static double dl_finger(void) { pthread_mutex_lock(&g_dl_mu); double f = fabs(g_dl_f[1]); g_dl_f[0] = g_dl_f[1] = 0; pthread_mutex_unlock(&g_dl_mu); return f; }   // the finger's turn since the last call
 static int dl_prove(const uint64_t *a, int n, uint8_t *pass, float *best) {
     enum { MX = 256, REP = 5 }; const float E = 0.0175f;
     static float sa[MX][REP], sq[MX][REP]; static uint8_t good[MX]; int np = 0;   // (c3dlook12) the middle of up to five: a quick finger spoils one or two of them (log 015717: "followed 397%")
     if (n > MX) n = MX;
     for (int j = 0; j < n; j++) { good[j] = 0; pass[j] = 0; }
+    int64_t end = mono() + 5000000000LL; int rest = 0;   // rest: the last pair was clean, the next follows at once
     for (int rep = 0; rep < REP; rep++) {
+        // (c3dlook13) only while the finger rests (a tenth of a second or more): its own turn between the readings, up to 3 degrees, made a copy pass and the real one fail
+        for (int q = rest ? 2 : 0; q < 2; ) { (void)dl_finger(); usleep(60000); if (dl_finger() < 0.0006) q++; else q = 0; if (mono() > end || !dl_play()) { *best = -1; return 0; } }
         static float f0[MX][7], f1[MX][7], f2[MX][7]; static uint8_t st[MX]; static float y[MX];
         for (int j = 0; j < n; j++) { st[j] = peek1(a[j], f0[j], 7) && dl_live(f0[j]); if (st[j]) { y[j] = wrapd(f0[j][2] + E); st[j] = dl_put(a[j], f0[j], y[j]); } }
         usleep(70000);
@@ -350,6 +354,8 @@ static int dl_prove(const uint64_t *a, int n, uint8_t *pass, float *best) {
             if (!ok || (!same && !(fabsf(d - E) < fabsf(d)))) st[j] = 0;   // gone, or put back (nearer to where it was): nothing to take off
             else st[j] = same ? dl_back(a[j], f0[j], y[j], E) : dl_put(a[j], f1[j], yb); }
         usleep(70000);
+        if (dl_finger() > 0.0012) { rep--; rest = 0; continue; }   // it moved meanwhile: not counted
+        rest = 1;
         for (int j = 0; j < n; j++) if (st[j]) { float q0, q1, q2; if (!peek1(a[j], f2[j], 7) || !dl_live(f2[j])) continue;
             if (!yaw_gen(f0[j] + 3, 2, 0, &q0) || !yaw_gen(f1[j] + 3, 2, 0, &q1) || !yaw_gen(f2[j] + 3, 2, 0, &q2)) continue;
             sa[j][good[j]] = (wrapd(f1[j][2] - f0[j][2]) - wrapd(f2[j][2] - f1[j][2])) / 2 / E; sq[j][good[j]++] = (wrapd(q1 - q0) - wrapd(q2 - q1)) / 2 / E; }
@@ -363,33 +369,57 @@ static int dl_prove(const uint64_t *a, int n, uint8_t *pass, float *best) {
         if (ma > 0.5f && ma < 1.6f && mq > 0.5f && mq < 1.6f) { pass[j] = 1; np++; } }
     return np;
 }
-static int dl_find(void) {   // the index of the game's own among g_dlc, -1 none
-    static uint64_t ad[256]; static uint8_t ps[256]; int cand[16], nc = 0; float best = 0, bm = 0;
-    for (int i0 = 0; i0 < g_dln; i0 += 256) {
-        int k = g_dln - i0 < 256 ? g_dln - i0 : 256; for (int j = 0; j < k; j++) ad[j] = g_dlc[i0 + j].a;
-        dl_prove(ad, k, ps, &best); if (best > bm) bm = best;
-        for (int j = 0; j < k && nc < 16; j++) if (ps[j]) cand[nc++] = i0 + j;
+// (c3dlook13) whose angles they are. The user, log 094307: the view stuck while the direct look was on. Every character of the level has the same angles with their quaternion
+// (three passed the test above, at 0x76e8a8ee18 and beside it: the first mission's companions), so the write alone does not tell the player's from theirs. The player's turn
+// with the finger, which works through the gyroscope until then: the places are only watched, thirty times a second, and one whose yaw goes with the finger's turn over the last
+// seconds, both to the left and to the right (a straight line through the two, up to 0.15 s late, R2 0.97 or more: a character that turns by itself does not do that),
+// is tried with the write, alone. Nothing is written to the others any more.
+static int dl_watch(double maxturn) {   // the index of the player's among g_dlc, -1 none; maxturn: given up after this much finger (rev)
+    enum { MX = 256, NS = 90, LG = 6 };   // 3 s
+    static float (*Y)[NS]; if (!Y && !(Y = calloc(MX, sizeof *Y))) return -1;
+    static double F[NS]; static float py[MX]; static uint8_t ok[MX], tried[MX];
+    int n = g_dln < MX ? g_dln : MX, ns = 0, tk = 0; double F0 = 0, turn = 0, top = 0, topk = 0; float g[7];
+    for (int j = 0; j < n; j++) { ok[j] = peek1(g_dlc[j].a, g, 7) && dl_live(g); py[j] = ok[j] ? g[2] : 0; Y[j][0] = 0; tried[j] = 0; }
+    F[0] = 0; ns = 1; pthread_mutex_lock(&g_dl_mu); g_dl_f[0] = g_dl_f[1] = 0; pthread_mutex_unlock(&g_dl_mu);
+    for (int it = 0; it < 1800 && turn < maxturn; it++) {   // a minute at most: without the finger there is nothing to tell
+        usleep(33000); if (!dl_play() || !atomic_load(&g_dl_on)) return -1;
+        pthread_mutex_lock(&g_dl_mu); double f = g_dl_f[1]; g_dl_f[0] = g_dl_f[1] = 0; pthread_mutex_unlock(&g_dl_mu);
+        turn += fabs(f); F0 += f;
+        if (ns == NS) { memmove(F, F + 1, (NS - 1) * sizeof *F); for (int j = 0; j < n; j++) memmove(Y[j], Y[j] + 1, (NS - 1) * sizeof(float)); ns--; }
+        int left = 0;
+        for (int j = 0; j < n; j++) { float d = 0; if (ok[j]) { if (peek1(g_dlc[j].a, g, 7) && dl_live(g)) { d = wrapd(g[2] - py[j]); py[j] = g[2]; left++; } else ok[j] = 0; } Y[j][ns] = Y[j][ns - 1] + d; }
+        F[ns++] = F0; if (!left) return -1;
+        if (++tk % 5 || ns < 30) continue;
+        double hi = F[0], lo = F[0], up = 0, dn = 0; for (int i = 1; i < ns; i++) { hi = fmax(hi, F[i]); lo = fmin(lo, F[i]); up = fmax(up, F[i] - lo); dn = fmax(dn, hi - F[i]); }
+        if (up < 0.008 || dn < 0.008) continue;   // 3 degrees of the finger each way
+        int bi = -1; double br = 0, bk = 0;
+        for (int j = 0; j < n; j++) if (ok[j] && !tried[j]) for (int L = 0; L < LG; L++) {
+            double sx = 0, sy = 0, xx = 0, yy = 0, xy = 0; int m = ns - L;
+            for (int i = L; i < ns; i++) { double x = F[i - L], y = Y[j][i]; sx += x; sy += y; xx += x * x; yy += y * y; xy += x * y; }
+            double vx = xx - sx * sx / m, vy = yy - sy * sy / m, c = xy - sx * sy / m; if (vx < 1e-9 || vy < 1e-7) continue;
+            double r2 = c * c / (vx * vy), k = c / vx;
+            if (g_dl_learnt ? (k / g_dl_r[1] < 0.15 || k / g_dl_r[1] > 3) : (fabs(k) < 0.5 || fabs(k) > 60)) continue;
+            if (r2 > br) { br = r2; bi = j; bk = k; } }
+        if (br > top) { top = br; topk = bk; }
+        if (bi < 0 || br < 0.97) continue;
+        uint8_t ps; float best; uint64_t a = g_dlc[bi].a; int k = dl_prove(&a, 1, &ps, &best);
+        LOG("[c3dlook] %#llx turns with the finger (R2 %.3f, %.1f rad per rev, %d places watched): %s", (unsigned long long)a, br, bk, left, k ? "the player's" : best < 0 ? "the finger never rests, again" : "a copy, or not sure yet");
+        if (k) return bi;
+        if (best >= 0 && best <= 0.3f) tried[bi] = 1;   // not followed at all: a copy
+        for (int j = 0; j < n; j++) if (ok[j] && peek1(g_dlc[j].a, g, 7)) { py[j] = g[2]; Y[j][0] = 0; }
+        F[0] = F0 = 0; ns = 1;
+        pthread_mutex_lock(&g_dl_mu); g_dl_f[0] = g_dl_f[1] = 0; pthread_mutex_unlock(&g_dl_mu);
     }
-    int res = nc == 1 ? cand[0] : -1;
-    for (int c = 0; nc > 1 && c < 2 * nc && res < 0; c++) { ad[0] = g_dlc[cand[c % nc]].a; if (dl_prove(ad, 1, ps, &best)) res = cand[c % nc]; }
-    LOG("[c3dlook] tried %d places: %d kept the turn with their quaternion (the best followed %.0f%%): %s", g_dln, nc, bm * 100, res >= 0 ? "the game's own found" : "none");
-    return res;
+    LOG("[c3dlook] none of %d places turned with the finger (%.2f rev of it; the nearest R2 %.3f, %.1f rad per rev)", n, turn, top, topk); return -1;
 }
-static int64_t g_dl_full;   // the last whole search
-static int dl_find_any(int tries) {   // first where they were, then around it, then all the memory. The index in g_dlc, -1 none
+static int dl_find_any(int tries) {   // around the last place first (0.1 s of reading), then all the memory. The index in g_dlc, -1 none
     int k = -1;
-    if (g_dl_last) {
-        g_dln = 0; if (!g_dlc) g_dlc = calloc(DLN, sizeof *g_dlc); if (!g_dlc) return -1;
-        memset(g_dlc, 0, sizeof *g_dlc); g_dlc[0].a = g_dl_last; peek1(g_dl_last, g_dlc[0].prev, 3); g_dln = 1;
-        if ((k = dl_find()) >= 0) return k;
-        if (dl_search(g_dl_last > (64ull << 20) ? g_dl_last - (64ull << 20) : 1, g_dl_last + (64ull << 20)) && (k = dl_find()) >= 0) return k;
+    if (g_dl_last && !(tries & 1)) {
+        if (dl_search(g_dl_last > (64ull << 20) ? g_dl_last - (64ull << 20) : 1, g_dl_last + (64ull << 20)) && (k = dl_watch(0.12)) >= 0) return k;
+        if (!dl_play()) return -1;
     }
-    // (c3dlook12) near the last place every second (0.1 s of reading); all the memory at once the first time, then every 4 s, later every 10
-    if (!dl_play() || (g_dl_full && tries && mono() - g_dl_full < (tries < 8 ? 4000000000LL : 10000000000LL))) return -1;
-    g_dl_full = mono();
     if (!dl_search(0, ~0ull)) return -1;
-    for (int tr = 0; tr < 3 && k < 0 && dl_play(); tr++) { if (tr) usleep(400000); k = dl_find(); }
-    return k;
+    return dl_watch(0.6);
 }
 static int dcmp(const void *x, const void *y) { double a = *(const double *)x, b = *(const double *)y; return (a > b) - (a < b); }
 static double fmed(const float *v, int n) { double t[9]; for (int i = 0; i < n; i++) t[i] = v[i]; qsort(t, (size_t)n, sizeof *t, dcmp); return t[n / 2]; }

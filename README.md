@@ -40,7 +40,7 @@ If the game seems stuck (a loading screen, a message, after dying), try pressing
 
 - Beta, one tested phone. No performance promises on other devices.
 - No dedicated gamepad layout for vehicles yet (you play on the normal one). Tested up to level 4 only.
-- Direct look (beta) needs a few seconds at the start of a level, after a death or after some scenes to find the view; until then the gyroscope does the aiming. If it misbehaves, turn it off in the CRYSIS tab of the in-game menu.
+- Direct look (beta) needs a few seconds at the start of a level, after a death or after some scenes to find the view; look left and right with your finger, then let go for a moment. Until then the gyroscope does the aiming. If it misbehaves, turn it off in the CRYSIS tab of the in-game menu.
 - A hot phone slows down: in one test on the charger the game ran at about 24 fps, and at 30 again once cool and unplugged.
 - Hint blinking and some touch areas are still being tuned.
 - The game is in English. An Italian text option exists in the code but is off by default.
