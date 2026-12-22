@@ -13,6 +13,7 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 The reason of a failed PORT is the real one (beta06 showed "exit 1"), with what to do when update 1.3.0 is missing.
 Before the first PORT the start page checks the base game, update 1.3.0 and the free space, and says what is missing. During PORT it says how long it takes.
 It refuses another game's file, and shows the screen shapes only once the game is ported.
+The gyroscope: with the view up or down, turning the phone no longer tilts the view and lets it creep back for a few seconds. The aim stays where you leave it.
 The game's hints: the coloured key pictures are as large as the green ones, the crosshair has thicker lines, the cloak's eye has no ring, and the hints with no picture are larger. No new PORT is needed.
 The menus' touch keys are white hexagons, like the game's own look.
 Two new rows in the HUD tab: Game hints (No: a clean screen, the keys still blink; from the next start) and Silent kill button (on the melee key, or by the fire key).

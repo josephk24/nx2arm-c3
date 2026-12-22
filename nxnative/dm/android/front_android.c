@@ -2819,6 +2819,9 @@ static void motion_feed(const ASensorEvent *e, const double acc[3]) {   // a gyr
               double m = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]); if (m > 1e-9) for (int i = 0; i < 4; i++) q[i] /= m; }
             const float up[3] = {0, -1, 0}; float r[3]; tl_acc(up, r); fa[0] = r[0]; fa[1] = r[1]; fa[2] = r[2];
             fg[2] = 0;   // the roll is not the view's
+            // (c3gyroloc3) the left / right turn is about gravity, as the finger's: put on the phone's own y it agreed with the reference only with the view level. Looking up or
+            // down it also tilted the view and moved it up / down, and the host's fusion pulled that back over 2 to 3 seconds: the aim crept after every turn
+            { float t[3]; tl_gyro(fa, fg[0], fg[1], t); fg[0] = t[0]; fg[1] = t[1]; fg[2] = t[2]; }
             if (g_tl_on > 0) {   // the finger's turn on top, as before
                 static int64_t pv; double dt2 = pv && e->timestamp > pv ? (double)(e->timestamp - pv) / 1e9 : 0; if (dt2 > 0.05) dt2 = 0.05; pv = e->timestamp;
                 double wx, wy; tl_take(dt2, &wx, &wy);
