@@ -12,7 +12,7 @@ for by a host, and its NVN graphics are replayed on Vulkan. Porting happens on t
 This repository and its releases contain **no game files and no keys**. You bring your own:
 
 - Your own dump of the game: an `.nsp`, `.nsz` or `.xci` of Crysis 3 Remastered (title ID `0100CD3010AE2000`).
-- **Update 1.3.0 of the game, required.** Put its file in the same folder as the game file. Without it PORT stops with "Port failed".
+- **Update 1.3.0 of the game, required.** Put its file in the same folder as the game file. Without it PORT stops.
 - Your own `prod.keys` and a Switch firmware zip (the app's setup screen asks for both).
 - An Android phone with Vulkan and enough free storage for the game plus the port.
 
@@ -128,8 +128,6 @@ Tap the gear. Changes apply at once, except the rows marked *restart*.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
 - With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.
-- To be fixed in the next beta: after a failed port the **Send log** button can be cut off on some screens (it is the thin line at the very
-  bottom, and it still works), and the start page always says "C3 0.1 beta".
 - Crysis 1 and 2 are not in this build. For Crysis 1 there is a [build pack](build-packs/README.md) for the original nx2Arm.
 
 ## Feedback

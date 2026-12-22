@@ -204,6 +204,11 @@ fun C3Home(
                 // the game
                 Panel(Modifier.weight(1.25f).fillMaxHeight()) {
                     Heading(t("GAME", "GIOCO"))
+                    // the screen's shape (restart-only: here, not in the game's menu)
+                    var aspect by remember(packDir?.absolutePath) { mutableIntStateOf(packDir?.let { d -> C3Aspect.current(d) } ?: 0) }
+                    var aspectBusy by remember { mutableStateOf(false) }
+                    // (c3fail1) this part scrolls when the screen is short; the buttons under it always stay in full view
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     val status = when {
                         running -> t("Porting…", "Port in corso…")
                         failed -> t("Port failed", "Port non riuscito")
@@ -211,10 +216,13 @@ fun C3Home(
                         else -> t("Not ported yet", "Port non ancora fatto")
                     }
                     Text(status, color = if (failed) RED else if (entry != null && !running) OK else TEXT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    // the screen's shape (restart-only: here, not in the game's menu)
-                    var aspect by remember(packDir?.absolutePath) { mutableIntStateOf(packDir?.let { d -> C3Aspect.current(d) } ?: 0) }
-                    var aspectBusy by remember { mutableStateOf(false) }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (failed) {   // (c3fail1) why it stopped, on the page itself: a screenshot is enough to help
+                        val why = remember(port.log, port.phase) { C3PortFailure.of(port.log, port.phase == PortPhase.INTERRUPTED) }
+                        if (why.hint.isNotEmpty()) Text(t(why.hint, why.hintIt), color = TEXT, fontSize = 13.sp)
+                        if (why.line.isNotEmpty()) Text(why.line, color = RED, fontSize = 12.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                        Text(t("Press Send log and attach it to an issue on GitHub.", "Premi Invia log e allegalo a una segnalazione su GitHub."), color = DIM, fontSize = 12.sp)
+                    }
+                    if (!failed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(t("Screen", "Schermo"), color = TEXT, fontSize = 14.sp, modifier = Modifier.width(80.dp))
                         C3Aspect.NAMES.forEachIndexed { i, name ->
                             Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (i == aspect) CYAN else Color.Transparent)
@@ -233,20 +241,28 @@ fun C3Home(
                         }
                     }
                     // the port: one line and the time
-                    if (running || failed) {
+                    if (running) {
                         Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(progress = { if (failed) 1f else port.progress.coerceIn(0f, 1f) },
+                        LinearProgressIndicator(progress = { port.progress.coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            color = if (failed) RED else CYAN, trackColor = LINE)
+                            color = CYAN, trackColor = LINE)
                         Spacer(Modifier.height(4.dp))
                         Row {
-                            Text(if (failed) t("Send the log to Claude to find out why.", "Invia il log a Claude per capire perché.")
-                                 else "${(port.progress * 100).toInt()}%", color = DIM, fontSize = 12.sp)
+                            Text("${(port.progress * 100).toInt()}%", color = DIM, fontSize = 12.sp)
                             Spacer(Modifier.weight(1f))
-                            if (running) Text("%d:%02d".format(secs / 60, secs % 60), color = DIM, fontSize = 12.sp)
+                            Text("%d:%02d".format(secs / 60, secs % 60), color = DIM, fontSize = 12.sp)
                         }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    if (!canPort && !running) {
+                        val why = when {
+                            keys.isBlank() -> t("Choose the keys first.", "Scegli prima le chiavi.")
+                            !src.isFile -> t("Choose the game file first.", "Scegli prima il file del gioco.")
+                            !actions.storageOk() -> t("Allow file access in the settings.", "Concedi l'accesso ai file.")
+                            else -> ""
+                        }
+                        if (why.isNotEmpty()) Text(why, color = DIM, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                    }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (running) BigButton(t("STOP", "FERMA"), RED, true, Modifier.weight(1f)) { actions.onCancelPort() }
                         else BigButton("PORT", CYAN, canPort, Modifier.weight(1f)) {
@@ -264,16 +280,6 @@ fun C3Home(
                             }
                         }
                     }
-                    if (!canPort && !running) {
-                        val why = when {
-                            keys.isBlank() -> t("Choose the keys first.", "Scegli prima le chiavi.")
-                            !src.isFile -> t("Choose the game file first.", "Scegli prima il file del gioco.")
-                            !actions.storageOk() -> t("Allow file access in the settings.", "Concedi l'accesso ai file.")
-                            else -> ""
-                        }
-                        if (why.isNotEmpty()) Text(why, color = DIM, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SmallButton(t("Export saves", "Esporta salvataggi"), entry != null, Modifier.weight(1f)) {
                             entry?.let { e -> exportLauncher.launch(detail.saveRepository.suggestedPackageName(e.titleId, e.label)) }
@@ -286,7 +292,9 @@ fun C3Home(
                         // the manual zip picker is for the maintainer's tester build only; the public build keeps the "Patch available" banner above
                         if (com.nx.android.BuildConfig.WITH_PATCH) SmallButton(t("Apply patch", "Applica patch"), true, Modifier.weight(1f)) { patch("pick") }
                         SmallButton(t("Send log", "Invia log"), true, Modifier.weight(1f)) {
-                            if (failed && port.buildId.isNotEmpty()) actions.onShareBuildLog(port.buildId) else patch("send")
+                            // (c3fail1) the failed port's own log: PortState clears buildId when the port ends, so the newest record is the one to send
+                            val last = port.history.firstOrNull()
+                            if (failed && last != null && last.id.isNotEmpty() && last.logAvailable) actions.onShareBuildLog(last.id) else patch("send")
                         }
                     }
                     if (note.isNotEmpty()) Text(note, color = DIM, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))

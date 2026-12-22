@@ -8,6 +8,12 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta06 - 2026-12-22
+
+When PORT fails, the start page says why, and what to do for the usual causes (update 1.3.0 missing, no free space, the app closed by Android).
+Send log after a failed port sends that port's log: before, it found nothing to send. The button is always in full view, on small screens too.
+The start page shows the real version. The game itself is unchanged.
+
 ## v0.4.1-beta05 - 2026-12-22
 
 The start page tells you when a newer version is out (until now the notice was only behind Advanced).

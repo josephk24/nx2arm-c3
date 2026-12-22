@@ -166,9 +166,6 @@ jobs:
           fi
           cp android/app/build/outputs/apk/release/app-release.apk "android/app/build/outputs/apk/release/${{ steps.apk.outputs.name }}"
           gh release upload "${{ github.ref_name }}" "android/app/build/outputs/apk/release/${{ steps.apk.outputs.name }}" --clobber
-          # the profiles package goes with it: a player imports it into their own folder (the app's environment check)
-          for zip in packaging/android-apk/.cache/profiles/*.zip; do
-            [ -f "$zip" ] && gh release upload "${{ github.ref_name }}" "$zip" --clobber
-          done
+          # nx2arm-c3: the profiles package stays this run's artifact; on the release players took it for a part of the game
         env:
           GH_TOKEN: ${{ github.token }}
