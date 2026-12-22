@@ -2220,7 +2220,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
             int ac = (sz > 0 ? cl : 0) + rs > 0 ? ov_c3_ammo_col(nm) : -1;   // (c3colpi1) no arrows left: no colour round the crosshair
             if (ac >= 0) {   // the bow: the arrow's kind as a ring round the crosshair
                 static int rg = -1; if (rg < 0) { const char *e = getenv("DM_C3_HUD_RING"); rg = !(e && !atoi(e)); }
-                if (rg) { float R = H * 0.05f, d = H * 0.0030f; for (int k = 0; k < 56; k++) { float an = (float)k * 6.2831853f / 56.f; if (sinf(an) < -0.0001f) continue;   /* (c3mezzo1) a half circle: the lower half, round the crosshair (was two short side arcs) */ float rx = W * 0.5f + R * cosf(an), ry = H * 0.5f + R * sinf(an); ov_c3_glow(cb, ac, rx - d, ry - d, rx + d, ry + d, 0.75f, d * 0.9f); } }
+                if (rg) { float R = H * 0.05f, d = H * 0.0030f; for (int k = 0; k < 56; k++) { float an = (float)k * 6.2831853f / 56.f; if (fabsf(remainderf(an, 3.14159265f)) > 0.70f) continue;   /* (c3archi1) two short arcs, left and right of the crosshair (c3mezzo1 had the lower half circle) */ float rx = W * 0.5f + R * cosf(an), ry = H * 0.5f + R * sinf(an); ov_c3_glow(cb, ac, rx - d, ry - d, rx + d, ry + d, 0.75f, d * 0.9f); } }
             }
         }
     }

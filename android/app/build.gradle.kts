@@ -82,8 +82,8 @@ android {
         targetSdk = 28
         // The version the release's tag carries, without the "v": v0.3.0-alpha02 -> 0.3.0-alpha02. The update
         // check compares the two, so the app can tell which release is newer than the one running.
-        versionCode = 30
-        versionName = "0.4.1-beta04"
+        versionCode = 31
+        versionName = "0.4.1-beta05"
         ndk { abiFilters += listOf("arm64-v8a") }
         // nx2arm-c3 (c3patchapp1): C3 Patch (the NxBridge page, for the maintainer) has its own launcher icon only in a build made with -PwithPatch (build_apk.sh --with-patch);
         // the public APK has no such icon (it still opens a patch zip shared to it)

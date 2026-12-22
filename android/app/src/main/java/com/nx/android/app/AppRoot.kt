@@ -260,12 +260,17 @@ fun AppRoot(
                             buildLogId.isNotEmpty() || envCheckOpen || ossNotice
                     // nx2arm-c3: the one start page; nx2Arm's own pages only behind its gear's "Advanced"
                     var classic by rememberSaveable { mutableStateOf(false) }
-                    if (!classic) C3Home(
+                    if (!classic) {
+                    C3Home(
                         prefs = prefs, port = port, library = library, drivers = drivers,
                         envReady = environmentSetup.ready, actions = actions,
                         onRequest = { pickerReq = it }, onDrivers = { driversOpen = true },
                         onAdvanced = { classic = true },
-                    ) else {
+                    )
+                    // nx2arm-c3 (c3upd2): the new version's notice on our start page too (it was only on nx2Arm's own pages)
+                    val c3Update: UpdateViewModel = hiltViewModel()
+                    UpdatePopup(c3Update)
+                    } else {
                     BackHandler(enabled = !outerOverlayOpen) { classic = false }
                     MainScreen(
                         prefs,

@@ -23,7 +23,7 @@ This repository and its releases contain **no game files and no keys**. You brin
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
 
 Updating the app later: the app checks this repository's latest release and tells you when a newer one exists.
-A new APK installs over the old one. Updating in place while keeping the port was not tested yet: export your saves first.
+A new APK installs over the old one. Updating in place kept the port, the saves and the settings on the test phone; export your saves first all the same.
 
 ## Screenshot
 
@@ -36,7 +36,7 @@ Taken on the test phone with beta04.
 - A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
 - Two icon styles, colour and green, and several looks for the health and energy bars at the top.
 - A pad editor for the game pad and for the menu pads.
-- Helpers for touch: automatic armour, aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
+- Helpers for touch: automatic armour, aim locked with a tap (optional), slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
 - Saves export and import.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
@@ -44,7 +44,7 @@ Taken on the test phone with beta04.
 ## Playing with the touch gamepad
 
 - **Gear, top centre**: opens the menu. The **+** (pause) and the **suit menu** are in its row.
-- **Aim**: a tap turns it on, another tap turns it off. Prefer holding? Turn off *Aim: lock with a tap*.
+- **Aim**: hold the aim key. Prefer a tap on, a tap off? Turn on *Aim: lock with a tap* in the CRYSIS tab.
 - **Fire with the bow**: hold to draw, let go to shoot. To put the arrow back, press the melee key while it is drawn.
 - **Hand**: appears near the fire key when there is something to use, pick up or grab.
 - **Silent kill**: cloaked and behind an enemy, the melee key blinks: press it.
@@ -92,7 +92,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*.
 |---|---|---|
 | Use button | The hand appears only when needed, or is always there | Pop-up |
 | Automatic armour | Turns the armour on when you are hit | On |
-| Aim: lock with a tap | On: tap to aim. Off: hold to aim | On |
+| Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
 | Bow: aim off after the shot | Leaves the aim by itself after an arrow | On |
 | Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | 5x |
 | Outline on the pressed button | A cyan outline on the key you press | On |
