@@ -127,7 +127,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
 - With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.
-- Crysis 1 and 2 are not in this build.
+- Crysis 1 and 2 are not in this build. For Crysis 1 there is a [build pack](build-packs/README.md) for the original nx2Arm.
 
 ## Feedback
 
