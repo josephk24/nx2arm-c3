@@ -25,19 +25,11 @@ This repository and its releases contain **no game files and no keys**. You brin
 Updating the app later: the app checks this repository's latest release and tells you when a newer one exists.
 A new APK installs over the old one. Updating in place while keeping the port was not tested yet: export your saves first.
 
-## Screenshots
+## Screenshot
 
-Taken on the test phone; a few icons have changed since.
+Taken on the test phone with beta04.
 
-![The touch gamepad with the colour icons, the top HUD set to Tab](docs/c3/img/icons-colour.jpg)
-
-The top HUD set to Arcs (health and energy):
-
-![Top HUD, Arcs](docs/c3/img/hud-arcs.jpg)
-
-The pad editor:
-
-![Pad editor](docs/c3/img/pad-editor.jpg)
+![Crysis 3 Remastered with the touch gamepad, colour icons, top HUD set to Tab](docs/c3/img/gameplay.jpg)
 
 ## What is in this fork
 
