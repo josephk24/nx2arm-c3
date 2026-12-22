@@ -11,15 +11,16 @@ for by a host, and its NVN graphics are replayed on Vulkan. Porting happens on t
 
 This repository and its releases contain **no game files and no keys**. You bring your own:
 
-- Your own dump of the game: an `.nsp`, `.nsz` or `.xci` of Crysis 3 Remastered (title ID `0100CD3010AE2000`).
-- **Update 1.3.0 of the game, required.** Put its file in the same folder as the game file. Without it PORT stops.
-- Your own `prod.keys` and a Switch firmware zip (the app's setup screen asks for both).
-- An Android phone with Vulkan and enough free storage for the game plus the port.
+- **Two game files, from your own copy, in the same folder** (`.nsp`, `.nsz` or `.xci`):
+  1. the base game, Crysis 3 Remastered, with `[0100CD3010AE2000]` in its name: this is the one to choose in the app;
+  2. **update 1.3.0, required**, with `[0100CD3010AE2800]` in its name. Without it PORT stops.
+- Your own `prod.keys`. A Switch firmware zip is optional.
+- An Android phone with Vulkan and enough free storage: about 12 GB with `.nsp` files, about 23 GB with `.nsz` (they are unpacked first).
 
 ## Install and play
 
 1. Download `Crysis3-C3-<version>.apk` from the [latest release](../../releases/latest) and install it.
-2. In the app, pick `prod.keys`, the game file and the firmware. Wait for the one-time environment setup.
+2. In the app, pick `prod.keys`, the base game file and the firmware (optional). Wait for the one-time environment setup.
 3. Press **PORT**. It builds the game on the device, which takes a while.
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
 
