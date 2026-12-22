@@ -8,6 +8,18 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta04 - 2026-12-22
+
+Direct look (beta): the crash while it looks for the view is fixed (it could write over memory the game had already given back). It is found with the finger moving
+too, sooner after a death or a scene, with fewer stutters. It still starts off on a new port: turn it on in the CRYSIS tab.
+The single jump / crouch key: a swipe up jumps at once, a swipe down crouches, and its drawing is the arrows alone, on the key and in the game's hints. The crouch key and
+its hint are two red chevrons down. Quick taps are never lost, and the touch areas follow the drawings more closely.
+Tap to aim: the aim stays on through a reload, and aiming wins over running.
+The opening film can be skipped the first time too (the film key). The game's yes / no questions during play show only the keys they ask for.
+The game's hints are smaller, their icons no longer blink in jerks and match the keys in both icon styles; the cloak eye, the fire key and the explosives are redrawn.
+The fire key's ring is empty when no arrows are left, and lights round when pressed. A new port starts with the pad layout of the latest play tests.
+The log a player sends no longer holds our own notes on every touch (`DM_LOG_ALL=1` brings them back).
+
 ## v0.4.1-beta03 - 2026-12-21
 
 Direct look (beta) starts off on a new port (a rare crash while it looks for the view): turn it on in the CRYSIS tab.

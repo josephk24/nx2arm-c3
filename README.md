@@ -40,11 +40,9 @@ If the game seems stuck (a loading screen, a message, after dying), try pressing
 
 - Beta, one tested phone. No performance promises on other devices.
 - No dedicated gamepad layout for vehicles yet (you play on the normal one). Tested up to level 4 only.
-- Direct look (beta) may stop following the finger in some places, and in rare cases the game crashes while it looks for the view: turn it off in the CRYSIS tab of the in-game menu.
-- The aim lock (tap to lock) can release by itself when a reload finishes.
-- With jump and crouch as separate keys, the crouch key reacts like a swipe instead of a plain press.
+- Direct look (beta) needs a few seconds at the start of a level, after a death or after some scenes to find the view; until then the gyroscope does the aiming. If it misbehaves, turn it off in the CRYSIS tab of the in-game menu.
+- A hot phone slows down: in one test on the charger the game ran at about 24 fps, and at 30 again once cool and unplugged.
 - Hint blinking and some touch areas are still being tuned.
-- The intro/story videos play as in the original game; skipping them is not implemented.
 - The game is in English. An Italian text option exists in the code but is off by default.
 - Crysis 1 and 2 are not in this build.
 
