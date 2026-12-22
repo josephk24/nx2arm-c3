@@ -9,16 +9,27 @@ object C3PortFailure {
     data class Reason(val hint: String, val hintIt: String, val line: String)
 
     private const val RED = "[RED]"
+    private val EXIT = Regex("exit -?\\d+")
+    private val TITLE = Regex("0100[0-9A-Fa-f]{12}")
+
+    /** Another game's file, told by the title ID in its name; a name without one is let through (the porter reads the file) */
+    fun otherGame(fileName: String): Boolean = TITLE.find(fileName)?.value?.let { !it.startsWith("0100CD3010AE", ignoreCase = true) } ?: false
 
     fun of(log: List<String>, interrupted: Boolean): Reason {
         if (interrupted) return Reason("Android closed the app during the port. Keep it open, close the other apps and press PORT again.",
             "Android ha chiuso l'app durante il port. Tienila aperta, chiudi le altre app e premi di nuovo PORT.", "")
-        val line = log.lastOrNull { it.contains(RED) }?.substringAfter(RED)?.trim().orEmpty()
+        // the app adds its own "[RED] exit 1" after the porter's words, and every port of this game starts with the
+        // provisional profile's warning: neither is the reason
+        val line = log.map { it.substringAfter(RED, "").trim() }
+            .lastOrNull { it.isNotEmpty() && !EXIT.matches(it) && !it.startsWith("provisional game profile") }.orEmpty()
         val low = line.lowercase()
         val (en, itText) = when {
-            "provisional profile registers" in low || "build id" in low ->
-                "This game version is not supported. You need update 1.3.0: put its file in the same folder as the game file." to
-                    "Questa versione del gioco non va bene. Serve l'aggiornamento 1.3.0: metti il file nella stessa cartella del gioco."
+            "killed by signal" in low ->
+                "Android closed the port: not enough memory. Close the other apps and press PORT again." to
+                    "Android ha chiuso il port: memoria insufficiente. Chiudi le altre app e premi di nuovo PORT."
+            "no nsp for update" in low || "provisional profile registers" in low ->
+                "Update 1.3.0 of the game was not found. Put its file (the one with [0100CD3010AE2800] in its name) in the same folder as the game file and press PORT again." to
+                    "Manca l'aggiornamento 1.3.0 del gioco. Metti il suo file (quello con [0100CD3010AE2800] nel nome) nella stessa cartella del gioco e premi di nuovo PORT."
             "disk space" in low || "gb free" in low || "no space left" in low ->
                 "Not enough free space on the phone." to "Spazio libero insufficiente sul telefono."
             line.isEmpty() ->
@@ -27,6 +38,6 @@ object C3PortFailure {
             else -> "" to ""
         }
         // no [RED] line: the last thing the port said (the app's own closing line comes after it)
-        return Reason(en, itText, line.ifEmpty { log.dropLast(1).lastOrNull { it.isNotBlank() }?.trim().orEmpty() })
+        return Reason(en, itText, line.ifEmpty { log.dropLast(1).lastOrNull { it.isNotBlank() && !it.contains(RED) }?.trim().orEmpty() })
     }
 }

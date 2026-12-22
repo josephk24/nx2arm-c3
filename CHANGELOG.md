@@ -8,6 +8,11 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta07 - 2026-12-22
+
+The reason of a failed PORT is the real one (beta06 showed "exit 1"), with what to do when update 1.3.0 is missing.
+The start page asks for the base game and update 1.3.0 before the first PORT, refuses another game's file, and shows the screen shapes only once the game is ported.
+
 ## v0.4.1-beta06 - 2026-12-22
 
 When PORT fails, the start page says why, and what to do for the usual causes (update 1.3.0 missing, no free space, the app closed by Android).

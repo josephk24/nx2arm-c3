@@ -142,7 +142,8 @@ fun C3Home(
 
     val running = port.running
     val failed = port.phase == PortPhase.FAILED || port.phase == PortPhase.INTERRUPTED
-    val canPort = envReady && actions.storageOk() && keys.isNotBlank() && src.isFile && !running
+    val otherGame = src.isFile && C3PortFailure.otherGame(src.name)   // (c3fail2) Crysis 1's file was ported here by mistake
+    val canPort = envReady && actions.storageOk() && keys.isNotBlank() && src.isFile && !otherGame && !running
     val secs = elapsedSecs(if (running) port.startedAt else 0L)
 
     val dens = LocalDensity.current
@@ -222,7 +223,8 @@ fun C3Home(
                         if (why.line.isNotEmpty()) Text(why.line, color = RED, fontSize = 12.sp, maxLines = 5, overflow = TextOverflow.Ellipsis)
                         Text(t("Press Send log and attach it to an issue on GitHub.", "Premi Invia log e allegalo a una segnalazione su GitHub."), color = DIM, fontSize = 12.sp)
                     }
-                    if (!failed) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // (c3fail2) the screen's shape works on a ported game only: shown when there is one
+                    if (!failed && entry != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(t("Screen", "Schermo"), color = TEXT, fontSize = 14.sp, modifier = Modifier.width(80.dp))
                         C3Aspect.NAMES.forEachIndexed { i, name ->
                             Box(Modifier.clip(RoundedCornerShape(8.dp)).background(if (i == aspect) CYAN else Color.Transparent)
@@ -253,10 +255,12 @@ fun C3Home(
                             Text("%d:%02d".format(secs / 60, secs % 60), color = DIM, fontSize = 12.sp)
                         }
                     }
+                    if (entry == null && !running && !failed) Text(t("You need the base game and update 1.3.0, both files in the same folder.", "Servono il gioco base e l'aggiornamento 1.3.0, tutti e due i file nella stessa cartella."), color = DIM, fontSize = 12.sp)
                     if (!canPort && !running) {
                         val why = when {
                             keys.isBlank() -> t("Choose the keys first.", "Scegli prima le chiavi.")
                             !src.isFile -> t("Choose the game file first.", "Scegli prima il file del gioco.")
+                            otherGame -> t("This is another game's file: choose Crysis 3 Remastered.", "Questo è il file di un altro gioco: scegli Crysis 3 Remastered.")
                             !actions.storageOk() -> t("Allow file access in the settings.", "Concedi l'accesso ai file.")
                             else -> ""
                         }
