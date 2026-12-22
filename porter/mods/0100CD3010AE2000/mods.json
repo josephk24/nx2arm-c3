@@ -51,6 +51,37 @@
   "dy": -6400
  },
  {
+  "op": "gfx_move",
+  "src_pak": "c3/libs.pak",
+  "src_entry": "Libs/UI/2D_Interactive.gfx",
+  "pak": "patch/patch4.pak",
+  "entries": [
+   "Libs/UI/2D_Interactive.gfx"
+  ],
+  "depths": [
+   1
+  ],
+  "scale": 0.7,
+  "every_run": true,
+  "note": "the written hints (Press / Hold ... to ...) at 70%: at full size the long ones reached under the touch keys"
+ },
+ {
+  "op": "pak_text",
+  "src_pak": "c3/libs.pak",
+  "entry": "Libs/UI/config/navigation_singleplayer.xml",
+  "pak": "patch/patch4.pak",
+  "sub": [
+   [
+    "<ReplayMissionButton ([^>]*?) restrict=\"\\w+\"",
+    "<AssetButton \\1"
+   ]
+  ],
+  "count": 6,
+  "if_file": "all_missions.txt",
+  "backup_save": "before-all-missions",
+  "note": "Replay mission offers every mission, finished or not: for testing, only on a phone that has all_missions.txt here"
+ },
+ {
   "op": "carry",
   "pak": "patch/patch4.pak"
  },

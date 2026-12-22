@@ -15,7 +15,21 @@
 double dm_log_elapsed(void);   // defined in dm/host/main.c
 // One line at a time: LOG is called from guest threads and from the replay/present threads at once, and two stdio calls per line let another
 // thread's text land in the middle of this one. flockfile keeps it whole without formatting into a buffer (a guest thread's stack can be 8 KB)
-#define LOG(...) do { flockfile(stderr); fprintf(stderr, "[dm] %9.3fs ", dm_log_elapsed()); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); funlockfile(stderr); } while (0)
+// nx2arm-c3 (c3log1): the lines of our own work on the Crysis 3 touch gamepad (which key was touched, which prompt asked for what) stay out of a player's log;
+// DM_LOG_ALL=1 writes them. The arguments are worked out either way: some of them count.
+static inline __attribute__((unused)) int dm_log_skip(const char *f) {
+    static const char *const T[] = {"[c3amw]", "[c3lamp]", "[c3hint]", "[c3ctx]", "[c3hs]", "[tlook]", "[c3miss]", "[c3icon]", "[c3aa]", "[c3tapmin]", "[c3unico]", "[c3item]", "[c3act]",
+        "[c3slow]", "[c3bow]", "[c3zl]", "[c3wm]", "[c3wheel]", "[c3wpn]"};
+    if (!strncmp(f, "[vk] ", 5)) f += 5;
+    if (f[0] != '[' || (f[1] != 'c' && f[1] != 't')) return 0;
+    static int all = -1; if (all < 0) { const char *e = getenv("DM_LOG_ALL"); all = e && atoi(e) > 0; }
+    if (!all) for (unsigned i = 0; i < sizeof T / sizeof *T; i++) if (!strncmp(f, T[i], strlen(T[i]))) return 1;
+    return 0;
+}
+static inline __attribute__((unused)) void dm_log_drop(const char *f, ...) { (void)f; }
+#define DM_LOG_FMT(f, ...) f
+#define LOG(...) do { if (dm_log_skip(DM_LOG_FMT(__VA_ARGS__, 0))) dm_log_drop(__VA_ARGS__); \
+    else { flockfile(stderr); fprintf(stderr, "[dm] %9.3fs ", dm_log_elapsed()); fprintf(stderr, __VA_ARGS__); fputc('\n', stderr); funlockfile(stderr); } } while (0)
 #define die(...) do { LOG("FATAL " __VA_ARGS__); abort(); } while (0)
 
 // Object-format differences for inline assembly and registration tables (Android port: ELF instead of Mach-O).

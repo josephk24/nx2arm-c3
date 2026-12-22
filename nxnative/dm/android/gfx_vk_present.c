@@ -582,7 +582,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_CAP, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -640,7 +640,7 @@ static uint32_t ov_layout_sprites(uint32_t w, uint32_t h) {   // places the spri
     for (int i = 0; i < OV_N; i++) { ov_box(&OV_CTLS[i], (float)w, (float)h, b); if (OV_CTLS[i].kind == OV_BUTTON && ov_round(&OV_CTLS[i]) && b[2] > disc) disc = b[2]; }
     for (int i = 0; i < SP_N; i++) {
         const ov_ctl *c = i < OV_N ? &OV_CTLS[i] : NULL; float hw = 0, hh = 0;
-        if (!c) hw = hh = i == SP_DISC || i == SP_GDISC || i == SP_RING || i == SP_KEY || i == SP_RDISC || i == SP_GLOW || i == SP_RY || i == SP_RV || i == SP_RG ? disc : 6;
+        if (!c) hw = hh = i == SP_DISC || i == SP_GDISC || i == SP_RING || i == SP_KEY || i == SP_RDISC || i == SP_GLOW || i == SP_RY || i == SP_RV || i == SP_RG || (i >= SP_EYE && i <= SP_GLOWR) ? disc : 6;
         else { ov_box(c, (float)w, (float)h, b);
             if (c->kind == OV_STICK_L || c->kind == OV_STICK_R) hw = hh = b[2] * OV_KNOB;
             else if (c->kind == OV_MENU || (c->kind == OV_BUTTON && !ov_round(c))) { hw = b[2]; hh = b[3]; } }   // a wider button's glow is its own shape
@@ -705,6 +705,50 @@ static void cv_ring(const ov_canvas *cv, float cx, float cy, float r, float t, c
     for (int y = (int)(cy - r) - 1; y <= (int)(cy + r) + 1; y++) for (int x = (int)(cx - r) - 1; x <= (int)(cx + r) + 1; x++) {
         float d = sqrtf((x + 0.5f - cx) * (x + 0.5f - cx) + (y + 0.5f - cy) * (y + 0.5f - cy));
         cv_blend(cv, x, y, c, fminf(0.5f - (d - r), 0.5f + (d - (r - t))));
+    }
+}
+static void cv_eye(const ov_canvas *cv, float cx, float cy, float r, const uint8_t c[4]) {   // (c3occhio3) the cloak's key: a crossed eye in a ring, smooth (it was made of square blocks)
+    float a = r * 0.66f, b = r * 0.37f, R = (a * a + b * b) / (2 * b), k = R - b, t = r * 0.029f;   // the lids: two arcs of radius R meeting at +-a; t half their stroke
+    float ir = r * 0.170f, bx = r * 0.48f, bt = r * 0.031f, gap = r * 0.060f;   // the iris; the bar's half length on each axis, its half stroke, the clear strip beside it
+    for (int y = (int)(cy - r) - 1; y <= (int)(cy + r) + 1; y++) for (int x = (int)(cx - r) - 1; x <= (int)(cx + r) + 1; x++) {
+        float px = x + 0.5f - cx, py = y + 0.5f - cy, ax = fabsf(px), ay = fabsf(py), l = sqrtf(px * px + py * py);
+        float ring = fabsf(l - r * 0.950f) - r * 0.024f;
+        float lid = (ax - a) * k > ay * a ? sqrtf((ax - a) * (ax - a) + ay * ay) : fabsf(sqrtf(ax * ax + (ay + k) * (ay + k)) - R); lid -= t;
+        float iris = l - ir;
+        float u = (px - py) * 0.70710678f, v = fabsf((px + py) * 0.70710678f), m = fmaxf(fabsf(u) - bx * 1.41421356f, 0), bar = sqrtf(m * m + v * v) - bt;
+        float eye = fmaxf(fminf(lid, iris), gap - bar), d = fminf(ring, fminf(eye, bar));
+        cv_blend(cv, x, y, c, 0.5f - d);
+    }
+}
+// (c3lisce1) the fire's ring and bullet, the swipe's chevrons, the explosives' key: smooth, as the eye (they were made of square blocks). Everything in units of r
+static float cv_seg(float px, float py, float ax, float ay, float bx, float by) {   // the distance from a segment
+    float vx = bx - ax, vy = by - ay, wx = px - ax, wy = py - ay, k = (wx * vx + wy * vy) / (vx * vx + vy * vy); k = k < 0 ? 0 : k > 1 ? 1 : k;
+    return sqrtf((wx - k * vx) * (wx - k * vx) + (wy - k * vy) * (wy - k * vy));
+}
+static float cv_rbox(float px, float py, float hx, float hy, float rad) {   // from a rounded box round 0, 0 (negative inside)
+    float qx = fabsf(px) - hx + rad, qy = fabsf(py) - hy + rad;
+    return sqrtf(fmaxf(qx, 0) * fmaxf(qx, 0) + fmaxf(qy, 0) * fmaxf(qy, 0)) + fminf(fmaxf(qx, qy), 0) - rad;
+}
+enum { CVS_FRING, CVS_BULLET, CVS_CHEVL, CVS_CHEVR, CVS_XP };
+static void cv_shape(const ov_canvas *cv, float cx, float cy, float r, int what, const uint8_t c[4], const uint8_t c2[4]) {
+    static const uint8_t grey[4] = {120, 140, 160, 255};
+    for (int y = (int)(cy - r) - 1; y <= (int)(cy + r) + 1; y++) for (int x = (int)(cx - r) - 1; x <= (int)(cx + r) + 1; x++) {
+        float px = (x + 0.5f - cx) / r, py = (y + 0.5f - cy) / r, d;
+        if (what == CVS_FRING) d = fabsf(sqrtf(px * px + py * py) - 0.96f) - 0.027f;
+        else if (what == CVS_BULLET) {   // the case, a clear line, the pointed tip (two arcs meeting at the top)
+            float body = cv_rbox(px, py - 0.19f, 0.135f, 0.23f, 0.025f), ax = fabsf(px), ty = py + 0.09f;
+            float tip = fmaxf(sqrtf((ax + 0.355f) * (ax + 0.355f) + ty * ty) - 0.49f, ty); d = fminf(body, tip);
+        } else if (what == CVS_CHEVL || what == CVS_CHEVR) { float qx = what == CVS_CHEVL ? px : -px; d = cv_seg(qx, fabsf(py), -0.42f, 0, 0.42f, 0.84f) - 0.085f; }
+        else {   // the explosives: a rocket launcher (c) top left, the detonator (c2) bottom right, a thin line between
+            float tube = cv_seg(px, py, -0.62f, -0.10f, -0.10f, -0.62f) - 0.105f, ring = fminf(cv_seg(px, py, -0.72f, -0.16f, -0.56f, 0.0f), cv_seg(px, py, -0.16f, -0.72f, 0.0f, -0.56f)) - 0.040f;
+            float grip = fminf(cv_seg(px, py, -0.36f, -0.24f, -0.24f, -0.10f), cv_seg(px, py, -0.20f, -0.40f, -0.10f, -0.30f)) - 0.042f, sight = cv_seg(px, py, -0.42f, -0.46f, -0.50f, -0.54f) - 0.040f;
+            float jaw = fminf(fminf(tube, ring), fminf(grip, sight));
+            float box = fabsf(cv_rbox(px - 0.36f, py - 0.42f, 0.23f, 0.25f, 0.06f)) - 0.040f, btn = sqrtf((px - 0.36f) * (px - 0.36f) + (py - 0.44f) * (py - 0.44f)) - 0.085f;
+            float ant = fminf(cv_seg(px, py, 0.50f, 0.15f, 0.50f, -0.04f) - 0.036f, sqrtf((px - 0.50f) * (px - 0.50f) + (py + 0.08f) * (py + 0.08f)) - 0.060f), det = fminf(fminf(box, btn), ant);
+            float line = cv_seg(px, py, -0.62f, 0.62f, 0.62f, -0.62f) - 0.014f;
+            cv_blend(cv, x, y, grey, (0.5f - line * r) > 1 ? 0.6f : (0.5f - line * r) * 0.6f); cv_blend(cv, x, y, c, 0.5f - jaw * r); cv_blend(cv, x, y, c2, 0.5f - det * r); continue;
+        }
+        cv_blend(cv, x, y, c, 0.5f - d * r);
     }
 }
 static float cv_text_w(const char *s, int scale) { return (float)(pf_width(dm_overlay_font(), s) * scale); }
@@ -800,7 +844,7 @@ static const char *ovm_label(int it) {
     case OVM_LANG: return TR("Language", "语言");
     case OVM_HAPT: return TR("Touch feedback", "触感反馈");
     case OVM_C3_AA: return TR("Automatic armour", "自动护甲");
-    case OVM_C3_ZL: return TR("Aim: lock with a tap", "瞄准：点按锁定");
+    case OVM_C3_ZL: return TR("Aim: lock with a tap (beta)", "瞄准：点按锁定");
     case OVM_C3_BOW: return TR("Bow: aim off after the shot", "弓：射击后取消瞄准");
     case OVM_C3_SLOW: return TR("Slow motion in the weapon menu", "武器菜单慢动作");
     case OVM_C3_SWIPE: return TR("Action swipe", "动作滑动");
@@ -866,7 +910,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_CLOAKST) return v == 1 ? TR("Circle", "圆圈") : v == 2 ? TR("Classic", "经典") : TR("Eye", "眼睛");   // (c3menu2)
     if (it == OVM_C3_HUDO) return v ? TR("Yes", "是") : TR("No", "否");   // (c3hudo1)
     if (it == OVM_C3_ICO) return v == 1 ? TR("Green", "绿色") : TR("Colour", "彩色");   // (c3styles1)
-    if (it == OVM_C3_JCS) return v == 1 ? TR("OFF", "关") : v == 2 ? TR("Tap/swipe", "点按/滑动") : TR("Arrows", "箭头");   // (c3jcs1 / c3jcs2) arrows, off (two keys), the old TAP / SWIPE look
+    if (it == OVM_C3_JCS) return v == 1 ? TR("OFF", "关") : v == 2 ? TR("Swipe", "滑动") : TR("Arrows", "箭头");   // (c3jcs1 / c3jcs2) arrows, off (two keys), one key, swiped up or down
     if (it == OVM_C3_ACT) return v ? TR("No", "否") : TR("Yes", "是");   // (c3beta1) the Actions row: the cross, off or on   // (c3menu1)
     if (it == OVM_C3_HSTYLE) return v == 1 ? TR("Bars", "条") : v == 2 ? TR("Bars + health (beta)", "条 + 生命 (beta)") : v == 3 ? TR("Arcs (beta)", "弧形 (beta)") : v == 4 ? TR("Off", "关") : TR("Tab", "标签");   // (c3menu3)
     if (it == OVM_C3_TABST) return v ? TR("Gear", "齿轮") : TR("Tab", "标签");   // (c3tab2: the tab is empty now)
@@ -1135,14 +1179,19 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
         if (i == SP_DISC) cv_disc(&strip, x, y, r, C_WHITE);
         else if (i == SP_GDISC) { static const uint8_t g[4] = {60, 230, 90, 255}; cv_disc(&strip, x, y, r, g); }
         else if (i == SP_RING) cv_ring(&strip, x, y, r, fmaxf(2, r * 0.11f), C_WHITE);
+        else if (i == SP_CAP) { static const uint8_t ca[4] = {38, 48, 50, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, ca); }   // (c3fondo1) the theme keys' ground
+        else if (i == SP_EYE) cv_eye(&strip, x, y, r, C_WHITE);
+        else if (i >= SP_FRING && i <= SP_CHEVR) cv_shape(&strip, x, y, r, i - SP_FRING, C_WHITE, C_WHITE);
+        else if (i == SP_XPC || i == SP_XPG) { static const uint8_t am[4] = {255, 210, 40, 255}, re[4] = {240, 70, 60, 255}, mi[4] = {135, 210, 185, 255}; cv_shape(&strip, x, y, r, CVS_XP, i == SP_XPC ? am : mi, i == SP_XPC ? re : mi); }
         else if (i == SP_RY || i == SP_RV || i == SP_RG) { static const uint8_t c3[3][4] = {{255, 190, 40, 255}, {190, 110, 255, 255}, {60, 220, 120, 255}}; cv_ring(&strip, x, y, r, fmaxf(2, r * 0.09f), c3[i - SP_RY]); }   // nx2arm-c3
         else if (i == SP_KEY) { static const uint8_t d[4] = {28, 34, 42, 105}, e[4] = {230, 235, 240, 200}; cv_disc(&strip, x, y, r, d); cv_ring(&strip, x, y, r, fmaxf(2, r * 0.07f), e); }   // nx2arm-c3: a plain key (a lighter fill, as the theme keys)
         else if (i == SP_RDISC) { static const uint8_t rd[4] = {235, 40, 40, 255}; cv_disc(&strip, x, y, r, rd); }
-        else if (i == SP_GLOW) {   // nx2arm-c3: a cyan outline with a soft fade outward (a rounded square, edge at 0.78 of the half width): the pressed key's outline
+        else if (i == SP_GLOW || i == SP_GLOWR) {   // nx2arm-c3: a cyan outline with a soft fade outward (a rounded square, edge at 0.78 of the half width): the pressed key's outline
             static const uint8_t cy[4] = {0, 225, 255, 255}; float h = r * 0.74f, rad = r * 0.26f, t = fmaxf(1.0f, r * 0.03f), fade = r * 0.24f;   // (thin edge, a long soft fade outward)
             for (int py = (int)(y - r) - 2; py <= (int)(y + r) + 2; py++) for (int pxx = (int)(x - r) - 2; pxx <= (int)(x + r) + 2; pxx++) {
                 float qx = fabsf(pxx + 0.5f - x) - (h - rad), qy = fabsf(py + 0.5f - y) - (h - rad);
                 float d = sqrtf(fmaxf(qx, 0) * fmaxf(qx, 0) + fmaxf(qy, 0) * fmaxf(qy, 0)) + fminf(fmaxf(qx, qy), 0) - rad;   // distance from the rounded square's edge
+                if (i == SP_GLOWR) d = sqrtf((pxx + 0.5f - x) * (pxx + 0.5f - x) + (py + 0.5f - y) * (py + 0.5f - y)) - h;   // (c3tondo1) the round one, for the keys whose pressed picture is a circle
                 float a = d < -t ? 0 : d <= 0 ? 0.85f : 0.85f * fmaxf(0, 1 - d / fade); a = a * a * a;
                 if (a > 0.01f) cv_blend(&strip, pxx, py, cy, a);
             }
@@ -1282,6 +1331,8 @@ static void ov_fps_graph(VkCommandBuffer cb, float x0, float x1, float y0, float
     float t = fmaxf(1, gh * 0.025f), ly = y1 - gh / 3;   // (the target at a third of the height: the tallest bar is 3 x the target)
     ov_fps_blk(cb, SP_GREY, x0, ly - t / 2, x1, ly + t / 2, 0.85f);
 }
+int dm_c3_dlook_state(void) __attribute__((weak));   // (c3lookrow1) c3_cam.c
+int dm_is_c3(void);
 static void ov_fps(VkCommandBuffer cb, int64_t now) {   // one value a row: FPS, then the chip's and the battery's temperature where the device gives them, the driver
     static uint64_t n0, displayed0;
     static int64_t t0;
@@ -1320,6 +1371,10 @@ static void ov_fps(VkCommandBuffer cb, int64_t now) {   // one value a row: FPS,
     if ((want & FPSO_SOC) && soc > -100 && soc < 1000) { hot[nr] = soc >= 80; snprintf(rows[nr++], 32, "SOC %dC", soc); }
     if ((want & FPSO_BAT) && bat > -100 && bat < 1000) { hot[nr] = bat >= 45; snprintf(rows[nr++], 32, "BAT %dC", bat); }
     if ((want & FPSO_BAT) && dm_counter_watts() >= 0) { int w100 = dm_counter_watts(); hot[nr] = w100 >= 1200; snprintf(rows[nr++], 32, "PWR %d.%dW", w100 / 100, w100 / 10 % 10); }   // the phone's draw under the BAT row
+    if (nr && dm_c3_dlook_state) {   // (c3lookrow1) the user: whether the direct look works or the finger is on the gyroscope (the old way). With the counter only; red: OFF. DM_C3_LOOK_ROW=1: shown (a test of ours, off for the others)
+        static int lr = -1; if (lr < 0) { const char *e = getenv("DM_C3_LOOK_ROW"); lr = e && atoi(e) > 0; }
+        int st = lr ? dm_c3_dlook_state() : 0; if (lr && dm_is_c3()) { hot[nr] = st != 1; snprintf(rows[nr++], 32, "%s", st == 1 ? "VIEW ON" : "VIEW OFF"); }
+    }
     if (want & FPSO_DRV) snprintf(rows[nr++], 32, "%s", g_vk_driver);
     int gr = (want & FPSO_GRAPH) != 0;   // the frame-time graph under the rows: as wide as the block, at least 24 digits, 2.5 text lines high
     if (!nr && !gr) return;
@@ -1589,7 +1644,7 @@ int dm_c3_jcswipe_on(void) __attribute__((weak)), dm_c3_jcts(void) __attribute__
 static int ov_c3_envon(const char *n, int *v) { if (*v < 0) { const char *e = getenv(n); *v = !(e && !strcmp(e, "0")); } return *v; }
 int dm_is_c3(void);   // c3_game.c: Crysis 3's runtime
 static int ov_c3_own(const ov_ctl *c) {   // 1: this key is drawn by ov_c3_own_under, not by the theme
-    if (!dm_is_c3() || g_c3_drawedit || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u) return 0;
+    if (!dm_is_c3() || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u) return 0;   // (c3aree2: in the editor too: the keys as they are in play)
     static int cd = -1, ja = -1, fi = -1;
     if (c->btn == DM_BTN_R) { (void)cd; return dm_c3_cloakst ? dm_c3_cloakst() != 2 : ov_c3_envon("DM_C3_CLOAK_DOT", &cd); }   // (c3menu2: the menu's Cloak key row; Classic: the theme's)
     if (c->btn == DM_BTN_B) return ov_c3_envon("DM_C3_JUMP_ARROWS", &ja) && dm_c3_jcswipe_on && dm_c3_jcswipe_on();
@@ -1626,17 +1681,12 @@ static void ov_c3_arrowhead(VkCommandBuffer cb, int sp, float x, float y, float 
 }
 static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
     if (!t) return; g_c3_drawedit = edit;
-    if (edit) {   // (c3giro9) the editor: the jump's touch column outlined (front_android.c ctl_at: 0.9 x 2 of its box)
-        if (dm_c3_jcswipe_on && dm_c3_jcswipe_on()) { const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height;
-            for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && L[i].btn == DM_BTN_B && !ov_off(&L[i])) { float b[4]; ov_box(&L[i], W, H, b); float x0 = b[0] - b[2] * 0.9f, x1 = b[0] + b[2] * 0.9f, y0 = b[1] - b[3] * 2.f, y1 = b[1] + b[3] * 2.f, lw = fmaxf(1.5f, H * 0.002f);
-                ov_c3_line(cb, SP_ACCENT, x0, y0, x1, y0, lw, 0.6f); ov_c3_line(cb, SP_ACCENT, x1, y0, x1, y1, lw, 0.6f); ov_c3_line(cb, SP_ACCENT, x1, y1, x0, y1, lw, 0.6f); ov_c3_line(cb, SP_ACCENT, x0, y1, x0, y0, lw, 0.6f); break; } }
-        return; }
     const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height, op = dm_overlay_opacity();
-    uint32_t hmask = dm_c3_hint_mask ? dm_c3_hint_mask() : 0;
+    uint32_t hmask = dm_c3_hint_mask && !edit ? dm_c3_hint_mask() : 0;
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double tt = (double)ts.tv_sec + ts.tv_nsec / 1e9;
     float beat = 0.5f + 0.5f * cosf((float)(fmod(tt, 0.8) / 0.8 * 6.2831853f));
     for (int i = 0; i < OV_N; i++) {
-        const ov_ctl *c = &L[i]; if (!ov_c3_own(c) || ov_off(c) || dm_overlay_hidden(dm_overlay_layout(), i)) continue;
+        const ov_ctl *c = &L[i]; if (!ov_c3_own(c) || ov_off(c) || (!edit && dm_overlay_hidden(dm_overlay_layout(), i))) continue;
         float b[4]; ov_box(c, W, H, b); float R = ov_c3_keyR(t, i, c, W, H, b); int pr = dm_overlay_pressed(i, 0) != 0, ask = (hmask & (uint32_t)c->btn) != 0;
         { int dm_c3_det_now(void) __attribute__((weak)); if (c->btn == DM_BTN_ZR && dm_c3_det_now && dm_c3_det_now() == 1) ask = 1; }   // (c3styles3) the detonator in hand: the fire key (throws the charge) blinks too, the aim key (fires it) as before
         if (c->btn == DM_BTN_Y && ov_c3_reload_low()) ask = 1;   // (c3reload1) the clip nearly empty: the reload key blinks
@@ -1645,24 +1695,20 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             static float k = 0; if (k <= 0) { const char *e = getenv("DM_C3_CLOAK_DOT_K"); k = e && atof(e) > 0 ? (float)atof(e) : 0.4f; }
             int en = dm_c3_energy ? dm_c3_energy() : -1; if (!pr && en >= 0 && en < DM_C3_EN_LOW) a *= 0.2f + 0.8f * beat;
             if (dm_c3_cloakst && dm_c3_cloakst() == 0) {   // (c3menu2) a crossed eye in a white ring, the ring as big as the circle's key
-                float r = R * 0.55f, lw = fmaxf(2.f, R * 0.07f), ex = r * 0.74f, eh = r * 0.50f; enum { NE = 14 };   // (c3occhio1) an almond eye: two arcs meeting in points, a ring for the iris, a dot for the pupil
+                float r = R * 0.55f;
                 { float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f), so = fmaxf(2.f, R * 0.05f), rg = r * 1.02f;   // (c3occhio2) the user: the shading the other keys have: a dark round ground and a soft shadow under it
                   ov_c3_rrect(cb, SP_BLACK, b[0] - rg, b[1] - rg + so, b[0] + rg, b[1] + rg + so, rg, ga * 0.6f); ov_c3_rrect(cb, SP_BLACK, b[0] - rg, b[1] - rg, b[0] + rg, b[1] + rg, rg, ga); }
-                ov_sprite(cb, SP_RING, b[0], b[1], r, a);
-                for (int q = 0; q < NE; q++) { float u0 = 2.f * q / NE - 1.f, u1 = 2.f * (q + 1) / NE - 1.f, y0 = eh * (1.f - u0 * u0), y1 = eh * (1.f - u1 * u1);
-                    ov_c3_line(cb, SP_WHITE, b[0] + ex * u0, b[1] - y0, b[0] + ex * u1, b[1] - y1, lw, a);
-                    ov_c3_line(cb, SP_WHITE, b[0] + ex * u0, b[1] + y0, b[0] + ex * u1, b[1] + y1, lw, a); }
-                ov_sprite(cb, SP_RING, b[0], b[1], r * 0.30f, a); ov_sprite(cb, SP_RING, b[0], b[1], r * 0.12f, a);
-                ov_c3_line(cb, SP_WHITE, b[0] - r * 0.60f, b[1] + r * 0.62f, b[0] + r * 0.60f, b[1] - r * 0.62f, lw * 1.2f, a);   // the bar
-                if (pr) ov_sprite(cb, SP_RING, b[0], b[1], r * 0.86f, a);
+                ov_sprite(cb, SP_EYE, b[0], b[1], r, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], r * 1.16f, a);   // (c3occhio3)
             } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B && dm_c3_jcts && dm_c3_jcts()) {   // (c3jcs3) the old look, measured on the user's screenshot: a rounded frame, TAP, two chevrons up (mint), a thin line, one down (blue), SWIPE
-            float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.45f, hh = R * 0.24f, kk = R * 0.30f / (float)g_ov.gl, fw = R * 0.92f, fh = R * 1.25f, cr = R * 0.24f, fl = fmaxf(1.f, R * 0.02f), vs = 1.35f;   // (c3jcs9) the user: taller (was 0.93), bigger white letters, no mint frame (tapswipe_proposta.png)
+            float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.54f, hh = R * 0.29f, fw = R * 0.92f, fh = R * 1.25f, cr = R * 0.24f, fl = fmaxf(1.f, R * 0.02f);   // (c3jcs13) the user: no TAP / SWIPE on it (the tap is not what the key is for): the arrows alone, a little bigger   // (c3jcs9) the user: taller (was 0.93), bigger white letters, no mint frame (tapswipe_proposta.png)
             int64_t dm_c3_btn_down(uint64_t) __attribute__((weak)); int dn = dm_c3_btn_down ? dm_c3_btn_down(DM_BTN_A) != 0 : 0; /* (c3jcs7) the crouch the swipe sends: the key's own press is the jump's (B) and never showed it */ float au = pr && !dn ? 1.f : a, ad = dn ? 1.f : a;
             {   // (c3jcs4) the ground the other keys have: a dark see-through rounded square under the frame (three blocks that do not overlap, the corners left to the frame's arcs)
-                float ga = (pr ? 0.55f : 0.34f) * fminf(1.f, op * 1.25f);
-                { float so = fmaxf(2.f, R * 0.05f); ov_c3_rrect(cb, SP_BLACK, b[0] - fw, b[1] - fh + so, b[0] + fw, b[1] + fh + so, cr, ga * 0.6f); }   // (c3jcs12) the user: the shading the other keys have: a soft shadow under it
-                ov_c3_rrect(cb, SP_BLACK, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, ga);   // (c3jcs11) the user: the corners rounded (the frame's arcs used to round them)
+                // (c3fondo1) the user: darker than the other keys: it was black, with the shadow under the whole key. Now the colour and the alpha of the theme's key
+                // cap (phone.png: 38 48 50 at 0.44, the theme's 0.9), the shadow only along the bottom edge
+                float ga = 0.443f * 0.9f * op, so = fmaxf(2.f, R * 0.05f);
+                ov_block(cb, SP_BLACK, b[0] - fw + cr * 0.8f, b[1] + fh, b[0] + fw - cr * 0.8f, b[1] + fh + so, ga * 0.9f);
+                ov_c3_rrect(cb, SP_CAP, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, pr || dn ? fminf(1.f, ga * 1.5f) : ga);   // (c3jcs11) the user: the corners rounded (the frame's arcs used to round them)
                 if (pr || dn) ov_c3_rrect(cb, dn ? SP_BLUE : SP_MINT, b[0] - fw, b[1] - fh, b[0] + fw, b[1] + fh, cr, 0.22f * fminf(1.f, op * 1.25f));   // (c3jcs10) the user: pressed, nothing showed: the ground lights (mint the jump, blue the crouch)
                 if (pr || dn) ov_sprite_wh(cb, SP_GLOW, b[0], b[1], fw / 0.74f, fh / 0.74f, 1.f);   // (c3croce2) the user: the cyan outline the other keys have when pressed
             }
@@ -1677,11 +1723,9 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             struct timespec ts6; clock_gettime(CLOCK_MONOTONIC, &ts6); float ph = (float)fmod((double)ts6.tv_sec + ts6.tv_nsec / 1e9, 1.6) / 1.6f, bt = 0.5f - 0.5f * cosf(ph * 6.2831853f);
             float jup = pr && !dn ? R * 0.10f : R * 0.025f * bt, jdw = dn ? R * 0.10f : R * 0.025f * bt;
             if (pr || dn) for (int q = 0; q < 2; q++) { float yy = q ? b[1] + fh : b[1] - fh; ov_c3_line(cb, dn ? SP_BLUE : SP_MINT, b[0] - fw + cr, yy, b[0] + fw - cr, yy, fl * 1.5f, a * 0.8f); }
-            for (int k = 0; k < 2; k++) { float y = b[1] - R * vs * (0.565f - 0.255f * k) - jup; ov_c3_line(cb, SP_MINT, b[0] - hw, y + hh, b[0], y, lw, au); ov_c3_line(cb, SP_MINT, b[0], y, b[0] + hw, y + hh, lw, au); }
-            ov_c3_line(cb, SP_MINT, b[0] - hw * 0.9f, b[1] + R * vs * 0.09f, b[0] + hw * 0.9f, b[1] + R * vs * 0.09f, fl, a * 0.5f);
-            { float y = b[1] + R * vs * 0.28f + jdw; ov_c3_line(cb, SP_BLUE, b[0] - hw, y, b[0], y + hh, lw, ad); ov_c3_line(cb, SP_BLUE, b[0], y + hh, b[0] + hw, y, lw, ad); }
-            { const char *t1 = "TAP", *t2 = "SWIPE"; float gh = (float)g_ov.gl * kk, bo = fmaxf(1.f, R * 0.025f);   // (c3jcs9) drawn twice, a little apart: bold
-              for (int q = 0; q < 2; q++) { ov_fps_text(cb, 0, t1, b[0] - ov_fps_len(t1, kk) / 2 + q * bo, b[1] - R * 1.02f - gh / 2, kk); ov_fps_text(cb, 0, t2, b[0] - ov_fps_len(t2, kk) / 2 + q * bo, b[1] + R * 1.02f - gh / 2, kk); } }
+            for (int k = 0; k < 2; k++) { float y = b[1] - R * (0.90f - 0.41f * k) - jup; ov_c3_line(cb, SP_MINT, b[0] - hw, y + hh, b[0], y, lw, au); ov_c3_line(cb, SP_MINT, b[0], y, b[0] + hw, y + hh, lw, au); }
+            ov_c3_line(cb, SP_MINT, b[0] - hw * 0.9f, b[1] + R * 0.17f, b[0] + hw * 0.9f, b[1] + R * 0.17f, fl, a * 0.5f);
+            { float y = b[1] + R * 0.59f + jdw; ov_c3_line(cb, SP_BLUE, b[0] - hw, y, b[0], y + hh, lw, ad); ov_c3_line(cb, SP_BLUE, b[0], y + hh, b[0] + hw, y, lw, ad); }
         } else if (c->btn == DM_BTN_B) {   // the jump: a dot, 4 arrows up (jump, mint) and 4 down (crouch, amber), the nearest the brightest
             float lw = fmaxf(2.f, R * 0.10f), hw = R * 0.34f, hh = R * 0.22f, st = R * 0.42f, y0 = R * 0.40f;
             ov_sprite(cb, SP_RING, b[0], b[1], R * 0.12f, fmaxf(a, 0.6f));
@@ -1695,12 +1739,12 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
             char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm);
             int ar = strstr(nm, "Arrow") != NULL, ex = strstr(nm, "ExplosiveArrow") || strstr(nm, "Thermite"), el = strstr(nm, "ElectricArrow") != NULL, ab = strstr(nm, "AirBurstArrow") != NULL;
             int col = !ar ? SP_WHITE : ov_c3_ammo_col(nm); (void)ex; (void)el; (void)ab;   // (c3giro7) the crosshair arcs' colour
-            float rr = R * 0.92f * (pr ? 1.06f : 1.f), d = fmaxf(1.5f, R * 0.045f), lw = fmaxf(2.f, R * 0.09f);
-            for (int k = 0; k < 48; k++) { float an = (float)k * 6.2831853f / 48.f; ov_block(cb, SP_WHITE, b[0] + rr * cosf(an) - d, b[1] + rr * sinf(an) - d, b[0] + rr * cosf(an) + d, b[1] + rr * sinf(an) + d, a); }
-            if (!ar) {   // a bullet: the case and the tip
-                float bw = R * 0.13f; ov_block(cb, col, b[0] - bw, b[1] - R * 0.08f, b[0] + bw, b[1] + R * 0.42f, a);
-                ov_block(cb, col, b[0] - bw * 0.7f, b[1] - R * 0.28f, b[0] + bw * 0.7f, b[1] - R * 0.12f, a); ov_block(cb, col, b[0] - bw * 0.35f, b[1] - R * 0.40f, b[0] + bw * 0.35f, b[1] - R * 0.28f, a);
-            } else ov_c3_arrowhead(cb, col, b[0], b[1], R, a);   // (c3giro7) the weapon menu's arrow, in the arrow's colour
+            float rr = R * 0.96f * (pr ? 1.06f : 1.f);
+            ov_sprite(cb, SP_FRING, b[0], b[1], rr, a);   // (c3lisce1)
+            if (!ar) { ov_sprite(cb, SP_BULLET, b[0], b[1], R * 0.92f, a);   // a bullet: the case and the tip
+            } else {   // (c3zerofrecce1) the user: no arrows left: the ring alone, no arrow in it
+                int dm_c3_ammo(int *, int *, int *, int *) __attribute__((weak)); int cl, sz, rs, wp;
+                if (edit || !dm_c3_ammo || !dm_c3_ammo(&cl, &sz, &rs, &wp) || (sz > 0 ? cl : 0) + rs > 0) ov_c3_arrowhead(cb, col, b[0], b[1], R, a); }   // (c3giro7) the weapon menu's arrow, in the arrow's colour
         }
     }
 }
@@ -1782,7 +1826,8 @@ static void ov_c3_use_theme(VkCommandBuffer cb, const ov_theme *t, const ov_tspr
                 float sc = t->sp[j].w / 136.f; knife = t->sp[j]; knife.u += 76 * sc; knife.v += 64 * sc; knife.w = knife.h = 42 * sc;
                 knife.ox = knife.oy = -knife.w / 2 / t->scale; gk = c3s[2]->w * 0.8f / knife.w; gsp = &knife; }
         }
-        ov_tsp(cb, t, gsp, u[0], u[1], k * gk * gsc * pop * (1.f + 0.08f * ph), 0.55f + 0.45f * ph);
+        static int an = -1; if (an < 0) { const char *e = getenv("DM_C3_GRAB_ANIM"); an = e && atoi(e); }   // (c3manoferma1) the user: only the light beats, the hand as big as the use one and still (its touch area as before). DM_C3_GRAB_ANIM=1: it pops in and swells
+        ov_tsp(cb, t, gsp, u[0], u[1], k * gk * (an ? gsc * pop * (1.f + 0.08f * ph) : 1.f), 0.55f + 0.45f * ph);
     } else g_c3_gwas = 0;
 }
 // patch-c3wheel1 (NxBridge, Crysis 3): the actions' wheel (front_android.c dm_c3_wheel; overlay_layout.h ov_c3_wheel_*). Open: the theme's dark disc (c3w_fondo)
@@ -2100,6 +2145,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                     else { ix = cx - W * 0.19f; x = ix + iw + h * 0.3f; ty = ytop + H * 0.016f + H * 0.014f; }
                     ov_c3_wicon(cb, ix, ty, iw, h, bow);
                 }
+                else if (dm_c3_hstyle && dm_c3_hstyle() != 0) {   // (c3colpi2) the curved bars: the count lay over the game's objective line; up between the gear and that line, centred with its bullets between the bars' tips
+                    ty = H * 0.078f; if (nb) x -= (h * 0.45f + (float)nb * H * 0.0125f) / 2.f; }
                 float bcx = x + (wa + wb) / 2;
                 if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
                 ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
@@ -2171,16 +2218,12 @@ static void ov_c3_swipe_arrows(VkCommandBuffer cb) {
     for (int i = 0; i < 2; i++) {
         float ph = (float)fmod(tt * 1.6 - i * 0.25, 1.0), al = 0.25f + 0.75f * (ph < 0.5f ? ph * 2.f : (1.f - ph) * 2.f);
         float ax = u[0] + dir * r * (1.55f + 0.65f * i);   // the chevron's tip, pointing at the circle
-        for (int k = 0; k < 5; k++) {
-            float bx = ax + dir * k * s, by = k * s;
-            ov_block(cb, SP_WHITE, bx - s * 0.6f, u[1] + by - s * 0.6f, bx + s * 0.6f, u[1] + by + s * 0.6f, al);
-            if (k) ov_block(cb, SP_WHITE, bx - s * 0.6f, u[1] - by - s * 0.6f, bx + s * 0.6f, u[1] - by + s * 0.6f, al);
-        }
+        ov_sprite(cb, dir > 0 ? SP_CHEVL : SP_CHEVR, ax + dir * s * 2.f, u[1], s * 4.8f, al);   // (c3lisce1)
     }
 }
 // (patch-c3press1) a button held down: a cyan ring round it (the wheel's ring sprite, c3w_sel), so the thumb's press shows. DM_C3_PRESS_RING=0: none
-static float g_press[24][5]; static int g_press_n;   // nx2arm-c3: the outlines to draw (centre, half sizes, alpha), after the theme's pass (ov_c3_press_glows)
-static void ov_c3_press_glows(VkCommandBuffer cb) { for (int i = 0; i < g_press_n; i++) ov_sprite_wh(cb, SP_GLOW, g_press[i][0], g_press[i][1], g_press[i][2], g_press[i][3], g_press[i][4]); g_press_n = 0; }
+static float g_press[24][6]; static int g_press_n;   // nx2arm-c3: the outlines to draw (centre, half sizes, alpha), after the theme's pass (ov_c3_press_glows)
+static void ov_c3_press_glows(VkCommandBuffer cb) { for (int i = 0; i < g_press_n; i++) ov_sprite_wh(cb, g_press[i][5] > 0 ? SP_GLOWR : SP_GLOW, g_press[i][0], g_press[i][1], g_press[i][2], g_press[i][3], g_press[i][4]); g_press_n = 0; }
 static void ov_c3_press_rings(VkCommandBuffer cb, const ov_theme *t) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_PRESS_RING"); on = !(e && !atoi(e)); }
     if (!on || (dm_c3_sw && !dm_c3_sw(C3SW_RING))) return;   // nx2arm-c3: the Crysis tab's switch
@@ -2200,7 +2243,8 @@ static void ov_c3_press_rings(VkCommandBuffer cb, const ov_theme *t) {
         float kk = ov_band_h(W, H) / t->dh * dm_overlay_scale() * ov_cscale(c), cw = b[2], ch = b[3];
         for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { cw = t->sp[j].w / t->scale * kk / 2; ch = t->sp[j].h / t->scale * kk / 2; break; }   // the key cap: its first idle sprite (the icon comes after it, and may be larger)
         if (c->name && !strncmp(c->name, "dpad_", 5)) { cw = fmaxf(cw, b[2] * 0.90f); ch = fmaxf(ch, b[3] * 0.90f); }   // (the d-pad's single keys, the bow among them, are drawn larger than their cap sprite says)
-        if (g_press_n < 24) { g_press[g_press_n][0] = b[0]; g_press[g_press_n][1] = b[1]; g_press[g_press_n][2] = cw * 1.00f / 0.74f; g_press[g_press_n][3] = ch * 1.00f / 0.74f;   /* the edge on the key cap's outer border */ g_press[g_press_n][4] = a; g_press_n++; }
+        int fire = c->btn == DM_BTN_ZR && ov_c3_own(c); if (fire) ch = cw = cw * 1.02f;   // (c3tondo2) the fire key is a ring too (ov_c3_own_under: 0.96 x 1.06 when pressed): it had the square outline round it
+        if (g_press_n < 24) { g_press[g_press_n][0] = b[0]; g_press[g_press_n][1] = b[1]; g_press[g_press_n][2] = cw * 1.00f / 0.74f; g_press[g_press_n][3] = ch * 1.00f / 0.74f;   /* the edge on the key cap's outer border */ g_press[g_press_n][4] = a; g_press[g_press_n][5] = c->btn == DM_BTN_RS || c->btn == DM_BTN_LS || fire ? 1.f : 0.f; /* (c3tondo1) */ g_press_n++; }
     }
 }
 // patch-c3wsel2: the wheel in the layout editor (front_android.c dm_c3_wheel_ed): open while its button is chosen or a button is dragged; its 6 places, the
@@ -2326,6 +2370,7 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         if (menu < 0 && !c3s[0]) ov_c3_use_draw(cb, OV_LAYOUTS[th->layout]);   // (patch-c3use1: il tasto USA / PRENDI; a skin without its icon: the plain green one)
         if (menu < 0 && !c3s[2]) ov_c3_use_draw1(cb, OV_LAYOUTS[th->layout], 1);   // (patch-c3use6: AFFERRA, the same without its icon)
         if (menu < 0) { ov_c3_map_cover(cb); ov_c3_caps_under(cb, OV_LAYOUTS[th->layout]); if (!ov_c3_back_has_theme(th)) ov_c3_back_draw(cb); ov_c3_use_under(cb, OV_LAYOUTS[th->layout]); ov_c3_wmhex_under(cb, th); ov_c3_own_under(cb, th, edit); }   // nx2arm-c3: the USE circle / key (the procedural texture is still bound here)
+        else if (edit) ov_c3_own_under(cb, th, 1);   // (c3aree2)
         vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL); tbound = 1;
         g_c3_drawedit = edit; ov_theme_draw(cb, th, op);   // (patch-c3sep2)
         if (menu < 0 && (c3s[0] || c3s[2])) ov_c3_use_theme(cb, th, c3s);   // (patch-c3use2: le icone della skin)
@@ -2373,18 +2418,8 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
     if (th && menu < 0 && mode == 1) ov_c3_letters(cb, th);   // (c3letters1) the letters of the A, B, X, Y keys, over the theme's icons
     if (menu < 0) ov_c3_swipe_arrows(cb);   // (c3freccia1)
     {   // (c3giro4) the explosives key's icons: half JAW (amber, top left), half detonator (red, bottom right), a diagonal between
-        int gst = dm_c3_icostyle && dm_c3_icostyle() == 1, CJ = gst ? SP_MINT : SP_AMBER, CD = gst ? SP_MINT : SP_RED;   // (c3styles3) the green icon style: both halves in mint
-        for (int q = 0; q < g_xn; q++) {
-            float x = g_xq[q][0], y = g_xq[q][1], u = g_xq[q][2] * 0.5f, a = g_xq[q][3], lw = fmaxf(2.f, u * 0.11f);
-            ov_c3_line(cb, SP_GREY, x - u * 0.62f, y + u * 0.62f, x + u * 0.62f, y - u * 0.62f, fmaxf(1.f, lw * 0.4f), a * 0.5f);
-            ov_c3_line(cb, CJ, x - u * 0.62f, y - u * 0.02f, x - u * 0.02f, y - u * 0.62f, lw * 2.0f, a);   // the JAW's tube
-            ov_c3_line(cb, CJ, x - u * 0.40f, y - u * 0.10f, x - u * 0.30f, y + u * 0.02f, lw, a);   // its grip
-            ov_c3_line(cb, CJ, x - u * 0.22f, y - u * 0.44f, x - u * 0.30f, y - u * 0.52f, lw, a);   // its sight
-            float x0 = x + u * 0.10f, y0 = y + u * 0.12f, x1 = x + u * 0.56f, y1 = y + u * 0.62f;   // the detonator: a box, its button, its antenna
-            ov_c3_line(cb, CD, x0, y0, x1, y0, lw, a); ov_c3_line(cb, CD, x1, y0, x1, y1, lw, a); ov_c3_line(cb, CD, x1, y1, x0, y1, lw, a); ov_c3_line(cb, CD, x0, y1, x0, y0, lw, a);
-            ov_block(cb, CD, (x0 + x1) / 2 - u * 0.08f, (y0 + y1) / 2 - u * 0.06f, (x0 + x1) / 2 + u * 0.08f, (y0 + y1) / 2 + u * 0.10f, a);
-            ov_c3_line(cb, CD, x1 - u * 0.08f, y0, x1 - u * 0.08f, y0 - u * 0.24f, lw, a); ov_block(cb, CD, x1 - u * 0.14f, y0 - u * 0.32f, x1 - u * 0.02f, y0 - u * 0.20f, a);
-        }
+        int gst = dm_c3_icostyle && dm_c3_icostyle() == 1;   // (c3styles3) the green icon style: both halves in mint
+        for (int q = 0; q < g_xn; q++) ov_sprite(cb, gst ? SP_XPG : SP_XPC, g_xq[q][0], g_xq[q][1], g_xq[q][2] * 0.5f, g_xq[q][3]);   // (c3lisce1)
         g_xn = 0;
     }
     if (menu < 0) ov_c3_hud(cb);   // (patch-c3hud1)
@@ -2396,6 +2431,10 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
             if (!ov_c3_ctx_shows(&OV_CTLS[i], dm_c3_ctx_mask())) continue;   // (patch-c3ctx3) not on the pad being changed
             if (dm_overlay_gone && dm_overlay_gone(dm_overlay_layout(), i)) continue;   // (patch-c3gone1)
             if (ov_off(&OV_CTLS[i])) continue;   // nx2arm-c3: hidden in a menu's editor: not drawn at all
+            int dm_c3_hit_area(int, float, float, float *) __attribute__((weak)); float ha[3];
+            if (dm_c3_hit_area && dm_c3_hit_area(i, W, H, ha)) {   // (c3aree2) the key's real touch area, the shape of its picture
+                if (dm_overlay_hidden(dm_overlay_layout(), i)) ov_c3_rrect(cb, SP_BLACK, b[0] - ha[0], b[1] - ha[1], b[0] + ha[0], b[1] + ha[1], ha[2], 0.60f);
+                ov_c3_rrect(cb, SP_WHITE, b[0] - ha[0], b[1] - ha[1], b[0] + ha[0], b[1] + ha[1], ha[2], i == sel ? 0.45f : 0.15f); continue; }
             if (dm_overlay_hidden(dm_overlay_layout(), i)) ov_block(cb, SP_BLACK, b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], 0.60f);   // hidden in play: darkened here
             // patch-c3run5 (NxBridge): al posto del rettangolo, un disco grande quanto l'area di tocco vera (tonda): chiaro, piu' acceso per il comando scelto
             { float rr = fminf(b[2], b[3]); (void)t; ov_sprite(cb, SP_DISC, b[0], b[1], rr, i == sel ? 0.45f : 0.15f); } }

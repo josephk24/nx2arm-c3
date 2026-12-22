@@ -864,6 +864,41 @@ int dm_c3_tab_on(void) {   // nx2arm-c3 (c3tab1): in play, with our flat HUD and
     return on && dm_c3_tabst() == 0 && dm_c3_hstyle() == 0 && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
 }
 int dm_c3_jcswipe_on(void);
+// (c3aree1) Crysis 3's phone pad: a touch counts where the key is drawn, plus a small margin. Before, every key was a circle of its table size, whatever its picture: the corners of the
+// square tiles missed, the cloak's eye and the punch / knife took touches far outside their picture, the fire ring's rim missed. Out: the distance from the picture's edge (negative
+// inside), the margin and the half size, in pixels. 0: not a key of this list, the common rule. DM_C3_HITFIT=0: the common rule for all.
+// (c3aree2) o: the picture's half width, half height, corners and the margin; the layout editor draws the same shape
+static int c3_hit_shape(const ov_ctl *c, const float b[4], float H, float o[4]) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_HITFIT"); on = !(e && !atoi(e)); }
+    if (!on || !dm_is_c3() || dm_overlay_layout() != 1 || c->kind != OV_BUTTON || c->w <= 0) return 0;
+    float t = fminf(b[2], b[3]), u = b[2] * 2 / c->w, hw, hh, rad, mg = 0.10f; int game = atomic_load(&g_cset) == 0;   // t: the table's half size; u: a window height at this key's size
+    const float big = 0.0660f, small = 0.0540f;   // the theme's tiles (184 and 150 pixel sprites), half their side
+    switch (c->btn) {
+    case DM_BTN_B: if (game && dm_c3_jcswipe_on()) { hw = t * 0.94f; hh = t * 1.28f; rad = t * 0.25f; mg = 0.55f; break; }   // TAP / SWIPE and the arrows: one tall key, a wide margin (c3unico1: 0.20 let a touch a little off turn the view; only this one key, the two apart have their own line)
+        hw = hh = u * big; rad = hw * 0.3f; break;
+    case DM_BTN_A: case DM_BTN_X: case DM_BTN_Y: case DM_BTN_L: case DM_BTN_ZL: case DM_C3_BTN_USE: hw = hh = u * big; rad = hw * 0.3f; break;   // (USE: the editor only)
+    case DM_BTN_R: if (game && dm_c3_cloakst() == 0) { hw = hh = rad = t * 0.67f; mg = 0.20f; break; }   // the eye in its ring
+        hw = hh = u * big; rad = hw * 0.3f; break;
+    case DM_BTN_ZR: if (!game) return 0;
+        hw = hh = rad = t * 1.17f; mg = 0.03f; break;   // the fire ring: hardly any margin (a stray touch shoots)
+    case DM_BTN_RS: if (!game) return 0;
+        hw = t * 0.73f; hh = t * 0.59f; rad = hh * 0.5f; mg = 0.20f; break;   // the punch and knife, no tile
+    case DM_C3_BTN_WHEEL: hw = hh = rad = t * 0.77f; mg = 0.10f; break;   // the cross's ring
+    case DM_C3_BTN_GRENADE: case DM_C3_BTN_NIGHTVIS: case DM_C3_BTN_WEAPONMENU: case DM_BTN_UP: case DM_BTN_DOWN: case DM_BTN_LEFT: case DM_BTN_RIGHT: hw = hh = u * small; rad = hw * 0.3f; break;
+    default: return 0;
+    }
+    o[0] = hw; o[1] = hh; o[2] = rad; o[3] = fmaxf(fminf(hw, hh) * mg, OV_REACH_MIN * H * dm_overlay_scale() - fminf(hw, hh)); return 1;
+}
+static int c3_hit_fit(const ov_ctl *c, const float b[4], float H, float dx, float dy, float *d, float *reach, float *m) {
+    float o[4]; if (!c3_hit_shape(c, b, H, o)) return 0;
+    *m = fminf(o[0], o[1]); *d = ov_box_sdf(dx, dy, o[0], o[1], o[2]); *reach = o[3]; return 1;
+}
+int dm_c3_hit_area(int i, float W, float H, float o[3]);
+int dm_c3_hit_area(int i, float W, float H, float o[3]) {   // gfx_vk_present.c, the editor: where control i takes a touch, the margin included (half width, half height, corners); 0: the common rule
+    float b[4], q[4]; if (i < 0 || i >= OV_N) return 0;
+    ov_box(&OV_CTLS[i], W, H, b); if (!c3_hit_shape(&OV_CTLS[i], b, H, q)) return 0;
+    o[0] = q[0] + q[3]; o[1] = q[1] + q[3]; o[2] = q[2] + q[3]; return 1;
+}
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
     if (dm_overlay_visible() && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu)) {   // nx2arm-c3 (c3mapcloak1): a touch on the minimap is the cloak key (R)
         float m[4]; if (c3_maptap(m) && x >= m[0] * W && x < m[2] * W && y >= m[1] * H && y < m[3] * H)
@@ -882,10 +917,11 @@ static int ctl_at(float x, float y, float W, float H) {   // the control under (
           if (!ov_c3_ctx_shows(c, cm) && (ed || ov_c3_arrow(c) || !(c->kind == OV_BUTTON && (dm_c3_hint_asked() & c->btn)))) continue; }   // (patch-c3sep2: not the arrows)
         float b[4]; ov_box(c, W, H, b);
         float d = ov_sdf(c, b, x - b[0], y - b[1]), reach = ov_reach(c, b, H), m = fminf(b[2], b[3]);
+        (void)c3_hit_fit(c, b, H, x - b[0], y - b[1], &d, &reach, &m);   // (c3aree1)
         if (d < reach && (d + m) / (m + reach) < bd) { bd = (d + m) / (m + reach); best = i; }   // between two, the one the touch is deeper into, for its size
     }
     if (best < 0 && shown && dm_c3_jcswipe_on()) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && OV_CTLS[i].btn == DM_BTN_B && !ov_off(&OV_CTLS[i])) {   // (c3giro9) the jump's arrows:
-        float b[4]; ov_box(&OV_CTLS[i], W, H, b); if (fabsf(x - b[0]) < b[2] * 0.9f && fabsf(y - b[1]) < b[3] * 2.0f) return i; break; }   // a tall column, where nothing else is
+        float b[4]; ov_box(&OV_CTLS[i], W, H, b); if (fabsf(x - b[0]) < b[2] * 0.9f && y - b[1] > b[3] * -2.9f && y - b[1] < b[3] * 2.5f) return i; break; }   // (c3unico2: 2.0 both ways; touches just above and below it turned the view)   // a tall column, where nothing else is
     if (shown && !atomic_load(&g_edit) && (best < 0 || (OV_CTLS[best].kind == OV_BUTTON && (OV_CTLS[best].btn & (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y))))) {
         uint64_t pair = ov_face_combo(OV_CTLS, x, y, W, H);
         if (pair) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && (OV_CTLS[i].btn & pair)) return i;
@@ -1970,7 +2006,7 @@ static int8_t g_ps[32];
 static int c3_popswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_POPSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 int dm_c3_det_now(void) __attribute__((weak));   // (c3det1) loader.c: the detonator in hand
 static int c3_det(void) { return dm_c3_det_now && dm_c3_det_now() == 1; }
-static int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
+static volatile int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
 static _Atomic int64_t g_zl_t0; static _Atomic int g_zl_sel = -1;   // the finger on the aim button: since when, and the place it swiped to (-1 none); gfx_vk_present.c draws the hints (dm_c3_zl)
 int dm_c3_zl(int *sel) { *sel = -1; return 0; }   // (c3mirino4) no swipe on the aim button, so no hints round it
 static int c3_zlswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ZLSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
@@ -2062,6 +2098,30 @@ static void *c3_bow_aimoff(void *a) {
         atomic_store(&g_press_t[__builtin_ctzll(DM_BTN_ZL)], 0);   // (patch-c3bow3) ZL's look let go too: its cyan ring went on after the aim went off
         static int n; if (n++ < 100) LOG("[c3bow] arrow shot: the aim off"); }
     return NULL;
+}
+static int c3_aimwins(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_AIM_WINS"); v = !(e && !atoi(e)); } return v; }   // (c3aim1) DM_C3_AIM_WINS=0: the run takes the aim off, as before
+void dm_c3_aim_drop(void);
+void dm_c3_aim_drop(void) {   // (c3aim1) loader.c: the weapon in hand changed: the aim switch goes off now, not at the next touch
+    if (!g_zl_latched || zr_hold()) return;
+    g_zl_latched = 0; atomic_fetch_and(&g_touch_btn, ~(uint64_t)DM_BTN_ZL);
+    pthread_mutex_lock(&g_li_mu); g_li_btn &= ~(uint64_t)DM_BTN_ZL; uint64_t b = g_li_btn; int32_t l[4] = {g_li[0], g_li[1], g_li[2], g_li[3]}; pthread_mutex_unlock(&g_li_mu);
+    dm_input_set(b, l[0], l[1], l[2], l[3]); atomic_store(&g_press_t[__builtin_ctzll(DM_BTN_ZL)], 0);
+    static int n; if (n++ < 200) LOG("[c3zl] aim off: weapon changed");
+}
+// (c3tapmin1) the game reads the pad once a frame (33 ms, 50 at times): a very short touch on a key fell between two readings and was lost (log 155752: X, the crouch, Down at 30 ms).
+// Let go sooner than DM_C3_TAP_MIN_MS (default 90, 0: off), the key stays pressed for the game until then. Not the fire (a second shot) nor the aim (its own rules)
+#define C3_TAPMIN (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y | DM_BTN_RS | DM_BTN_L | DM_BTN_R | DM_BTN_LEFT | DM_BTN_RIGHT | DM_BTN_DOWN)
+static void *c3_tapmin_thread(void *a) { uintptr_t v = (uintptr_t)a; usleep((useconds_t)(v >> 32) * 1000); c3_pad_clear(v & 0xffffffffu); return NULL; }
+static void c3_tapmin(uint64_t down, uint64_t up, int64_t now) {
+    static int ms = -1; static int64_t t0[16]; if (ms < 0) { const char *e = getenv("DM_C3_TAP_MIN_MS"); ms = e ? atoi(e) : 90; }
+    if (ms <= 0 || !dm_is_c3() || atomic_load(&g_pads)) return;
+    for (int i = 0; i < 16; i++) { uint64_t bit = 1ull << i; if (!(C3_TAPMIN & bit)) continue;
+        if (down & bit) t0[i] = now;
+        if (!(up & bit) || !t0[i]) continue;
+        int d = (int)((now - t0[i]) / 1000000); t0[i] = 0;
+        static int n; if (i == 0 && n < 300) { n++; LOG("[c3tapmin] crouch held %d ms%s", d, d < ms ? ": kept to the end" : ""); }
+        if (d >= ms || (atomic_load(&g_c3_pad) & bit)) continue;   // long enough, or already kept pressed by something else
+        c3_pad_or(bit); pthread_t t; if (pthread_create(&t, NULL, c3_tapmin_thread, (void *)((uintptr_t)(ms - d) << 32 | (uintptr_t)bit))) c3_pad_clear(bit); else pthread_detach(t); }
 }
 static void c3_macro_down(uint64_t down) {
     int64_t now = mono_ns();
@@ -2293,6 +2353,9 @@ static void touch_event(const struct dm_front_input *in) {
         g_ptr_origin[id][0] = in->p[i].x; g_ptr_origin[id][1] = in->p[i].y;
         g_dt_down[id] = mono_ns();   // (patch-c3run10: doppio tocco = salto)
         g_jc[id] = 0; g_zs[id] = 0; g_zr_on[id] = 0; g_ps[id] = 0;
+        if (c < 0 && dm_c3_jcswipe_on()) for (int q = 0; q < OV_N; q++) if (OV_CTLS[q].kind == OV_BUTTON && OV_CTLS[q].btn == DM_BTN_B && !ov_off(&OV_CTLS[q])) {   // (c3unico1, diagnostic) a touch that just missed the one jump / crouch key
+            float jb[4]; ov_box(&OV_CTLS[q], W, H, jb); float ex = (in->p[i].x - jb[0]) / jb[2], ey = (in->p[i].y - jb[1]) / jb[2]; static int nm;
+            if (fabsf(ex) < 3.f && fabsf(ey) < 3.5f && nm++ < 200) LOG("[c3unico] missed: %+.2f %+.2f of the key", ex, ey); break; }
         if (c < 0 && id != g_use_id && !hub && tl_on() && in->p[i].x > W * 0.5f && c3_opt(&g_c3_dtap, "DM_C3_DTAP_JUMP") && g_dt_down[id] - g_tap_up_t < 300000000 &&
             hypotf(in->p[i].x - g_tap_x, in->p[i].y - g_tap_y) < H * 0.12f) { g_jump_id = id; g_tap_up_t = 0; }
         if (c >= 0 && OV_CTLS[c].kind == OV_MENU) { atomic_store(&g_menu_t, mono_ns()); dm_haptics_android_tap(); menu_grab(id, &OV_CTLS[c], in->p[i].x, in->p[i].y, W, H); }
@@ -2310,10 +2373,11 @@ static void touch_event(const struct dm_front_input *in) {
         int c = g_ptr_ctl[id] - 1;
         if (lifted) {
             if (c >= 0 && c3_jcswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_B && g_jc[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) {   // a short tap: a jump press;
-                float jb[4]; ov_box(&OV_CTLS[c], W, H, jb); c3_pulse((uint32_t)((y - g_ptr_origin[id][1]) / jb[2] > 0.15f ? DM_BTN_A : DM_BTN_B), 90); }   // (c3giro1) a short swipe down lifted early: a crouch, not a jump
+                float jb[4]; ov_box(&OV_CTLS[c], W, H, jb); { static int nt; if (nt++ < 300) LOG("[c3unico] %s: lifted after %d ms, down %.2f, touched at %+.2f %+.2f of the key", (y - g_ptr_origin[id][1]) / jb[2] > 0.15f ? "crouch (short)" : "jump (tap)", (int)((mono_ns() - g_dt_down[id]) / 1000000), (y - g_ptr_origin[id][1]) / jb[2], (g_ptr_origin[id][0] - jb[0]) / jb[2], (g_ptr_origin[id][1] - jb[1]) / jb[2]); }
+                c3_pulse((uint32_t)((y - g_ptr_origin[id][1]) / jb[2] > 0.15f ? DM_BTN_A : DM_BTN_B), 90); }   // (c3giro1) a short swipe down lifted early: a crouch, not a jump
             if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZR) { atomic_store(&g_zr_prog, 0); g_zr_on[id] = 0; }
             if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL) { atomic_store(&g_zl_t0, 0); atomic_store(&g_zl_sel, -1); }
-            if (c >= 0 && c3_zlswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL && g_zs[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) { if (dm_c3_sw(C3SW_ZL) && !c3_det()) g_zl_latched = !g_zl_latched; else { g_zl_latched = 0; c3_pulse((uint32_t)DM_BTN_ZL, 90); } }   // (c3det1) the detonator in hand: a tap is one press (it fires the charges), the aim switch stays off   // a short tap: an aim press (in the switch mode: the switch flips)
+            if (c >= 0 && c3_zlswipe() && atomic_load(&g_cset) == 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZL && g_zs[id] == 0 && act != AMOTION_EVENT_ACTION_CANCEL) { if (dm_c3_sw(C3SW_ZL) && !c3_det()) { g_zl_latched = !g_zl_latched; static int nz; if (nz++ < 200) LOG("[c3zl] tap: the aim %s", g_zl_latched ? "on" : "off"); } else { g_zl_latched = 0; c3_pulse((uint32_t)DM_BTN_ZL, 90); } }   // (c3det1) the detonator in hand: a tap is one press (it fires the charges), the aim switch stays off   // a short tap: an aim press (in the switch mode: the switch flips)
             if (c >= 0 && OV_CTLS[c].kind == OV_MENU) {   // a tap opens the menu; a drag leaves the button where it is
                 atomic_store(&g_menu_t, 0);
                 if (id == g_drag.id && g_drag.moved) { settings_save(); float mx = 0, my = 0, ms; dm_overlay_custom(dm_overlay_layout(), c, &mx, &my, &ms); LOG("[overlay] menu button moved to %.3f, %.3f", mx, my); }
@@ -2375,7 +2439,9 @@ static void touch_event(const struct dm_front_input *in) {
         } else         if (k->kind == OV_BUTTON && k->btn == DM_BTN_B && c3_jcswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: jump button: swipe down = crouch
             static unsigned jcms = 0; if (!jcms) { const char *e = getenv("DM_C3_JC_MS"); jcms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 180; }   // (c3giro1) 180 ms (was 100: a slow swipe down jumped)
             static float jcd = 0; if (jcd <= 0) { const char *e = getenv("DM_C3_JC_DOWN"); jcd = e && atof(e) > 0 ? (float)atof(e) : 0.33f; }   // (c3giro1) a third of the button (was half)
-            if (g_jc[id] == 0) { if ((y - g_ptr_origin[id][1]) / b[2] > jcd) g_jc[id] = 2; else if (mono_ns() - g_dt_down[id] >= (int64_t)jcms * 1000000) g_jc[id] = 1; }
+            if (g_jc[id] == 0) { if ((y - g_ptr_origin[id][1]) / b[2] > jcd) g_jc[id] = 2; else if ((y - g_ptr_origin[id][1]) / b[2] < -jcd) g_jc[id] = 1;   /* (c3unico2) a swipe up jumps at once: it waited for the 180 ms (logs 012547, 013341: every one of 45 swipes up) */ else { int64_t el = mono_ns() - g_dt_down[id]; float dn = (y - g_ptr_origin[id][1]) / b[2];
+                if (el >= (int64_t)jcms * 1000000 && (dn < 0.08f || el >= 400000000)) g_jc[id] = 1; }   // (c3unico1) a finger already going down gets up to 0.4 s: a slow swipe jumped; one that stays still jumps at 180 ms as before
+                if (g_jc[id]) { static int nj; if (nj++ < 300) LOG("[c3unico] %s: %d ms, down %.2f, touched at %+.2f %+.2f of the key", g_jc[id] == 2 ? "crouch" : "jump (held)", (int)((mono_ns() - g_dt_down[id]) / 1000000), (y - g_ptr_origin[id][1]) / b[2], (g_ptr_origin[id][0] - b[0]) / b[2], (g_ptr_origin[id][1] - b[1]) / b[2]); } }
             if (g_jc[id] == 1) btn |= DM_BTN_B; else if (g_jc[id] == 2) btn |= DM_BTN_A;
         } else if (k->kind == OV_BUTTON) btn |= ov_button_bits(OV_CTLS, k, x, y, W, H);
         else if (k->kind == OV_DPAD) {
@@ -2405,11 +2471,12 @@ static void touch_event(const struct dm_front_input *in) {
         static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0 && !zr_hold();
         if (raw && !raw_prev) { int dm_c3_hp(void); int was = g_zl_latched; g_zl_latched = !g_zl_latched;
             static int zn; if (zn++ < 400) LOG("[c3zl] tap: latch %d -> %d (run %d, hp %d)", was, g_zl_latched, (int)g_run, dm_c3_hp()); }   // (c3zldiag1) one line per press of the aim button, to tell a double tap from a stale latch
-        raw_prev = raw; if (g_run) g_zl_latched = 0;
+        raw_prev = raw; if (g_run && !c3_aimwins()) g_zl_latched = 0;
         if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u && g_zl_latched) { g_zl_latched = 0; LOG("[c3zl] weapon menu (−): aim off first"); }   // (c3wmzl1) aiming, − opened the suit menu
         {   // (patch-c3zoom1) the aim switch goes off when the weapon changes or a reload finishes (the game drops the zoom itself; with the switch held it came back). DM_C3_ZL_RELOADOFF=0: not
             static int pwp = -1, pcl = -1, off = -1; int cl, sz, rs, wp; int dm_c3_ammo(int *, int *, int *, int *) __attribute__((weak));
-            if (off < 0) { const char *e = getenv("DM_C3_ZL_RELOADOFF"); off = !(e && !atoi(e)); }
+            if (off < 0) { const char *e = getenv("DM_C3_ZL_RELOADOFF"); off = e && atoi(e); }   // (c3aim1) off: the aim stays through a reload until the player takes it off. Looked at only when a touch came, it went off at the first move after the reload, and a tap meant to take it off put it back on (logs 223840, 231334)
+           
             if (off && dm_c3_ammo && dm_c3_ammo(&cl, &sz, &rs, &wp)) {
                 if (g_zl_latched && pwp >= 0 && ((wp != pwp) || (sz > 0 && pcl >= 0 && cl > pcl))) { g_zl_latched = 0; LOG("[c3zl] aim off: %s", wp != pwp ? "weapon changed" : "reload done"); }
                 pwp = wp; pcl = cl;
@@ -2424,6 +2491,7 @@ static void touch_event(const struct dm_front_input *in) {
             zr_prev = zr;
         }
         btn = (btn & ~(uint64_t)DM_BTN_ZL) | ((g_zl_latched || zr_hold()) ? (uint64_t)DM_BTN_ZL : 0); }   // (c3zrsw3) the aim held by sliding out of the ring is not dropped by the switch's own state
+    if (g_run && (btn & DM_BTN_ZL) && c3_aimwins() && !c3_det() && dm_c3_ctx_mask() == ~0u) { g_run = 0; btn &= ~(uint64_t)DM_BTN_LS; atomic_store(&g_c3_run, 0); }   // (c3aim1) aiming, the stick pushed all the way walks: the run no longer takes the aim off, and a tap on the aim while running aims
     if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u) btn &= ~(uint64_t)DM_BTN_ZL;   // (c3wmzl1) − with the aim held (not the switch): the aim let go, else the game opens the suit menu
     {   // (patch-c3act1) the action buttons are not the game's: out of btn, played on their touch
         static uint64_t prev_mac; uint64_t mac = btn & DM_C3_MACROS, md = mac & ~prev_mac; prev_mac = mac; btn &= ~(uint64_t)(DM_C3_MACROS | DM_C3_BTN_USE);
@@ -2439,6 +2507,7 @@ static void touch_event(const struct dm_front_input *in) {
     btn |= pop;
     uint64_t previous = atomic_exchange(&g_touch_btn, btn);
     uint64_t down = btn & ~previous, up = previous & ~btn; int64_t now = mono_ns();
+    c3_tapmin(down, up, now);   // (c3tapmin1) before the game gets the key let go
     { static uint64_t prev_shown; uint64_t sd = shown & ~prev_shown, su = prev_shown & ~shown; prev_shown = shown;
       for (int b = 0; b < 16; b++) { if (sd >> b & 1) atomic_store(&g_press_t[b], now); else if (su >> b & 1) atomic_store(&g_press_t[b], 0); } }
     // patch-c3run9 (NxBridge): la corsa automatica (L3 da g_run) non vibra mai (il gioco ha gia' le sue vibrazioni); gli altri tasti vibrano come prima

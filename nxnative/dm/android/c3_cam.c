@@ -256,14 +256,31 @@ static int dl_sig(const float *f) {   // the view's shape: angles (pitch, 0, yaw
     if (!(f[1] == 0.f && fabsf(f[0]) <= 1.58f && fabsf(f[2]) <= 6.3f)) return 0;
     float qy; return yaw_gen(f + 3, 2, 0, &qy) && fabsf(wrapd(qy - f[2])) < 0.05f;
 }
+// (c3dlook9) the crash of the log 013948: a search writes a small turn into every place with the view's shape and takes it off again 80 ms later. One of them had been freed
+// meanwhile and held an object's pointer; its low half, read as a float, is as good as 0, so with a yaw near -0.035 it looked like the turn kept, and "putting it back" wrote
+// -0.035 (0xbd0f5c2a) over the pointer. Now a place is written only if, read again just before, it is still what was read, and put back only if it holds the very
+// value that was written, or still has the whole shape (the game's own, that moved a little).
+// A pointer's high half (0x00000077) read as a float is a number no view ever has (a denormal): such a place is never written.
+static int dl_noptr(const float *f) { for (int i = 2; i < 7; i++) { uint32_t b; memcpy(&b, f + i, 4); if (!(b & 0x7f800000u) && (b & 0x007fffffu)) return 0; } return 1; }
+static int dl_put(uint64_t a, const float *f, float y) { float g[7]; return peek1(a, g, 7) && !memcmp(g, f, 12) && dl_noptr(g) && dl_sig(g) && poke1(a + 8, &y, 1); }
+static int dl_back(uint64_t a, const float *f, float y, float e) {
+    float g[7]; if (!peek1(a, g, 7)) return 0;
+    if (!dl_noptr(g)) return 0;
+    if (!memcmp(&g[2], &y, 4) && !memcmp(g, f, 8)) return poke1(a + 8, &f[2], 1);
+    if (!dl_sig(g)) return 0;
+    float b = wrapd(g[2] - e); return poke1(a + 8, &b, 1);
+}
+static int dl_live(const float *f) {   // in use: the angles with a unit quaternion after them (its yaw is one frame late and the view may lean: only its length is looked at)
+    float n = f[3] * f[3] + f[4] * f[4] + f[5] * f[5] + f[6] * f[6]; return f[1] == 0.f && fabsf(f[0]) <= 1.58f && fabsf(f[2]) <= 6.3f && fabsf(n - 1.f) < 0.02f && dl_noptr(f);
+}
 static int dl_kept(uint64_t a) {   // (c3dlook2) a 2 degree turn written, with the finger still: the game's own keeps it (then put back), a copy is made again from it.
     const float E = 0.035f;                // 1 kept, 0 a copy, -1 the view moved meanwhile (tried again later)
-    float f[3], g[3]; if (!peek1(a, f, 3)) return 0;
-    float y = wrapd(f[2] + E); if (!poke1(a + 8, &y, 1)) return 0;
+    float f[7], g[7]; if (!peek1(a, f, 7) || !dl_sig(f)) return 0;
+    float y = wrapd(f[2] + E); if (!dl_put(a, f, y)) return -1;
     usleep(120000);
-    if (!peek1(a, g, 3)) return 0;
+    if (!peek1(a, g, 7)) return 0;
     float d = wrapd(g[2] - f[2]);
-    if (fabsf(d - E) < E / 3) { float b = wrapd(g[2] - E); poke1(a + 8, &b, 1); return 1; }
+    if (fabsf(d - E) < E / 3) return dl_back(a, f, y, E);
     return fabsf(d) < E / 3 ? 0 : -1;
 }
 // (c3dlook2) the log 005731: the shape alone also matched still memory (angles 0 and a quaternion with no turn, at 0x2011e74, outside the game), which
@@ -272,10 +289,14 @@ static int dl_kept(uint64_t a) {   // (c3dlook2) a 2 degree turn written, with t
 enum { DLN = 8192, DLR = 2048 };
 typedef struct { uint64_t a; float prev[3]; float ys[9], ps[9]; int8_t ny, np, miss, sgn; } dlc_t;
 static dlc_t *g_dlc; static int g_dln;
-static int dl_search(void) {
+// (c3dlook10) in every log so far (more than 30 starts and levels) the game's own angles sit 0x18 bytes after a multiple of 0x100: only such places are looked at, about
+// 15 instead of 1000. Few enough to be tried also while the view moves, and far fewer places written to. DM_C3_DLOOK_ALL=1: every place, as before.
+static uint64_t g_dl_last;   // where they were the last time: looked at first, with the memory around it, after a death or a new level
+static int dl_search(uint64_t wlo, uint64_t whi) {   // the window [wlo, whi) of the memory
+    static int all = -1; if (all < 0) { const char *e = getenv("DM_C3_DLOOK_ALL"); all = e && atoi(e) > 0; }
     FILE *m = fopen("/proc/self/maps", "r"); if (!m) return 0;
     if (!g_dlc && !(g_dlc = calloc(DLN, sizeof *g_dlc))) { fclose(m); return 0; }
-    static float buf[1 << 16]; char line[512]; uint64_t bytes = 0; int64_t t0 = mono(); int full = 0; g_dln = 0;
+    static float buf[1 << 16]; char line[512]; uint64_t bytes = 0; int64_t t0 = mono(); int full = 0; unsigned rest = 0; g_dln = 0;
     for (int pass = 0; pass < 2; pass++) {
         rewind(m);
         while (fgets(line, sizeof line, m) && g_dln < DLN) {
@@ -284,6 +305,9 @@ static int dl_search(void) {
             if (strcmp(perm, "rw-p") || ino) continue;
             char *p = path; while (*p == ' ') p++;
             if (*p && strncmp(p, "[anon:", 6) && strcmp(p, "[heap]")) continue;
+            if (lo < wlo) lo = wlo;
+            if (hi > whi) hi = whi;
+            if (lo >= hi) continue;
             if ((hi - lo >= (256ull << 20)) != (pass == 0)) continue;   // pass 0: the big regions (the game's heap), pass 1: the rest
             int nr = 0;
             for (uint64_t a = lo; a < hi && nr < DLR && g_dln < DLN; ) {
@@ -291,64 +315,88 @@ static int dl_search(void) {
                 struct iovec l = {buf, n}, r = {(void *)(uintptr_t)a, n}; ssize_t got = process_vm_readv(getpid(), &l, 1, &r, 1, 0);
                 if (got <= 0) { a += 4096; continue; }
                 size_t nfl = (size_t)got / 4; bytes += (uint64_t)got;
-                for (size_t i = 0; i + 7 <= nfl && nr < DLR && g_dln < DLN; i++)
+                // (c3dlook11) reading 3 GB at full speed made the game stutter (log 013948: 18 long frames in the 4 s of a search, 4 in the 4 s before): the whole search rests 1 ms every 4 MB (it reads 3 GB in 0.6 to 1.1 s now that it looks at fewer places, log 015717); the one near the last place does not
+                if (!wlo && !(++rest & 15)) usleep(1000);
+                for (size_t i = all ? 0 : ((0x18 - a) & 0xff) / 4, st = all ? 1 : 64; i + 7 <= nfl && nr < DLR && g_dln < DLN; i += st)
                     if (buf[i + 1] == 0.f && fabsf(buf[i + 2]) >= 0.01f && dl_sig(buf + i)) {   // a yaw: not the still memory of the log 005731 (angles 0)
                         dlc_t *c = &g_dlc[g_dln++]; memset(c, 0, sizeof *c); c->a = a + i * 4; memcpy(c->prev, buf + i, 12); nr++; }
-                a += got > 64 ? (uint64_t)got - 28 : (uint64_t)got;   // overlap: a shape that crosses the chunk's end
+                a += got > 64 ? (uint64_t)got - 24 : (uint64_t)got;   // overlap: a shape that crosses the chunk's end
             }
             if (nr >= DLR) full++;
         }
     }
     fclose(m);
-    LOG("[c3dlook] search: %d places with the view's shape (%d regions full), %.0f MB in %.1f s: now move the view left / right and up / down", g_dln, full, bytes / 1048576.0, (mono() - t0) / 1e9);
+    LOG("[c3dlook] search%s: %d places with the view's shape (%d regions full), %.0f MB in %.1f s", wlo ? " near the last place" : "", g_dln, full, bytes / 1048576.0, (mono() - t0) / 1e9);
     return g_dln;
 }
-// (c3dlook6) found with the view still, without the gyroscope. The log 021154: looking for twins with the same angles found none (the game's copies are
-// quaternions and matrices, not angles). The game's own angles have their quaternion 12 bytes after them, which the game makes from them every frame: so a
-// 2 degree turn is written into the yaw of every place with the view's shape (64 at a time, put back afterwards), and the one that keeps it while its own
-// quaternion follows is the game's own. A copy is put back by the game; still memory keeps it but its quaternion stays as it was.
-static int dl_find_still(void) {   // the index of the game's own among g_dlc, -1 none, -2 the view moved (tried again later)
-    enum { CH = 256 }; const float E = 0.035f;   // (c3dlook7) 256 at a time, 80 ms: the game makes the quaternion every frame (about 2 s became under 1)
-    static uint64_t ad[CH]; static uint8_t d0[CH * 28], d1[CH * 28], ok0[CH], ok1[CH];
-    int res = -1, moved = 0, tried = 0, cand[16], nc = 0;
-    for (int i0 = 0; i0 < g_dln && nc < 16; i0 += CH) {
-        int k = g_dln - i0 < CH ? g_dln - i0 : CH;
-        for (int j = 0; j < k; j++) ad[j] = g_dlc[i0 + j].a;
-        peekv(ad, 28, (size_t)k, d0, ok0);
-        for (int j = 0; j < k; j++) { const float *f = (const float *)(d0 + j * 28); if (!ok0[j] || !dl_sig(f)) { ok0[j] = 0; continue; } float y = wrapd(f[2] + E); if (!poke1(ad[j] + 8, &y, 1)) ok0[j] = 0; }
-        usleep(80000);
-        peekv(ad, 28, (size_t)k, d1, ok1);
-        for (int j = 0; j < k; j++) {
-            if (!ok0[j] || !ok1[j]) continue;
-            const float *f = (const float *)(d0 + j * 28), *g = (const float *)(d1 + j * 28); tried++;
-            float d = wrapd(g[2] - f[2]), q0, q1; int kept = fabsf(d - E) < E / 3;
-            int qf = yaw_gen(f + 3, 2, 0, &q0) && yaw_gen(g + 3, 2, 0, &q1) && fabsf(wrapd(q1 - q0) - E) < E / 3;
-            if (kept) { float b = wrapd(g[2] - E); poke1(ad[j] + 8, &b, 1); }   // put back as it was (still memory, and the game's own)
-            if (kept && qf && nc < 16) cand[nc++] = i0 + j;   // written together, a copy of the game's own follows it too: each tried alone below
-            else if (!kept && fabsf(d) > E / 3) moved++;
-        }
+// (c3dlook10) which of the places is the game's own, also while the view moves (before, it had to be still: after a death the finger never let it, log 013948). A 1 degree
+// turn is written into the yaw and taken off again, three to five times; the turn between the two readings is twice that where it is kept, whatever the finger adds in the meantime
+// (its share is about the same both times and goes away in the difference). The game's own keeps it AND its quaternion, made from it every frame, follows; a copy is
+// put back; still memory keeps it but its quaternion stays. All together first, then, if more than one passes, each alone (a copy may follow the game's own).
+static double fmed(const float *v, int n);
+static int dl_prove(const uint64_t *a, int n, uint8_t *pass, float *best) {
+    enum { MX = 256, REP = 5 }; const float E = 0.0175f;
+    static float sa[MX][REP], sq[MX][REP]; static uint8_t good[MX]; int np = 0;   // (c3dlook12) the middle of up to five: a quick finger spoils one or two of them (log 015717: "followed 397%")
+    if (n > MX) n = MX;
+    for (int j = 0; j < n; j++) { good[j] = 0; pass[j] = 0; }
+    for (int rep = 0; rep < REP; rep++) {
+        static float f0[MX][7], f1[MX][7], f2[MX][7]; static uint8_t st[MX]; static float y[MX];
+        for (int j = 0; j < n; j++) { st[j] = peek1(a[j], f0[j], 7) && dl_live(f0[j]); if (st[j]) { y[j] = wrapd(f0[j][2] + E); st[j] = dl_put(a[j], f0[j], y[j]); } }
+        usleep(70000);
+        for (int j = 0; j < n; j++) if (st[j]) { int ok = peek1(a[j], f1[j], 7) && dl_live(f1[j]);
+            // taken off where it is still there: the exact value, or (the view moved on) the same turn back, if the place still has the view's shape
+            float d = ok ? wrapd(f1[j][2] - f0[j][2]) : 0; int same = ok && !memcmp(&f1[j][2], &y[j], 4);
+            float yb = same ? f0[j][2] : wrapd(f1[j][2] - E);
+            if (!ok || (!same && !(fabsf(d - E) < fabsf(d)))) st[j] = 0;   // gone, or put back (nearer to where it was): nothing to take off
+            else st[j] = same ? dl_back(a[j], f0[j], y[j], E) : dl_put(a[j], f1[j], yb); }
+        usleep(70000);
+        for (int j = 0; j < n; j++) if (st[j]) { float q0, q1, q2; if (!peek1(a[j], f2[j], 7) || !dl_live(f2[j])) continue;
+            if (!yaw_gen(f0[j] + 3, 2, 0, &q0) || !yaw_gen(f1[j] + 3, 2, 0, &q1) || !yaw_gen(f2[j] + 3, 2, 0, &q2)) continue;
+            sa[j][good[j]] = (wrapd(f1[j][2] - f0[j][2]) - wrapd(f2[j][2] - f1[j][2])) / 2 / E; sq[j][good[j]++] = (wrapd(q1 - q0) - wrapd(q2 - q1)) / 2 / E; }
+        if (rep == 2) { int sure = 1;   // three that agree everywhere: enough
+            for (int j = 0; j < n && sure; j++) { if (good[j] == 1 || good[j] == 2) sure = 0;
+                for (int i = 1; i < good[j]; i++) if (fabsf(sq[j][i] - sq[j][0]) > 0.4f || fabsf(sa[j][i] - sa[j][0]) > 0.4f) sure = 0; }
+            if (sure) break; }
     }
-    for (int c = 0; c < nc && res < 0; c++) {   // alone: a copy is put back now, the game's own keeps it and its quaternion follows
-        usleep(100000);
-        float f[7], g[7], q0, q1; uint64_t a = g_dlc[cand[c]].a;
-        if (!peek1(a, f, 7) || !dl_sig(f)) continue;
-        float y = wrapd(f[2] + E); if (!poke1(a + 8, &y, 1)) continue;
-        usleep(150000);
-        if (!peek1(a, g, 7)) continue;
-        float d = wrapd(g[2] - f[2]); int kept = fabsf(d - E) < E / 3;
-        int qf = yaw_gen(f + 3, 2, 0, &q0) && yaw_gen(g + 3, 2, 0, &q1) && fabsf(wrapd(q1 - q0) - E) < E / 3;
-        if (kept) { float b = wrapd(g[2] - E); poke1(a + 8, &b, 1); }
-        if (kept && qf) res = cand[c]; else if (!kept && fabsf(d) > E / 3) moved++;
+    *best = 0;
+    for (int j = 0; j < n; j++) if (good[j] >= 2) { float ma = (float)fmed(sa[j], good[j]), mq = (float)fmed(sq[j], good[j]); if (mq > *best) *best = mq;
+        if (ma > 0.5f && ma < 1.6f && mq > 0.5f && mq < 1.6f) { pass[j] = 1; np++; } }
+    return np;
+}
+static int dl_find(void) {   // the index of the game's own among g_dlc, -1 none
+    static uint64_t ad[256]; static uint8_t ps[256]; int cand[16], nc = 0; float best = 0, bm = 0;
+    for (int i0 = 0; i0 < g_dln; i0 += 256) {
+        int k = g_dln - i0 < 256 ? g_dln - i0 : 256; for (int j = 0; j < k; j++) ad[j] = g_dlc[i0 + j].a;
+        dl_prove(ad, k, ps, &best); if (best > bm) bm = best;
+        for (int j = 0; j < k && nc < 16; j++) if (ps[j]) cand[nc++] = i0 + j;
     }
-    LOG("[c3dlook] still search: %d places tried, %d kept the turn with their quaternion, %s", tried, nc, res >= 0 ? "the game's own found (its quaternion followed)" : moved > 2 ? "the view moved: again later" : "none");
-    return res >= 0 ? res : moved > 2 ? -2 : -1;
+    int res = nc == 1 ? cand[0] : -1;
+    for (int c = 0; nc > 1 && c < 2 * nc && res < 0; c++) { ad[0] = g_dlc[cand[c % nc]].a; if (dl_prove(ad, 1, ps, &best)) res = cand[c % nc]; }
+    LOG("[c3dlook] tried %d places: %d kept the turn with their quaternion (the best followed %.0f%%): %s", g_dln, nc, bm * 100, res >= 0 ? "the game's own found" : "none");
+    return res;
+}
+static int64_t g_dl_full;   // the last whole search
+static int dl_find_any(int tries) {   // first where they were, then around it, then all the memory. The index in g_dlc, -1 none
+    int k = -1;
+    if (g_dl_last) {
+        g_dln = 0; if (!g_dlc) g_dlc = calloc(DLN, sizeof *g_dlc); if (!g_dlc) return -1;
+        memset(g_dlc, 0, sizeof *g_dlc); g_dlc[0].a = g_dl_last; peek1(g_dl_last, g_dlc[0].prev, 3); g_dln = 1;
+        if ((k = dl_find()) >= 0) return k;
+        if (dl_search(g_dl_last > (64ull << 20) ? g_dl_last - (64ull << 20) : 1, g_dl_last + (64ull << 20)) && (k = dl_find()) >= 0) return k;
+    }
+    // (c3dlook12) near the last place every second (0.1 s of reading); all the memory at once the first time, then every 4 s, later every 10
+    if (!dl_play() || (g_dl_full && tries && mono() - g_dl_full < (tries < 8 ? 4000000000LL : 10000000000LL))) return -1;
+    g_dl_full = mono();
+    if (!dl_search(0, ~0ull)) return -1;
+    for (int tr = 0; tr < 3 && k < 0 && dl_play(); tr++) { if (tr) usleep(400000); k = dl_find(); }
+    return k;
 }
 static int dcmp(const void *x, const void *y) { double a = *(const double *)x, b = *(const double *)y; return (a > b) - (a < b); }
 static double fmed(const float *v, int n) { double t[9]; for (int i = 0; i < n; i++) t[i] = v[i]; qsort(t, (size_t)n, sizeof *t, dcmp); return t[n / 2]; }
 static void *dl_main(void *arg) {
     (void)arg; setpriority(PRIO_PROCESS, 0, 10);
     LOG("[c3dlook] direct look (beta): the game's view angles are looked for in play; until then the finger works through the gyroscope");
-    int64_t inplay = 0, last = 0, lg = 0; int bad = 0; int chosen = -1;
+    int64_t inplay = 0, last = 0, lg = 0; int bad = 0; int chosen = -1; int tries = 0;
     static uint64_t addr[256]; static uint8_t data[256 * 28], ok[256];
     for (;;) {
         usleep(200000);
@@ -360,8 +408,8 @@ static void *dl_main(void *arg) {
         if (a && atomic_load(&g_dl_ready)) {   // in use: still the view's angles?
             // (c3dlook3) the log 011125: in use, the quaternion after the angles is made from them one frame later, so while the finger moves it lags behind
             // what was just written and the check failed ("gone" after 2 s). The quaternion is compared only with the finger still; the angles' own shape always.
-            float f[7]; int still = fabs(fx) < 0.0003 && fabs(fy) < 0.0003;
-            int okv = peek1(a, f, 7) && f[1] == 0.f && fabsf(f[0]) <= 1.58f && fabsf(f[2]) <= 6.3f && (!still || dl_sig(f));
+            float f[7]; int still = fabs(fx) < 0.0003 && fabs(fy) < 0.0003; static float pv[7]; static uint64_t pa; static int dead;
+            int okv = peek1(a, f, 7) && dl_live(f) && (!still || dl_sig(f));
             {   // (c3dlook7) the user: the horizontal look moves very little. Every 2 s with the finger moving: what it wrote against what the view turned (kept?)
                 static float p0[3]; static int64_t tw; static int hv;
                 if (!hv || now - tw > 2000000000LL) { pthread_mutex_lock(&g_dl_mu); double wp = g_dl_w[0], wy = g_dl_w[1]; g_dl_w[0] = g_dl_w[1] = 0; pthread_mutex_unlock(&g_dl_mu);
@@ -369,22 +417,23 @@ static void *dl_main(void *arg) {
                     if (dg && hv && okv && (fabs(wy) > 0.05 || fabs(wp) > 0.05)) LOG("[c3dlook] in 2 s the finger wrote yaw %+.3f rad, pitch %+.3f rad; the view turned yaw %+.3f rad, pitch %+.3f rad", wy, wp, wrapd(f[2] - p0[2]), f[0] - p0[0]);
                     if (okv) { memcpy(p0, f, sizeof p0); hv = 1; } tw = now; }
             }
+            // (c3dlook10) after a death the old place can stay as it was, with the view's shape, and the finger wrote into it for up to 7 s with nothing on the screen (log 013948,
+            // 744 to 751 s): the angle turned but its quaternion, made by the game every frame, stayed the same to the bit. Twice in a row: looked for again.
+            if (okv && pa == a && play && fabsf(wrapd(f[2] - pv[2])) > 0.003f && !memcmp(f + 3, pv + 3, 16)) dead++; else dead = 0;
+            if (okv) { memcpy(pv, f, sizeof pv); pa = a; }
+            if (dead >= 2) { okv = 0; bad = 3; dead = 0; }
             if (okv) bad = 0; else if (++bad >= 3) {   // three times in a row: not the view any more (a new level)
-                LOG("[c3dlook] the view's angles are gone (%#llx): looked for again", (unsigned long long)a); atomic_store(&g_dl_ready, 0); atomic_store(&g_dl_a, 0); g_dln = 0; chosen = -1; bad = 0; }
+                LOG("[c3dlook] the view's angles are gone (%#llx): looked for again", (unsigned long long)a); atomic_store(&g_dl_ready, 0); g_dl_last = a; atomic_store(&g_dl_a, 0); g_dln = 0; chosen = -1; bad = 0; last = 0; tries = 0; }
             continue;
         }
         if (!g_dln) {
-            if (play && now - inplay > 1000000000LL && now - last > 10000000000LL) { last = now; if (!dl_search())   // (c3dlook7) 1 s in play, was 3
-                LOG("[c3dlook] the view's shape not found: again in 10 s (the gyroscope meanwhile)");
-                else for (int tr = 0; tr < 4; tr++) {   // (c3dlook5) first with the view still: no finger needed
-                    int k = dl_find_still();
-                    if (k >= 0) { dlc_t c = g_dlc[k]; g_dlc[0] = c; g_dln = 1; chosen = 0;
-                        LOG("[c3dlook] the game's view angles at %#llx (found still)%s", (unsigned long long)c.a, g_dl_learnt ? ": direct look on" : ": now move the view left / right and up / down to learn how much it turns");
-                        if (g_dl_learnt) { atomic_store(&g_dl_a, c.a); atomic_store(&g_dl_ready, 1); g_dln = 0; chosen = -1; }
-                        break; }
-                    if (k == -1) break;
-                    usleep(1000000);   // the view moved: a second later
-                } }
+            if (play && now - inplay > 1000000000LL && now - last > 1000000000LL) {   // (c3dlook7) 1 s in play; (c3dlook12) again 1 s after a miss (dl_find_any)
+                int k = dl_find_any(tries); last = mono();
+                if (k < 0) { g_dln = 0; tries++; }
+                else { tries = 0; dlc_t c = g_dlc[k]; g_dlc[0] = c; g_dln = 1; chosen = 0; g_dl_last = c.a;
+                    LOG("[c3dlook] the game's view angles at %#llx%s", (unsigned long long)c.a, g_dl_learnt ? ": direct look on" : ": now move the view left / right and up / down to learn how much it turns");
+                    if (g_dl_learnt) { atomic_store(&g_dl_a, c.a); atomic_store(&g_dl_ready, 1); g_dln = 0; chosen = -1; } }
+            }
             continue;
         }
         if (!play) continue;
@@ -437,6 +486,8 @@ void dm_c3_dlook_set_ratios(double ry, double rp) {   // (c3dlook5) front_androi
 }
 int dm_c3_dlook_ratios(double *ry, double *rp);
 int dm_c3_dlook_ratios(double *ry, double *rp) { if (!g_dl_learnt) return 0; *ry = g_dl_r[1]; *rp = g_dl_r[0]; return 1; }
+int dm_c3_dlook_state(void);
+int dm_c3_dlook_state(void) { return !atomic_load(&g_dl_on) ? 0 : atomic_load(&g_dl_a) && atomic_load(&g_dl_ready) ? 1 : 2; }   // (c3dlook10) gfx_vk_present.c's counter: 0 the row is off, 1 the finger writes the view, 2 not found yet (the gyroscope meanwhile)
 int dm_c3_dlook_add(double ax, double ay, int on);
 int dm_c3_dlook_add(double ax, double ay, int on) {   // front_android.c: the finger's turn (rev: ax up / down, ay left / right). 1: written into the view, 0: the caller feeds the gyroscope
     atomic_store(&g_dl_on, on);
@@ -444,7 +495,7 @@ int dm_c3_dlook_add(double ax, double ay, int on) {   // front_android.c: the fi
     uint64_t a = atomic_load(&g_dl_a);
     if (!a || !atomic_load(&g_dl_ready) || !dl_play()) { pthread_mutex_lock(&g_dl_mu); g_dl_f[0] += ax; g_dl_f[1] += ay; pthread_mutex_unlock(&g_dl_mu); return 0; }
     pthread_mutex_lock(&g_dl_mu); g_dl_f[0] += ax; g_dl_f[1] += ay; pthread_mutex_unlock(&g_dl_mu);   // (c3dlook3) also in use: the thread knows when the finger is still
-    float f[3]; if (!peek1(a, f, 3) || f[1] != 0.f) return 0;
+    float f[7]; if (!peek1(a, f, 7) || !dl_live(f)) return 0;   // (c3dlook9) no write where the view is gone (a new level): before, a 0 in the middle was enough
     float p = f[0] + (float)(ax * g_dl_r[0]), y = wrapd(f[2] + (float)(ay * g_dl_r[1]));
     if (p > 1.40f) p = 1.40f; else if (p < -1.40f) p = -1.40f;   // 80 degrees up or down at most
     pthread_mutex_lock(&g_dl_mu); g_dl_w[0] += p - f[0]; g_dl_w[1] += wrapd(y - f[2]); pthread_mutex_unlock(&g_dl_mu);
@@ -463,6 +514,7 @@ void dm_c3_cam_tick(void) {
 }
 #else
 void dm_c3_cam_tick(void) {}
+int dm_c3_dlook_state(void) { return 0; }
 int dm_c3_dlook_add(double ax, double ay, int on) { (void)ax; (void)ay; (void)on; return 0; }
 void dm_c3_dlook_tick(int on) { (void)on; }
 void dm_c3_dlook_set_ratios(double ry, double rp) { (void)ry; (void)rp; }

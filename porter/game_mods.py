@@ -25,10 +25,15 @@
 #       ranges kept from the original and the bytes we added), written into pak under each name of entries. The
 #       delta checks the original it was made against (length + CRC) and the result: a mismatch changes nothing.
 #   {"op": "gfx_move", "src_pak": "<RomFS path>", "src_entry": "<path>", "pak": "<RomFS path>", "entries": [...],
-#    "depths": [...], "dx": <twips>, "dy": <twips>}
+#    "depths": [...], "dx": <twips>, "dy": <twips>, "scale": <factor>, "every_run": true}
 #       a Flash file from the game's own copy in src_pak with the top-level PlaceObject2 at each of depths moved by
 #       dx, dy (twips, 20 per pixel), written into pak under each name of entries. Every depth must be found, or
-#       nothing changes. (Crysis 3: the HUD's weapon / ammo box out of the way, our own counter stands for it.)
+#       nothing changes. (Crysis 3: the HUD's weapon / ammo box out of the way, our own counter stands for it.) scale resizes it in place;
+#       every_run: done at every rebuild of the runtime too, not only at the Port (derive_paks).
+#   {"op": "pak_text", "src_pak": ..., "entry": ..., "pak": ..., "sub": [["<regex>", "<text>"], ...], "count": <n>, "if_file": "<name>", "backup_save": "<name>"}
+#       done at every rebuild: a text file of the game's src_pak, with the substitutions, written into pak - only while the file if_file lies in the
+#       game's mods folder (a player's own switch, not in the repository); without it an entry written before goes back to the game's text. count: how
+#       many places must match, else nothing changes. backup_save: before the first time, the save is copied to the app's saves/<name>.
 #   {"op": "carry", "pak": "<RomFS path>"}
 #       the player's own changes to the pak survive a new Port: after every Port the pak's entries are recorded
 #       (<pak>.base.json, name -> CRC); before the next extraction every entry that differs from that record is
@@ -134,8 +139,9 @@ def _gfx_delta(romfs, op, base):
     return f'{op["pak"]}: {", ".join(op["entries"])} ' + ('rebuilt' if changed else 'already there')
 
 
-def _swf_move(body: bytes, depths, dx, dy):
-    """The SWF body (after the 8-byte header, uncompressed) with the top-level PlaceObject2 at depths moved."""
+def _swf_move(body: bytes, depths, dx, dy, scale=1.0):
+    """The SWF body (after the 8-byte header, uncompressed) with the top-level PlaceObject2 at depths moved
+    and, with scale, resized about their own origin (their scale times this)."""
     import struct
     class R:
         def __init__(s, b, pos): s.b = b; s.p = pos * 8
@@ -154,6 +160,7 @@ def _swf_move(body: bytes, depths, dx, dy):
         if r.u(1): n = r.u(5); sc = (r.sg(n), r.sg(n))
         if r.u(1): n = r.u(5); ro = (r.sg(n), r.sg(n))
         n = r.u(5); tx, ty = r.sg(n) + dx, r.sg(n) + dy; end = (r.p + 7) >> 3
+        if scale != 1.0: sc = tuple(round(v * scale) for v in (sc or (65536, 65536))); ro = tuple(round(v * scale) for v in ro) if ro else None
         bits = []
         def put(v, n): bits.extend((v >> (n - 1 - k)) & 1 for k in range(n))
         for pair in (sc, ro):
@@ -186,11 +193,36 @@ def _gfx_move(romfs, op):
     if info is None: return f'[RED] {op["src_entry"]}: not in {op["src_pak"]}'
     orig = _raw_read(src, info)
     if orig[:3] not in (b'CFX', b'CWS'): return f'[RED] {op["src_entry"]}: not a compressed Flash file, left alone'
-    body, moved = _swf_move(zlib.decompress(orig[8:]), set(op['depths']), int(op['dx']), int(op['dy']))
+    body, moved = _swf_move(zlib.decompress(orig[8:]), set(op['depths']), int(op.get('dx', 0)), int(op.get('dy', 0)), float(op.get('scale', 1)))
     if moved != set(op['depths']): return f'[RED] {op["src_entry"]}: depths {sorted(set(op["depths"]) - moved)} not found, left alone'
     gfx = orig[:4] + struct.pack('<I', len(body) + 8) + zlib.compress(body, 9)
     changed = _put_entries(pak, {e: gfx for e in op['entries']})
     return f'{op["pak"]}: {", ".join(op["entries"])} ' + ('moved' if changed else 'already there')
+
+
+def _pak_text(tid, romfs: Path, op, base):
+    import re, shutil
+    src, pak = romfs / op['src_pak'], romfs / op['pak']
+    for f in (src, pak):
+        if not f.is_file(): return f'{f.name}: not found'
+    on = (base / op['if_file']).is_file(); want = op['entry'].lower()
+    def find(p):
+        with zipfile.ZipFile(p) as z: return next((i for i in z.infolist() if i.filename.replace('\\', '/').lower() == want), None)
+    if not on and not find(pak): return None   # off, and never written: nothing to do or say
+    info = find(src)
+    if info is None: return f'[RED] {op["entry"]}: not in {op["src_pak"]}'
+    text = _raw_read(src, info).decode('utf-8')
+    if on:
+        n = 0
+        for a, b in op['sub']: text, k = re.subn(a, b, text); n += k
+        if n != op['count']: return f'[RED] {op["entry"]}: {n} places in place of {op["count"]}, left alone'
+        if op.get('backup_save'):   # RomFS is <files>/work/<build>/extract/<version>/RomFS
+            files = romfs.parents[4]; s, d = files / 'save' / str(tid).upper(), files / 'saves' / op['backup_save']
+            if s.is_dir() and not d.exists():
+                try: shutil.copytree(s, d); _say(f'the save copied to saves/{d.name}')
+                except Exception as e: return f'[RED] the save could not be copied ({e}): {op["entry"]} left alone'
+    changed = _put_entries(pak, {op['entry']: text.encode('utf-8')})
+    return f'{op["pak"]}: {op["entry"]} ' + (('changed' if on else 'back to the game\'s') if changed else 'already there')
 
 
 def _cfg(romfs, op):
@@ -271,7 +303,7 @@ def apply_romfs(tid, romfs: Path):
             elif kind == 'pak_files': r = _pak_files(romfs, op, d)
             elif kind == 'gfx_delta': r = _gfx_delta(romfs, op, d)
             elif kind == 'gfx_move': r = _gfx_move(romfs, op)
-            elif kind in ('carry', 'pack_replace', 'pack_copy', 'pak_without', 'pak_variants'): continue
+            elif kind in ('carry', 'pack_replace', 'pack_copy', 'pak_without', 'pak_variants', 'pak_text'): continue
             else: r = f'[RED] unknown operation {kind!r}'
         except Exception as e: r = f'[RED] {op.get("op")}: {e}'
         _say(r)
@@ -327,9 +359,21 @@ def carry_restore(tid, work: Path, romfs: Path):
 
 
 def derive_paks(tid, romfs: Path):
-    """After carry_restore: the pak_without copies, from the finished paks. Never raises."""
+    """After carry_restore: the pak_without copies, from the finished paks. Never raises.
+
+    First the prompt icons (gfx_delta) and the moves marked "every_run" (the hint's size): this runs at every rebuild of the
+    runtime too, so an app update or a patch that brings new ones needs no new Port. Nothing is written when they are there."""
     d = folder(tid)
     if not d or not (d / 'mods.json').is_file(): return
+    try: deltas = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') == 'gfx_delta' or (op.get('op') == 'gfx_move' and op.get('every_run'))]
+    except Exception: return
+    for op in deltas:
+        try: _say(_gfx_delta(romfs, op, d) if op['op'] == 'gfx_delta' else _gfx_move(romfs, op))
+        except Exception as e: _say(f'[RED] {op["op"]}: {e}')
+    try:
+        for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')):
+            if op.get('op') == 'pak_text' and (m := _pak_text(tid, romfs, op, d)): _say(m)
+    except Exception as e: _say(f'[RED] pak_text: {e}')
     try: ops = [op for op in json.loads((d / 'mods.json').read_text(encoding='utf-8')) if op.get('op') in ('pak_without', 'pak_variants')]
     except Exception: return
     for op in ops:
