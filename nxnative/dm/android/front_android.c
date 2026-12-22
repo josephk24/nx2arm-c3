@@ -150,7 +150,7 @@ static _Atomic int g_c3slow = 4;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 5 ? 1.0f / (float)C3SLOW_X[l] : 0; }
 int dm_c3_slow_level(void) { return atomic_load(&g_c3slow); }
 // nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (c3hud3: 0 high, 1 the game's own: no move, no map key)
-static _Atomic int g_c3kd = 1, g_c3ka = 2;   // (c3kill1) the silent kill: distance 0 = 2 m, 1 = 3 m; angle 0 = 180, 1 = 240, 2 = 360 (read when the game opens c3/scripts.pak: from the next start)
+static _Atomic int g_c3kd = 1, g_c3ka = 3;   // (c3kill1) the silent kill: distance 0 = 2 m, 1 = 3 m; angle 0 = 140 (2 m and 140: the game's own), 1 = 180, 2 = 240, 3 = 360 (read when the game opens c3/scripts.pak: from the next start)
 static _Atomic int g_c3hudo = 0;   // (c3hudo1) the game's own weapon / ammo box: 0 hidden (patch4.pak's moved HUD file, as before), 1 shown (RomFS/patch/patch4_hudorig.pak is read instead); read when the game opens the pak, at its start
 static _Atomic int g_c3ico = 0;   // (c3styles1) the icon style: 0 colour, 1 green; what the next start uses (the running game keeps the one it started with)
 static _Atomic int g_c3mk = 0, g_c3hsz = 0, g_c3hpos = 1;   // (c3beta1) the minimap and the ammo stay where the game puts them (down): "original" (1) always
@@ -179,7 +179,7 @@ int dm_c3_kill_saved(int angle) { return atomic_load(angle ? &g_c3ka : &g_c3kd);
 int dm_c3_kill(int *m, int *deg);
 int dm_c3_kill(int *m, int *deg) {   // (c3kill1) hle_fs.c: the variant the game reads this run (the values at its first call)
     static int d = -1, a = -1; if (d < 0) { d = atomic_load(&g_c3kd); a = atomic_load(&g_c3ka); }
-    *m = d ? 3 : 2; *deg = a == 2 ? 360 : a == 1 ? 240 : 180; return 1;
+    *m = d ? 3 : 2; *deg = a == 3 ? 360 : a == 2 ? 240 : a == 1 ? 180 : 140; return 1;
 }   // (c3hudo1) hle_fs.c and the menu
 int dm_c3_icostyle_saved(void) { return atomic_load(&g_c3ico); }   // (c3styles1) the menu's row
 int dm_c3_icostyle(void) { static int v = -1; if (v < 0) { v = atomic_load(&g_c3ico); if (v < 0 || v > 1) v = 0; } return v; }   // (c3styles1) the style this run started with: the pad's skin and the prompts' icons read it, once
@@ -310,7 +310,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3silpop=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3silpop, v);   // (c3silpop1)
         else if (sscanf(line, "c3hudorig=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3hudo, v);   // (c3hudo1)
         else if (sscanf(line, "c3kd=%d", &v) == 1 && (v == 2 || v == 3)) atomic_store(&g_c3kd, v == 3);   // (c3kill1) metres, as the app's rows wrote them
-        else if (sscanf(line, "c3ka=%d", &v) == 1 && (v == 180 || v == 240 || v == 360)) atomic_store(&g_c3ka, v == 360 ? 2 : v == 240 ? 1 : 0);
+        else if (sscanf(line, "c3ka=%d", &v) == 1 && (v == 140 || v == 180 || v == 240 || v == 360)) atomic_store(&g_c3ka, v == 360 ? 3 : v == 240 ? 2 : v == 180 ? 1 : 0);
         else if (sscanf(line, "c3hudpos=%d", &v) == 1 && v >= 0) { /* (c3beta1) the saved place is ignored: the minimap stays down */ }
         else if (sscanf(line, "c3act=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3act, v);   // (c3menu1)
         else if (sscanf(line, "c3top=%d", &v) == 1 && v >= 0 && v < 5) atomic_store(&g_c3hst, v);   // (c3menu3: the Top HUD row; c3menu1's c3hst / c3tabst are not read)
@@ -384,7 +384,7 @@ static void settings_save(void) {
     fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), atomic_load(&g_c3_aspect), C3SLOW_X[atomic_load(&g_c3slow) % 5]);
     if (atomic_load(&g_back_fx)) fprintf(f, "back_xy=%d,%d\n", atomic_load(&g_back_fx), atomic_load(&g_back_fy));   // nx2arm-c3   // nx2arm-c3
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
-    fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 2 ? 360 : atomic_load(&g_c3ka) == 1 ? 240 : 180);   // (c3kill1)
+    fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 3 ? 360 : atomic_load(&g_c3ka) == 2 ? 240 : atomic_load(&g_c3ka) == 1 ? 180 : 140);   // (c3kill1)
     { double ry, rp; int dm_c3_dlook_ratios(double *, double *); if (dm_c3_dlook_ratios(&ry, &rp)) fprintf(f, "c3dlr=%.4f,%.4f\n", ry, rp); }   // (c3dlook5)
     fprintf(f, "c3hints=%d\nc3silpop=%d\n", atomic_load(&g_c3hints), atomic_load(&g_c3silpop));
     fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\nc3icons=%d\nc3hudorig=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico), atomic_load(&g_c3hudo));
@@ -1317,7 +1317,7 @@ static void menu_do(int item) {
         atomic_store(&g_c3ico, (atomic_load(&g_c3ico) + 1) % 2); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_KD || item == OVM_C3_KA) {   // (c3kill1) the silent kill rows: one value on with each press, from the next start
-        _Atomic int *k = item == OVM_C3_KA ? &g_c3ka : &g_c3kd; atomic_store(k, (atomic_load(k) + 1) % (item == OVM_C3_KA ? 3 : 2)); atomic_fetch_add(&g_fps_ver, 1); settings_save();
+        _Atomic int *k = item == OVM_C3_KA ? &g_c3ka : &g_c3kd; atomic_store(k, (atomic_load(k) + 1) % (item == OVM_C3_KA ? 4 : 2)); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_DLOOK) {   // (c3dlook1) Direct look (beta): the finger writes the game's view angles (c3_cam.c), live
         (void)dm_c3_sw(0); atomic_fetch_xor(&g_c3sw, 1 << C3SW_DLOOK); atomic_fetch_add(&g_fps_ver, 1); settings_save();

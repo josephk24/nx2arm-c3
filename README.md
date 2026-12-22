@@ -102,8 +102,8 @@ Tap the gear. Changes apply at once, except the rows marked *restart*.
 | Jump / crouch (beta) | OFF: two keys. Swipe or Arrows: one key, swipe up to jump, down to crouch | OFF |
 | Icons (beta, *restart*) | Colour or green | Colour |
 | Direct look (beta) | The finger turns the camera directly instead of through the gyroscope. See the known limits | Off |
-| Kill distance (*restart*) | How close you must be for a silent kill: 2 or 3 m | 3 m |
-| Kill angle (*restart*) | From which side it works: 180, 240 or 360 degrees | 360 |
+| Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | 3 m |
+| Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | 360 |
 
 ### HUD
 
@@ -114,6 +114,8 @@ Tap the gear. Changes apply at once, except the rows marked *restart*.
 | Action cross | Groups some keys in one cross | No |
 | Cloak key | Its picture: the crossed eye or the classic one | Eye |
 | Minimap place, size and key | Moves the minimap to the top (experimental). Size and key count only there | Original |
+| Game hints (*restart*) | The game's written hints at the bottom. No: a clean screen, the keys still blink | Yes |
+| Silent kill button | On the melee key, or a knife by the fire key | Melee key |
 | Original ammo (*restart*) | Shows the game's own ammo box | No |
 
 ## Tips

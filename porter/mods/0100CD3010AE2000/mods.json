@@ -136,6 +136,13 @@
   ],
   "variants": [
    {
+    "out": "c3/scripts_k2_140.pak",
+    "set": {
+     "maxDist": "2.0",
+     "angleRange": "140"
+    }
+   },
+   {
     "out": "c3/scripts_k2_180.pak",
     "set": {
      "maxDist": "2.0",
@@ -154,6 +161,13 @@
     "set": {
      "maxDist": "2.0",
      "angleRange": "360"
+    }
+   },
+   {
+    "out": "c3/scripts_k3_140.pak",
+    "set": {
+     "maxDist": "3.0",
+     "angleRange": "140"
     }
    },
    {

@@ -89,6 +89,8 @@ object C3Rows {
                 listOf("Tab" to "Scheda", "Bars" to "Barre", "Bars + health" to "Barre + salute", "Arcs" to "Semicerchi", "Off" to "Spento")),
             steps("Ammo in the centre", "Munizioni al centro", "c3ammo", 0, listOf(0, 1), listOf("Yes" to "Sì", "No" to "No")),
             steps("Cloak key", "Tasto invisibilità", "c3clk", 0, listOf(0, 2), listOf("Eye" to "Occhio", "Classic" to "Classica")),
+            steps("Game hints", "Suggerimenti del gioco", "c3hints", 1, listOf(1, 0), listOf("Yes" to "Sì", "No" to "No")),   // (c3hints1)
+            steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "By the fire key" to "Vicino allo sparo")),   // (c3silpop1)
         )),
         Triple("CRYSIS", "CRYSIS", listOf(
             useRow,
@@ -106,12 +108,12 @@ object C3Rows {
             bit("Press outline", "Contorno alla pressione", 5),
             C3Row("Silent kill: distance", "Uccisione silenziosa: distanza",
                 { s -> if (s.get("c3kd") == 2) 0 else 1 },
-                listOf("2 m" to "2 m", "3 m" to "3 m"),
+                listOf("Original (2 m)" to "Originale (2 m)", "3 m" to "3 m"),
                 { s, v -> s.set("c3kd", if (v == 0) 2 else 3); C3Kill.apply(s) }),
             C3Row("Silent kill: angle", "Uccisione silenziosa: angolo",
-                { s -> listOf(180, 240, 360).indexOf(s.get("c3ka") ?: 360).let { i -> if (i < 0) 2 else i } },
-                listOf("180" to "180", "240" to "240", "360" to "360"),
-                { s, v -> s.set("c3ka", listOf(180, 240, 360)[v]); C3Kill.apply(s) }),
+                { s -> listOf(140, 180, 240, 360).indexOf(s.get("c3ka") ?: 360).let { i -> if (i < 0) 3 else i } },
+                listOf("Original (140)" to "Originale (140)", "180" to "180", "240" to "240", "360" to "360"),
+                { s, v -> s.set("c3ka", listOf(140, 180, 240, 360)[v]); C3Kill.apply(s) }),
         )),
     )
 
@@ -120,7 +122,7 @@ object C3Rows {
     /** The beta's short list: four rows on one page (the language is the start page's EN/IT chip). */
     val tabs: List<Triple<String, String, List<C3Row>>> = listOf(   // (c3app1) three pages: GAME, HUD, CRYSIS
         Triple("GAME", "GIOCO", listOf(row("Motion aim"), row("Touch feedback"), row("Frame rate"), row("Aim"), row("Use button"))),
-        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"))),
+        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"), row("Game hints"), row("Silent kill button"))),
         Triple("CRYSIS", "CRYSIS", listOf(row("Auto armour"), row("Bow: aim off after shot"), row("Slow motion in weapon menu"), row("Silent kill: distance"), row("Silent kill: angle"), row("Press outline"))),
     )
 }
@@ -259,8 +261,10 @@ object C3Help {
         "Bow: aim off after shot" to ("After a bow shot the aim is let go by itself (touch only)." to "Dopo un tiro con l'arco la mira si toglie da sola (solo touch)."),
         "Slow motion in weapon menu" to ("Slows the game while the weapon menu is open: 2x to 10x slower (touch only)." to "Rallenta il gioco mentre il menu armi è aperto: da 2 a 10 volte (solo touch)."),
         "Action swipe wheel" to ("Swipe on the wheel button to pick an action without opening it." to "Scorri sul tasto ruota per scegliere un'azione senza aprirla."),
-        "Silent kill: distance" to ("How close you must be to silently kill a guard while cloaked. Next game start." to "A che distanza puoi uccidere in silenzio una guardia col mantello. Dal prossimo avvio."),
-        "Silent kill: angle" to ("From how wide an angle around the guard the silent kill works (360 = any side). Next game start." to "Da quanto largo è l'angolo attorno alla guardia per l'uccisione silenziosa (360 = ogni lato). Dal prossimo avvio."),
+        "Game hints" to ("The game's written hints at the bottom. No: a clean screen, the keys still blink when the game asks for them. Next game start." to "Le scritte di aiuto del gioco in basso. No: schermo pulito, i tasti lampeggiano lo stesso quando servono. Dal prossimo avvio."),
+        "Silent kill button" to ("Where the silent kill shows: on the melee key, or as a knife by the fire key." to "Dove compare l'uccisione silenziosa: sul tasto pugno, o come un coltello vicino allo sparo."),
+        "Silent kill: distance" to ("How close you must be to silently kill a guard while cloaked. The game's own is 2 m. Next game start." to "A che distanza puoi uccidere in silenzio una guardia col mantello. L'originale è 2 m. Dal prossimo avvio."),
+        "Silent kill: angle" to ("From how wide an angle around the guard the silent kill works (360 = any side). The game's own is 140, from behind. Next game start." to "Da quanto largo è l'angolo attorno alla guardia per l'uccisione silenziosa (360 = ogni lato). L'originale è 140, da dietro. Dal prossimo avvio."),
         "Press outline" to ("A cyan outline round a button while you press it." to "Un contorno ciano attorno al tasto mentre lo premi."),
     )
     fun of(en: String, ital: Boolean): String? = H[en]?.let { (e, i) -> if (ital) i else e }
