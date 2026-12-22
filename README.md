@@ -21,7 +21,8 @@ This repository and its releases contain **no game files and no keys**. You brin
 
 1. Download `Crysis3-C3-<version>.apk` from the [latest release](../../releases/latest) and install it.
 2. In the app, pick `prod.keys`, the base game file and the firmware (optional). Wait for the one-time environment setup.
-3. Press **PORT**. It builds the game on the device, which takes a while.
+3. Press **PORT** and keep the app open: about 7 minutes on the test phone (Snapdragon 8 Gen 1). Afterwards the game runs without the original
+   files: you can move them to a computer to free the space, and bring them back only to port again.
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
 
 Updating the app later: the app checks this repository's latest release and tells you when a newer one exists.
