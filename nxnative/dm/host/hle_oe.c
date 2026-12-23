@@ -173,7 +173,10 @@ HLE_FORCE("_ZN2nn2oe34DisableAlbumImageTakenNotificationEv", "screenshot-taken n
 HLE_FORCE("_ZN2nn2oe33EnableAlbumImageTakenNotificationEv", "screenshot-taken notifications (through am); the host takes no system screenshots, so none is ever sent", void, h_oe_AlbumNotifyOn, void) {}
 HLE_FORCE("_ZN2nn2oe24IsInStoreDemoModeEnabledEv", "retail store demo mode (through am); never", unsigned, h_oe_StoreDemo, void) { return 0; }
 void dm_c3_load_cfg(int cfg) __attribute__((weak));   // android/c3_load.c: Crysis 3 marks its loading screens with it
+// nx2arm-c3 (c3lamp13): when the game last changed its clock config. Crysis 3 takes the loading one as a load starts and the usual one back as it ends (loader.c dm_c3_hint_mask)
+volatile int64_t g_oe_perf_change_t;
 HLE_FORCE("_ZN2nn2oe27SetPerformanceConfigurationENS0_15PerformanceModeEi", "set the CPU/GPU clock config; the host does not scale clocks", void, h_oe_SetPerfCfg, int mode, int cfg) {
+    { static _Atomic int last = -1; if (atomic_exchange(&last, cfg) != cfg) g_oe_perf_change_t = now_ns(); }
     LOG("oe::SetPerformanceConfiguration mode=%d cfg=%#x (ignored)", mode, cfg);
     if (dm_c3_load_cfg) dm_c3_load_cfg(cfg);
 }

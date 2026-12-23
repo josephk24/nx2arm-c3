@@ -2116,7 +2116,14 @@ static void *completion_main(void *a) {
             // Crysis Remastered only. Samples passed is a running count on the queue (nvn_mtl.m "Occlusion queries"), and this game takes the difference of a report before and one after each
             // box (hundreds in a row over its 288x180 depth). One fixed value made every difference 0, "hidden": rocks, plants and terrain gone until close. Nothing is counted here, so each
             // report is 2^20 above the one before it: every query says "visible"
-            static uint64_t samples; if (o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED) samples += 1u << 20;
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+            // nx2arm-c3 (c3mare2): Crysis 3 also reads how many samples passed: 2^20 an answer turned the explosions' fire into a flat white ball. A small count: the sea still counts
+            // as seen. DM_C3_VIS_SAMPLES=<n>: another one
+            static uint64_t each; if (!each) { const char *e = getenv("DM_C3_VIS_SAMPLES"); each = e && atoi(e) > 0 ? (uint64_t)atoi(e) : 64; }
+#else
+            enum { each = 1u << 20 };
+#endif
+            static uint64_t samples; if (o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED) samples += each;
             uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? samples | 1 : 0, ts};
 #else
             uint64_t rec[2] = {o->type == 0 || o->type == 0x10 ? (DM_GAME_RENDER_COND ? 0 : ts) : o->type == NVN_COUNTER_TYPE_SAMPLES_PASSED ? (1u << 20) : 0, ts};

@@ -38,7 +38,7 @@ Taken on the test phone with beta04.
 ## What is in this fork
 
 - A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
-- Two icon styles, colour and green, and several looks for the health and energy bars at the top.
+- Two icon styles, Colour and Nanosuit, and several looks for the health and energy bars at the top.
 - A pad editor for the game pad and for the menu pads.
 - Helpers for touch: automatic armour, aim locked with a tap (optional), slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
@@ -63,6 +63,16 @@ Menu, GAME tab, **Edit layout**.
 - Drag a key to move it. Pinch, or use **-** and **+**, to resize it. With no key chosen, **-** and **+** resize them all.
 - **Undo** takes back one change at a time. **Reset** gives the starting layout again. Nothing is kept until **Save**.
 - The gear, the + and the suit key are part of the HUD and stay where they are.
+
+### The minimap at the top (beta)
+
+HUD tab, *Minimap place*: High. The game draws the map inside its own Safe Area, so with another border the map can be cut on the left
+and the visor key can sit off it. In that case open **Safe Area** in the game's own options and bring the side borders in, a little at a time,
+until the whole map shows and the visor key sits on its corner. The game shows no number; on the test phone it looks like this:
+
+![The game's Safe Area screen as set on the test phone](docs/c3/img/safe-area.jpg)
+
+![The minimap at the top with the visor key on its corner, Nanosuit icons](docs/c3/img/minimap-high.jpg)
 
 ## Options
 
@@ -115,7 +125,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 | Ammo in the centre | Our ammo counter in the middle, instead of the game's box | Yes |
 | Action cross | Groups some keys in one cross | No |
 | Cloak key | Its picture: the crossed eye or the classic one | Eye |
-| Minimap place, visor and size | Moves the minimap to the top (experimental). There a tap on the map opens the visor, and you choose its size | Original |
+| Minimap place, visor and size | Moves the minimap to the top (beta). There a tap on the map opens the visor, and you choose its size | Original |
 | Silent kill button | On the melee key, or a knife by the fire key | Melee key |
 | Original ammo (*restart*) | Shows the game's own ammo box | No |
 
@@ -128,7 +138,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 ## Known limits
 
 - Beta, one tested phone. No performance promises on other devices.
-- No dedicated gamepad layout for vehicles yet: you play on the normal one.
+- The vehicles' touch gamepad (beta08) is new and tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
 - Direct look (beta) is off at the start and still being worked on. It needs a few seconds to find the view: look left and right with your finger, then let go for a moment. When the game runs slowly, or after you leave the app and come back, it can take much longer or make the game stutter. Until it is found the gyroscope does the aiming. If it bothers you, turn it off.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.

@@ -80,12 +80,16 @@
    [
     "<ReplayMissionButton ([^>]*?) restrict=\"\\w+\"",
     "<AssetButton \\1"
+   ],
+   [
+    "<ReplayMenuButton ",
+    "<Button "
    ]
   ],
-  "count": 6,
+  "count": 7,
   "if_file": "all_missions.txt",
   "backup_save": "before-all-missions",
-  "note": "Replay mission offers every mission, finished or not: for testing, only on a phone that has all_missions.txt here"
+  "note": "Replay mission is there with no mission finished yet, and offers every mission, finished or not: for testing, only on a phone that has all_missions.txt here"
  },
  {
   "op": "carry",

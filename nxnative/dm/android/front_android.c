@@ -214,9 +214,10 @@ static _Atomic int g_set_labels = -1;   // a controller's face buttons by their 
 #define CUST_K 4
 // (patch-c3ctx3, NxBridge) one such layout per context set: 0 the game's (settings.txt ui=), 1 menus, 2 the weapon menu, 3 films / death (ui@menu=, ui@arma=, ui@film=);
 // g_cust is the set in use (g_cset: loader.c dm_c3_ctx_set, kept while nx2Arm's menu is open). A context's control with no place of its own takes the game's
-static _Atomic int g_custs[4][2][2][DM_AOV_N][CUST_K], g_cust_ver, g_edit, g_cset;
+#define CSETS 5   // (c3auto) 4: the vehicle pad (ui@auto=)
+static _Atomic int g_custs[CSETS][2][2][DM_AOV_N][CUST_K], g_cust_ver, g_edit, g_cset;
 #define g_cust (g_custs[atomic_load(&g_cset)])
-static const char *const CSET_NAMES[4] = {"", "menu", "arma", "armat"};
+static const char *const CSET_NAMES[CSETS] = {"", "menu", "arma", "armat", "auto"};
 static const char *const LAYOUT_NAMES[2] = {"tablet", "phone"};
 static int ctl_named(const char *n) { for (int i = 0; i < OV_N; i++) if (!strcmp(OV_LAYOUTS[0][i].name, n)) return i; return -1; }
 // patch-c3wsel1/wsel2 (NxBridge, Crysis 3): the wheel's icons are the player's choice, in 6 fixed places (clockwise from the top; a place can stay empty).
@@ -340,9 +341,9 @@ static void settings_load(void) {
         } else if (!strncmp(line, "ui@", 3)) {   // (patch-c3ctx3) ui@<set>=<layout>,<control>,<x>,<y>,<size>[,<hidden>]: a context set's own place
             char setn[16], lay[16], name[32]; int x, y, z, hid = 0, l, i, k;
             if (sscanf(line + 3, "%15[^=]=%15[^,],%31[^,],%d,%d,%d,%d", setn, lay, name, &x, &y, &z, &hid) < 6 || (i = ctl_named(name)) < 0) continue;
-            for (k = 1; k < 4 && strcmp(setn, CSET_NAMES[k]); k++) {}
+            for (k = 1; k < CSETS && strcmp(setn, CSET_NAMES[k]); k++) {}
             for (l = 0; l < 2 && strcmp(lay, LAYOUT_NAMES[l]); l++) {}
-            if (k == 4 || l == 2) continue;
+            if (k == CSETS || l == 2) continue;
             if (x >= 0 && x <= 10000 && y >= 0 && y <= 10000) { atomic_store(&g_custs[k][0][l][i][0], x + 1); atomic_store(&g_custs[k][0][l][i][1], y + 1); }
             if (z >= OVE_SCALE_MIN * 1000 && z <= OVE_SCALE_MAX * 1000) atomic_store(&g_custs[k][0][l][i][2], z);
             if (hid == 1 && OV_LAYOUTS[l][i].kind != OV_MENU) atomic_store(&g_custs[k][0][l][i][3], 1);
@@ -397,7 +398,7 @@ static void settings_save(void) {
     fprintf(f, "wheel=");   // (patch-c3wsel1) the wheel's controls, clockwise from the top
     for (int k = 0; k < OV_C3_WHEEL_N; k++) { int v = atomic_load(&g_whl[0][k]); fprintf(f, "%s%s", k ? "," : "", v > 0 && v <= OV_N ? OV_LAYOUTS[0][v - 1].name : "-"); }   // (wsel2: "-" an empty place)
     fprintf(f, "\n");
-    for (int k = 0; k < 4; k++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) {   // (patch-c3ctx3: the context sets too, as ui@<set>=)
+    for (int k = 0; k < CSETS; k++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) {   // (patch-c3ctx3: the context sets too, as ui@<set>=)
         _Atomic int *c = g_custs[k][0][l][i]; int x = atomic_load(&c[0]), y = atomic_load(&c[1]), z = atomic_load(&c[2]), hid = atomic_load(&c[3]);
         if (!((x && y) || z || hid)) continue;
         if (k) fprintf(f, "ui@%s=", CSET_NAMES[k]); else fprintf(f, "ui=");
@@ -696,7 +697,7 @@ int dm_overlay_layout(void) {   // the phone's layout in a window at least OV_PH
 static void c3_wm_set(int on); static _Atomic int g_c3_wm, g_c3_wm_seen; static _Atomic int64_t g_c3_mac_t[3];   // (c3act3: seen = the weapon menu opened since − was taken)   // (patch-c3act1, below)
 static int c3_cur_set(void) {   // (patch-c3ctx3) the context set in use: followed in play, kept while the menu or the editor is open
     if (atomic_load(&g_edit) || atomic_load(&g_menu)) return atomic_load(&g_cset);
-    int dm_c3_ctx_set(void); int s = dm_c3_ctx_set(); if (s < 0 || s > 3) s = 0;
+    int dm_c3_ctx_set(void); int s = dm_c3_ctx_set(); if (s < 0 || s >= CSETS) s = 0;
     if (atomic_load(&g_c3_wm)) {   // (patch-c3act1) MENU ARMA holding −: let go once the weapon menu closed, or if it did not open within 3 s
         int64_t t0 = atomic_load(&g_c3_mac_t[2]);
         if (s == 2) atomic_store(&g_c3_wm_seen, 1); else if (atomic_load(&g_c3_wm_seen) || mono_ns() - t0 > 3000000000LL) c3_wm_set(0);
@@ -729,6 +730,14 @@ static int c3_visor_on_map(void) { float m[4]; return atomic_load(&g_c3mk) == 0 
 static int c3_mapkey_is(const ov_ctl *c) {   // the control that is the map key now: the visor (the d-pad's Up button) or the cloak (R)
     if (c->kind != OV_BUTTON) return 0; int mk = atomic_load(&g_c3mk); return mk == 0 ? c->btn == DM_BTN_UP : mk == 1 && c->btn == DM_BTN_R;
 }
+int dm_c3_car_pad(void) { return atomic_load(&g_cset) == 4; }   // (c3auto)
+// (c3auto) the vehicle pad's own places (centre, in parts of the window; size), until the player moves them: nothing of it comes from the game's pad but the left stick.
+// The right thumb has go, brake and handbrake together; getting out is far from them
+static int c3_car_place(int layout, int ctl, float *x, float *y, float *s) {
+    static const float P[8][3] = {{0.900f, 0.690f, 1.55f}, {0.785f, 0.800f, 1.25f}, {0.795f, 0.565f, 1.00f}, {0.940f, 0.150f, 1.00f}, {0.865f, 0.150f, 0.85f}, {0.905f, 0.420f, 1.00f}, {0.700f, 0.700f, 0.95f}, {0.705f, 0.875f, 0.85f}};
+    int k = ov_c3_car(&OV_LAYOUTS[layout][ctl]); if (k < 0) return 0;
+    *x = P[k][0]; *y = P[k][1]; *s = P[k][2]; return 1;
+}
 int dm_overlay_custom(int layout, int ctl, float *x, float *y, float *s) {   // (the editor's own while it is open)
     if (layout < 0 || layout > 1 || ctl < 0 || ctl >= OV_N) return 0;
     float hx, hy; int hub = OV_LAYOUTS[layout][ctl].kind == OV_MENU && c3_hub_fixed(&hx, &hy);   // (patch-c3hub2; nx2arm-c3: the editor can move it: its place, else the fixed one)
@@ -737,6 +746,7 @@ int dm_overlay_custom(int layout, int ctl, float *x, float *y, float *s) {   // 
         static float sc = -1; if (sc < 0) { const char *e = getenv("DM_C3_MAP_KEY"); sc = e ? (float)atof(e) : 0.55f; }
         if (sc > 0) { float k = (float)dm_c3_hudsz() / 70.0f; int vis = atomic_load(&g_c3mk) == 0; *x = m[2] - 0.0237f * k; *y = m[3] - 0.035f * k; *s = sc * k * (vis ? 0.75f : 1); return 1; } } }   // (c3mapkey2..5) the visor or the cloak's eye, over the map's lower right corner: its centre on the map's right edge; a touch anywhere on the map is the key
     _Atomic int *c = g_custs[set][atomic_load(&g_edit) ? 1 : 0][layout][ctl]; int cx = atomic_load(&c[0]), cy = atomic_load(&c[1]), z = atomic_load(&c[2]);
+    float px, py, ps; if (set == 4 && c3_car_place(layout, ctl, &px, &py, &ps)) { *s = z ? z / 1000.0f : ps; *x = cx && cy ? (cx - 1) / 10000.0f : px; *y = cx && cy ? (cy - 1) / 10000.0f : py; return 1; }   // (c3auto)
     if (set) { _Atomic int *g = g_custs[0][0][layout][ctl]; if (!cx || !cy) { cx = atomic_load(&g[0]); cy = atomic_load(&g[1]); } if (!z) z = atomic_load(&g[2]); }   // (the game's place)
     *s = z ? z / 1000.0f : 1;
     if (!cx || !cy) { if (hub) { *x = hx; *y = hy; return 1; } return 0; }
@@ -772,7 +782,10 @@ int dm_c3_gren_x(void) {   // the X control's index while the rule is on (X on t
     return xi;
 }
 int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in play and in the editor
-    (void)layout; if (ctl < 0 || ctl >= OV_N || atomic_load(&g_cset) != 0) return 0;
+    (void)layout; if (ctl < 0 || ctl >= OV_N) return 0;
+    if (atomic_load(&g_cset) == 4) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; int k = ov_c3_car(c);   // (c3auto) only the vehicle's keys. The user: go, brake and get out are enough; the others come when the game's hint asks for them, and stay until the player gets out (the editor shows them all)
+        uint32_t dm_c3_car_keys(void); return c->kind != OV_STICK_L && c->kind != OV_MENU && (k < 0 || (k != 0 && k != 1 && k != 3 && !atomic_load(&g_edit) && !(dm_c3_car_keys() & c->btn))); }
+    if (atomic_load(&g_cset) != 0) return 0;
     { float m[4]; if (!atomic_load(&g_edit) && atomic_load(&g_c3mk) == 0 && OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_BTN_UP && c3_maptap(m)) return 0; }   // (c3hud1) the visor key is on the minimap's corner: shown there although the wheel has it
     if (OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_C3_BTN_GRENADE && dm_c3_gren_x() >= 0) return 1;   // (c3gren1) X does the grenade (double tap)
     if (!atomic_load(&g_edit) && dm_c3_jcswipe_on()) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_BTN_A) return 1; }   // (c3jcs5) the user: with the cross off the crouch key was back (the cross's rule came first)
@@ -884,7 +897,7 @@ static int c3_hit_shape(const ov_ctl *c, const float b[4], float H, float o[4]) 
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_HITFIT"); on = !(e && !atoi(e)); }
     if (!on || !dm_is_c3() || dm_overlay_layout() != 1 || c->kind != OV_BUTTON || c->w <= 0) return 0;
     float t = fminf(b[2], b[3]), u = b[2] * 2 / c->w, hw, hh, rad, mg = 0.10f; int game = atomic_load(&g_cset) == 0;   // t: the table's half size; u: a window height at this key's size
-    const float big = 0.0660f, small = 0.0540f;   // the theme's tiles (184 and 150 pixel sprites), half their side
+    const float big = 0.0660f, small = 0.0540f; if (atomic_load(&g_cset) == 4 && ov_c3_car(c) >= 0) { o[0] = o[1] = u * big; o[2] = o[0] * 0.3f; o[3] = fmaxf(o[0] * 0.12f, OV_REACH_MIN * H * dm_overlay_scale() - o[0]); return 1; }   // (c3auto) every key a tile   // the theme's tiles (184 and 150 pixel sprites), half their side
     switch (c->btn) {
     case DM_BTN_B: if (game && dm_c3_jcswipe_on()) { hw = t * 0.94f; hh = t * 1.28f; rad = t * 0.25f; mg = 0.55f; break; }   // TAP / SWIPE and the arrows: one tall key, a wide margin (c3unico1: 0.20 let a touch a little off turn the view; only this one key, the two apart have their own line)
         hw = hh = u * big; rad = hw * 0.3f; break;
@@ -912,7 +925,7 @@ int dm_c3_hit_area(int i, float W, float H, float o[3]) {   // gfx_vk_present.c,
     o[0] = q[0] + q[3]; o[1] = q[1] + q[3]; o[2] = q[2] + q[3]; return 1;
 }
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
-    if (dm_overlay_visible() && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu)) {   // nx2arm-c3 (c3mapcloak1): a touch on the minimap is the cloak key (R)
+    if (dm_overlay_visible() && dm_c3_ctx_mask() == ~0u && !dm_c3_car_pad() && !atomic_load(&g_edit) && !atomic_load(&g_menu)) {   // nx2arm-c3 (c3mapcloak1): a touch on the minimap is the cloak key (R)
         float m[4]; if (c3_maptap(m) && x >= m[0] * W && x < m[2] * W && y >= m[1] * H && y < m[3] * H)
             for (int i = 0; i < OV_N; i++) if (c3_mapkey_is(&OV_CTLS[i])) return i;   // (c3hud1: the visor, or R the cloak; L is the armour)
     }
@@ -1609,10 +1622,10 @@ static int ed_wheel_ok_any(int sel) {   // (patch-c3wsel2) a button that can go 
 }
 static void we_show(void);
 // (c3edpad1) undo: the editor's whole state (the four pads, the wheel, the pad shown) before each change, the last 24. A change that changed nothing is not kept
-typedef struct { int c[4][2][DM_AOV_N][CUST_K], w[OV_C3_WHEEL_N], set; } ed_snap_t;
+typedef struct { int c[CSETS][2][DM_AOV_N][CUST_K], w[OV_C3_WHEEL_N], set; } ed_snap_t;
 static ed_snap_t g_ed_undo[24], g_ed_was; static int g_ed_un;
 static void ed_snap(ed_snap_t *s) {
-    for (int k = 0; k < 4; k++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int q = 0; q < CUST_K; q++) s->c[k][l][i][q] = atomic_load(&g_custs[k][1][l][i][q]);
+    for (int k = 0; k < CSETS; k++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int q = 0; q < CUST_K; q++) s->c[k][l][i][q] = atomic_load(&g_custs[k][1][l][i][q]);
     for (int k = 0; k < OV_C3_WHEEL_N; k++) s->w[k] = atomic_load(&g_whl[1][k]);
     s->set = atomic_load(&g_cset);
 }
@@ -1633,11 +1646,17 @@ static void ed_set(int set) {   // the pad shown in the editor
 static float ed_size(int l, int i);
 static void ed_publish(void) { we_show(); int hid = g_ed.sel >= 0 && atomic_load(&g_cust[1][dm_overlay_layout()][g_ed.sel][3]);
     atomic_store(&g_ed_st, (g_ed.sel >= 0 && atomic_load(&g_cset) == 0 && !dm_c3_cross_off() && whl_has(1, g_ed.sel) ? OVE_SEL_WHEEL : 0) | (ed_wheel_ok(g_ed.sel) ? OVE_WHEEL_OK : 0) | g_ed.prompt | g_ed.dirty << 1 | (atomic_load(&g_set_grid) ? OVE_GRID_ON : 0) | (hid ? OVE_SEL_HIDDEN : 0) | (g_ed.held + 1) << 4 | (g_ed.sel + 1) << 8
-        | atomic_load(&g_cset) << 22 | (g_ed.ptr >= 0 && !g_ed.bar && (g_ed.moved || g_ed.ptr2 >= 0) ? OVE_DRAGGING : 0) | (g_ed_un > 0 ? OVE_UNDO_OK : 0)
+        | (atomic_load(&g_cset) & 3) << 22 | (atomic_load(&g_cset) >> 2 & 1) << 19 | (g_ed.ptr >= 0 && !g_ed.bar && (g_ed.moved || g_ed.ptr2 >= 0) ? OVE_DRAGGING : 0) | (g_ed_un > 0 ? OVE_UNDO_OK : 0)
         | (g_ed.sel >= 0 ? (int)lroundf((ed_size(dm_overlay_layout(), g_ed.sel) - 0.5f) * 20) & 31 : 10) << 26); dm_overlay_redraw(); }
+static void c3_car_start(int l, int i) {   // (c3auto) the editor's copy: the vehicle pad's own places where the player has none
+    float x, y, z; _Atomic int *c = g_custs[4][1][l][i]; if (!c3_car_place(l, i, &x, &y, &z)) return;
+    if (!atomic_load(&c[0]) || !atomic_load(&c[1])) { atomic_store(&c[0], 1 + (int)lroundf(x * 10000)); atomic_store(&c[1], 1 + (int)lroundf(y * 10000)); }
+    if (!atomic_load(&c[2])) atomic_store(&c[2], (int)lroundf(z * 1000));
+}
 static void ed_open(void) {
-    for (int s = 0; s < 4; s++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int k = 0; k < CUST_K; k++) atomic_store(&g_custs[s][1][l][i][k], atomic_load(&g_custs[s][0][l][i][k]));   // (c3edpad1) all four pads
-    for (int s = 1; s < 4; s++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) {   // (patch-c3ctx3) a context's pad: its controls start where the game's are
+    for (int s = 0; s < CSETS; s++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int k = 0; k < CUST_K; k++) atomic_store(&g_custs[s][1][l][i][k], atomic_load(&g_custs[s][0][l][i][k]));   // (c3edpad1) all four pads
+    for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) c3_car_start(l, i);
+    for (int s = 1; s < CSETS; s++) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) {   // (patch-c3ctx3) a context's pad: its controls start where the game's are
         _Atomic int *c = g_custs[s][1][l][i], *g = g_custs[0][0][l][i];
         if (!atomic_load(&c[0]) || !atomic_load(&c[1])) { atomic_store(&c[0], atomic_load(&g[0])); atomic_store(&c[1], atomic_load(&g[1])); }
         if (!atomic_load(&c[2])) atomic_store(&c[2], atomic_load(&g[2]));
@@ -1651,7 +1670,7 @@ static void ed_open(void) {
 }
 static void ed_close(int save) {
     if (save) { static ed_snap_t now; ed_snap(&now);   // (c3edpad1) the pads that changed: one never touched keeps following the game's
-        for (int s = 0; s < 4; s++) if (memcmp(now.c[s], g_ed_was.c[s], sizeof now.c[s])) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int k = 0; k < CUST_K; k++) atomic_store(&g_custs[s][0][l][i][k], now.c[s][l][i][k]); }
+        for (int s = 0; s < CSETS; s++) if (memcmp(now.c[s], g_ed_was.c[s], sizeof now.c[s])) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int k = 0; k < CUST_K; k++) atomic_store(&g_custs[s][0][l][i][k], now.c[s][l][i][k]); }
     if (save) for (int k = 0; k < OV_C3_WHEEL_N; k++) atomic_store(&g_whl[0][k], atomic_load(&g_whl[1][k]));   // (patch-c3wsel1)
     g_we.item = g_we.hover = -1; g_we_near = 0; atomic_store(&g_we_open, 0); atomic_store(&g_we_item, -1);   // (patch-c3wsel2)
     { void dm_c3_ctx_edit(int) __attribute__((weak)); atomic_store(&g_cset, g_ed.set0); if (dm_c3_ctx_edit) dm_c3_ctx_edit(-1); }   // (c3edpad1) back to the pad in use
@@ -1705,6 +1724,7 @@ static void we_show(void) {   // what the drawing reads
     atomic_store(&g_we_item, g_we.item); atomic_store(&g_we_hover, g_we.hover); atomic_store(&g_we_fx, (int)g_we.fx); atomic_store(&g_we_fy, (int)g_we.fy);
 }
 static int ed_factory(int l) {   // (c3edpad2) Reset: the pad's places as a new port has them (the tool's porter/mods/<title ID>/settings.txt), not the bare table's, where every key of a menu's pad shows. 0: no such file
+    if (atomic_load(&g_cset) == 4) { for (int i = 0; i < OV_N; i++) c3_car_start(l, i); return OV_N; }   // (c3auto)
     char p[700], line[256]; int n = 0, set = atomic_load(&g_cset); snprintf(p, sizeof p, "%s/../../tool/porter/mods/%016llX/settings.txt", g_root, (unsigned long long)DM_GAME_PROGRAM_ID);
     FILE *f = fopen(p, "r"); if (!f) { LOG("[overlay] reset: no starting layout at %s, the plain one", p); return 0; }
     char pre[24]; if (set) snprintf(pre, sizeof pre, "ui@%s=", CSET_NAMES[set]); else snprintf(pre, sizeof pre, "ui=");
@@ -1717,10 +1737,10 @@ static int ed_factory(int l) {   // (c3edpad2) Reset: the pad's places as a new 
 }
 static void ed_do(int b) {
     int l = dm_overlay_layout(), change = b == OVE_SMALLER || b == OVE_BIGGER || b == OVE_RESET || b == OVE_HIDE || b == OVE_WHEEL;
-    if (b == OVE_PREV || b == OVE_NEXT) { ed_set((atomic_load(&g_cset) + (b == OVE_NEXT ? 1 : 3)) & 3); dm_haptics_android_tap(); ed_publish(); return; }   // (c3edpad1)
+    if (b == OVE_PREV || b == OVE_NEXT) { ed_set((atomic_load(&g_cset) + (b == OVE_NEXT ? 1 : CSETS - 1)) % CSETS); dm_haptics_android_tap(); ed_publish(); return; }   // (c3edpad1)
     if (b == OVE_UNDO) {
         if (g_ed_un > 0) { const ed_snap_t *s = &g_ed_undo[--g_ed_un]; if (atomic_load(&g_cset) != s->set) ed_set(s->set);
-            for (int k = 0; k < 4; k++) for (int q = 0; q < 2; q++) for (int i = 0; i < OV_N; i++) for (int z = 0; z < CUST_K; z++) atomic_store(&g_custs[k][1][q][i][z], s->c[k][q][i][z]);
+            for (int k = 0; k < CSETS; k++) for (int q = 0; q < 2; q++) for (int i = 0; i < OV_N; i++) for (int z = 0; z < CUST_K; z++) atomic_store(&g_custs[k][1][q][i][z], s->c[k][q][i][z]);
             for (int k = 0; k < OV_C3_WHEEL_N; k++) atomic_store(&g_whl[1][k], s->w[k]);
             g_ed.dirty = !ed_same(s, &g_ed_was); atomic_fetch_add(&g_cust_ver, 1); }
         dm_haptics_android_tap(); ed_publish(); return;
@@ -2439,7 +2459,7 @@ static void touch_event(const struct dm_front_input *in) {
         if (c < 0 && dm_c3_jcswipe_on()) for (int q = 0; q < OV_N; q++) if (OV_CTLS[q].kind == OV_BUTTON && OV_CTLS[q].btn == DM_BTN_B && !ov_off(&OV_CTLS[q])) {   // (c3unico1, diagnostic) a touch that just missed the one jump / crouch key
             float jb[4]; ov_box(&OV_CTLS[q], W, H, jb); float ex = (in->p[i].x - jb[0]) / jb[2], ey = (in->p[i].y - jb[1]) / jb[2]; static int nm;
             if (fabsf(ex) < 3.f && fabsf(ey) < 3.5f && nm++ < 200) LOG("[c3unico] missed: %+.2f %+.2f of the key", ex, ey); break; }
-        if (c < 0 && id != g_use_id && !hub && tl_on() && in->p[i].x > W * 0.5f && c3_opt(&g_c3_dtap, "DM_C3_DTAP_JUMP") && g_dt_down[id] - g_tap_up_t < 300000000 &&
+        if (c < 0 && id != g_use_id && !hub && !dm_c3_car_pad() && tl_on() && in->p[i].x > W * 0.5f && c3_opt(&g_c3_dtap, "DM_C3_DTAP_JUMP") && g_dt_down[id] - g_tap_up_t < 300000000 &&
             hypotf(in->p[i].x - g_tap_x, in->p[i].y - g_tap_y) < H * 0.12f) { g_jump_id = id; g_tap_up_t = 0; }
         if (c >= 0 && OV_CTLS[c].kind == OV_MENU) { atomic_store(&g_menu_t, mono_ns()); dm_haptics_android_tap(); menu_grab(id, &OV_CTLS[c], in->p[i].x, in->p[i].y, W, H); }
         if (!atomic_exchange(&g_overlay, 1) && !atomic_load(&g_pads)) dm_haptics_android_device(-1);   // keep vibration on a used controller that is still attached
@@ -2544,14 +2564,15 @@ static void touch_event(const struct dm_front_input *in) {
             if (k->kind == OV_STICK_L) { lx = sx; ly = sy; } else { rx = sx; ry = sy; }
             if (k->kind == OV_STICK_L) {   // sprint: the finger's raw travel forward, in stick radii (the stick's own output saturates earlier)
                 static float run_at = 0; if (run_at <= 0) { const char *e = getenv("DM_RUN_AT"); run_at = e && atof(e) > 0 ? (float)atof(e) : 1.0f; }
-                float fw = -(y - oy) / b[2]; if (fw > run_at) g_run = 1; else if (fw < run_at * 0.85f) g_run = 0; if (g_run) btn |= DM_BTN_LS; }
+                float fw = -(y - oy) / b[2]; if (fw > run_at) g_run = 1; else if (fw < run_at * 0.85f) g_run = 0; if (dm_c3_car_pad()) g_run = 0; /* (c3auto) in a vehicle L3 is the boost, a key of its own */ if (g_run) btn |= DM_BTN_LS; }
         }
     }
     if (!held[0]) g_run = 0;
     atomic_store(&g_c3_run, g_run);   // (patch-c3skin3)
     if (c3_det() && g_zl_latched) { g_zl_latched = 0; LOG("[c3det] detonator in hand: aim switch off"); }   // (c3det1) the detonator: the aim button is a plain button (it fires the charges)
+    if (g_zl_latched && dm_c3_car_pad()) g_zl_latched = 0;   // (c3auto) ZL is the brake there: held, never a switch
     if (g_zl_latched && dm_c3_ctx_mask() != ~0u) { g_zl_latched = 0; LOG("[c3zl] aim off: a menu"); }   // (c3zlmenu1) ZL in a menu (the map's zoom) flipped the aim switch: back in play the aim was on by itself (log 212921, 568 s)
-    (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL) && !c3_det() && dm_c3_ctx_mask() == ~0u) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
+    (void)g_c3_zltog; if (dm_c3_sw(C3SW_ZL) && !c3_det() && !dm_c3_car_pad() && dm_c3_ctx_mask() == ~0u) {   // (patch-c3run10: mira a interruttore; nx2arm-c3: the Crysis tab's switch, live)
         static int raw_prev; int raw = (btn & DM_BTN_ZL) != 0 && !zr_hold();
         if (raw && !raw_prev) { int dm_c3_hp(void); int was = g_zl_latched; g_zl_latched = !g_zl_latched;
             static int zn; if (zn++ < 400) LOG("[c3zl] tap: latch %d -> %d (run %d, hp %d)", was, g_zl_latched, (int)g_run, dm_c3_hp()); }   // (c3zldiag1) one line per press of the aim button, to tell a double tap from a stale latch

@@ -14,15 +14,26 @@ The gear of the start page has the settings again: the same tabs and rows as the
 What you choose there is what the menu in the game shows, and the other way round. A few rows can only be changed while you play: they say so.
 The menu in the game has a new look: smooth letters, each row one long key, small marks for beta and restart. The left arrow of a row goes back to the value before.
 A row that depends on another one is grey until that one is on: the bow's aim, and the minimap's visor and size.
-Icons: Nanosuit takes the place of Green. White pictures on dark keys with a green edge and two cut corners, in the game's hints and in its menus too. If you had Green, you have Nanosuit now. The menu's colour follows it.
-Icons: Colour. The menus' touch keys and their hints are rounded squares now, like its keys of play (hexagons in beta07).
+Icons: Nanosuit takes the place of Green. White pictures on dark keys with a green edge and two cut corners, in the hints of play too. If you had Green, you have Nanosuit now. The menu's colour follows it.
+Icons: Colour. The menus' touch keys are rounded squares now, like its keys of play (hexagons in beta07).
 Icons, Jump / crouch, Bars + health and Arcs are no longer beta.
 Jump / crouch says what it does: Two keys, One key: arrows, or One key: swipe (the last two work the same, with another picture).
 Outline on the pressed button is no longer a row: it stays as you have it.
 The health and energy bars at the top have a new look, and the Arcs sit a little lower.
-The minimap at the top (experimental): its place is remembered, the visor's key sits on its corner, and the visor there is a plain on or off. The cloak on the minimap is gone: its key is always in its own place.
+The tab at the top shows the energy in ticks, in the colour of the game's own bar. Nearly gone, its ground turns red and blinks with the cloak's key. The tab is lower now (a touch counts in the same place as before); in the Colour look it is made as the keys are: dark, a thin rim, round corners.
+The ammo count and the tab at the top have a dark edge: they stay readable on a bright scene.
+The minimap at the top (beta): its place is remembered, the visor's key sits on its corner, and the visor there is a plain on or off. The cloak on the minimap is gone: its key is always in its own place.
+If the map is cut on the left, open the game's Safe Area and bring the side borders in, a little at a time, until the whole map shows and the visor key sits on its corner.
 Profile 60: chosen while you play it stopped at 45 FPS until the next start (the game's own limit stayed). It takes effect at once now. 30 is still the advised one: 60 heats the phone and drops in heavy places.
 The minimap's rows can be set from the start page too.
+Explosions: the fire is no longer a flat white ball (since beta03, from the fix that shows the sea).
+After a level is loaded again the energy bar and the cloak's key follow the new energy: they stayed on the old one, and the key kept blinking.
+Keys no longer blink in the menus. In a film and on the death screen only Y blinks; on a loading screen, once it waits for it.
+In the Nanosuit look the hand has a dark edge, as in Colour: it no longer fades on a bright scene.
+The explosives key has one picture now, a rocket launcher over C4, in both looks and in the game's hint too.
+Slow motion in the weapon menu: Off is called Original (off), the game's own speed.
+In a vehicle the touch gamepad changes by itself (beta): accelerate, brake / reverse and get out, each with its own picture, in the game's hints too. Another key (boost, a gun) comes when the game asks for it.
+It goes back to the usual one when you get out. If you load a save already in a vehicle it does not appear: get out and in again. The pad editor has it as Vehicle pad. In a vehicle the automatic armour, the aim lock and the run on the stick are off.
 Your settings and the places of your keys stay as they are.
 
 ## v0.4.1-beta07 - 2026-12-23

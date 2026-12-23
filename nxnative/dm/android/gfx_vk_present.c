@@ -20,6 +20,7 @@
 #include <time.h>
 #include "overlay_layout.h"
 #include "pixel_font.h"
+#include "c3_car_icons.h"
 #include "ui_font.h"
 #include "overlay_vert.spv.h"
 #include "overlay_frag.spv.h"
@@ -584,7 +585,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_CAP, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_CAP, SP_PALE, SP_CAR0, SP_N = SP_CAR0 + C3_CAR_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -642,7 +643,7 @@ static uint32_t ov_layout_sprites(uint32_t w, uint32_t h) {   // places the spri
     for (int i = 0; i < OV_N; i++) { ov_box(&OV_CTLS[i], (float)w, (float)h, b); if (OV_CTLS[i].kind == OV_BUTTON && ov_round(&OV_CTLS[i]) && b[2] > disc) disc = b[2]; }
     for (int i = 0; i < SP_N; i++) {
         const ov_ctl *c = i < OV_N ? &OV_CTLS[i] : NULL; float hw = 0, hh = 0;
-        if (!c) hw = hh = i == SP_DISC || i == SP_GDISC || i == SP_RING || i == SP_KEY || i == SP_RDISC || i == SP_GLOW || i == SP_RY || i == SP_RV || i == SP_RG || (i >= SP_EYE && i <= SP_EYEW) ? disc : 6;
+        if (!c) hw = hh = i == SP_DISC || i == SP_GDISC || i == SP_RING || i == SP_KEY || i == SP_RDISC || i == SP_GLOW || i == SP_RY || i == SP_RV || i == SP_RG || (i >= SP_EYE && i <= SP_EYEW) || i >= SP_CAR0 ? disc : 6;
         else { ov_box(c, (float)w, (float)h, b);
             if (c->kind == OV_STICK_L || c->kind == OV_STICK_R) hw = hh = b[2] * OV_KNOB;
             else if (c->kind == OV_MENU || (c->kind == OV_BUTTON && !ov_round(c))) { hw = b[2]; hh = b[3]; } }   // a wider button's glow is its own shape
@@ -735,6 +736,26 @@ static float cv_rbox(float px, float py, float hx, float hy, float rad) {   // f
 static float cv_key(float px, float py, float R) {   // (c3nano3) the Nanosuit look's key: the distance from a square of half side R with its top right and bottom left corners cut, as the game's own HUD panels (negative inside)
     return fmaxf(fmaxf(fabsf(px), fabsf(py)) - R, fabsf(px - py) * 0.70710678f - R * 1.151f);
 }
+static float cv_poly(float px, float py, const float (*v)[2], int n) {   // the distance from a polygon (negative inside)
+    float d = 1e9f; int in = 0;
+    for (int i = 0, j = n - 1; i < n; j = i++) { d = fminf(d, cv_seg(px, py, v[j][0], v[j][1], v[i][0], v[i][1]));
+        if ((v[i][1] > py) != (v[j][1] > py) && px < (v[j][0] - v[i][0]) * (py - v[i][1]) / (v[j][1] - v[i][1]) + v[i][0]) in = !in; }
+    return in ? -d : d;
+}
+// (c3esplo2) the explosives' key (grenades, C4, JAW): a rocket launcher (c) over a block of C4 (c2), a clear line round the launcher and a soft shadow round both. One key,
+// one picture: the two small ones with a line between read as two functions. devtools/c3_expl_icon.py draws the same picture for the game's prompt
+static void cv_expl(const ov_canvas *cv, int x, int y, float px, float py, float r, const uint8_t c[4], const uint8_t c2[4]) {
+    static const float U = 1 / 92.f, tube[4][2] = {{-50, -9}, {34, -9}, {34, 9}, {-50, 9}}, rear[4][2] = {{-58, -15}, {-48, -9}, {-48, 9}, {-58, 15}}, head[5][2] = {{38, -12}, {50, -7}, {62, 0}, {50, 7}, {38, 12}},
+        grip[4][2] = {{-6, 12}, {6, 12}, {2, 32}, {-10, 32}}, grip2[4][2] = {{16, 12}, {25, 12}, {22, 26}, {13, 26}}, sight[4][2] = {{-2, -20}, {18, -20}, {18, -12}, {-2, -12}};
+    static const uint8_t dark[4] = {0, 0, 0, 255};
+    float X = px * 92, Y = py * 92, qx = X + 2, qy = Y + 26, lx = qx * 0.92718f - qy * 0.37461f, ly = qx * 0.37461f + qy * 0.92718f;   // the launcher, 22 degrees up
+    float jaw = fminf(fminf(fminf(cv_poly(lx, ly, tube, 4), cv_poly(lx, ly, rear, 4)), fminf(cv_poly(lx, ly, head, 5), cv_poly(lx, ly, sight, 4))), fminf(cv_poly(lx, ly, grip, 4), cv_poly(lx, ly, grip2, 4)));
+    float bx = (X - 4) / 0.84f, by = (Y - 21) / 0.84f, l = sqrtf(bx * bx + (by - 3) * (by - 3)), st = 1e9f;   // three sticks, a round charge in front
+    for (int k = 0; k < 3; k++) st = fminf(st, cv_rbox(bx, by + 20.5f - 24 * k, 50, 9.5f, 5));
+    float ch = fminf(fminf(fmaxf(st, 27 - l), fmaxf(l - 20, 9 - l)), l - 4) * 0.84f; ch = fmaxf(ch, 3.0f - jaw);
+    float sh = 1 - fmaxf(fminf(jaw, ch), 0) / 9.f; if (sh > 0) cv_blend(cv, x, y, dark, 0.55f * sh * sh);
+    cv_blend(cv, x, y, c2, 0.5f - ch * U * r); cv_blend(cv, x, y, c, 0.5f - jaw * U * r);
+}
 enum { CVS_FRING, CVS_BULLET, CVS_CHEVL, CVS_CHEVR, CVS_XP, CVS_KEYR, CVS_KEYF };
 static void cv_shape(const ov_canvas *cv, float cx, float cy, float r, int what, const uint8_t c[4], const uint8_t c2[4]) {
     static const uint8_t grey[4] = {120, 140, 160, 255};
@@ -749,17 +770,35 @@ static void cv_shape(const ov_canvas *cv, float cx, float cy, float r, int what,
             float body = cv_rbox(px, py - 0.19f, 0.135f, 0.23f, 0.025f), ax = fabsf(px), ty = py + 0.09f;
             float tip = fmaxf(sqrtf((ax + 0.355f) * (ax + 0.355f) + ty * ty) - 0.49f, ty); d = fminf(body, tip);
         } else if (what == CVS_CHEVL || what == CVS_CHEVR) { float qx = what == CVS_CHEVL ? px : -px; d = cv_seg(qx, fabsf(py), -0.42f, 0, 0.42f, 0.84f) - 0.085f; }
-        else {   // the explosives: a rocket launcher (c) top left, the detonator (c2) bottom right, a thin line between
-            float tube = cv_seg(px, py, -0.62f, -0.10f, -0.10f, -0.62f) - 0.105f, ring = fminf(cv_seg(px, py, -0.72f, -0.16f, -0.56f, 0.0f), cv_seg(px, py, -0.16f, -0.72f, 0.0f, -0.56f)) - 0.040f;
-            float grip = fminf(cv_seg(px, py, -0.36f, -0.24f, -0.24f, -0.10f), cv_seg(px, py, -0.20f, -0.40f, -0.10f, -0.30f)) - 0.042f, sight = cv_seg(px, py, -0.42f, -0.46f, -0.50f, -0.54f) - 0.040f;
-            float jaw = fminf(fminf(tube, ring), fminf(grip, sight));
-            float box = fabsf(cv_rbox(px - 0.36f, py - 0.42f, 0.23f, 0.25f, 0.06f)) - 0.040f, btn = sqrtf((px - 0.36f) * (px - 0.36f) + (py - 0.44f) * (py - 0.44f)) - 0.085f;
-            float ant = fminf(cv_seg(px, py, 0.50f, 0.15f, 0.50f, -0.04f) - 0.036f, sqrtf((px - 0.50f) * (px - 0.50f) + (py + 0.08f) * (py + 0.08f)) - 0.060f), det = fminf(fminf(box, btn), ant);
-            float line = cv_seg(px, py, -0.62f, 0.62f, 0.62f, -0.62f) - 0.014f;
-            cv_blend(cv, x, y, grey, (0.5f - line * r) > 1 ? 0.6f : (0.5f - line * r) * 0.6f); cv_blend(cv, x, y, c, 0.5f - jaw * r); cv_blend(cv, x, y, c2, 0.5f - det * r); continue;
-        }
+        else { cv_expl(cv, x, y, px, py, r, c, c2); continue; }
         cv_blend(cv, x, y, c, 0.5f - d * r);
     }
+}
+typedef struct { char t; int n; float v[24]; } car_prim;
+static int cv_car_read(const char *p, car_prim *o, int max) {   // (c3auto) a picture of c3_car_icons.h
+    int k = 0; while (*p && k < max) { car_prim *q = &o[k++]; memset(q, 0, sizeof *q); q->t = *p++;
+        while (*p && *p != ';') { char *e; float f = strtof(p, &e); if (e != p) { if (q->n < 24) q->v[q->n++] = f; p = e; } else p++; }
+        if (*p == ';') p++; }
+    return k;
+}
+static float cv_car_d(const car_prim *o, int k, float X, float Y) {   // the distance from it, in its pixels
+    float d = 1e9f; for (; k > 0; k--, o++) { const float *v = o->v; float q = 1e9f;
+        if (o->t == 'P') q = cv_poly(X, Y, (const float (*)[2])v, o->n / 2);
+        else if (o->t == 'S') q = cv_seg(X, Y, v[0], v[1], v[2], v[3]) - v[4];
+        else if (o->t == 'C') q = hypotf(X - v[0], Y - v[1]) - v[2];
+        else if (o->t == 'R') q = fabsf(hypotf(X - v[0], Y - v[1]) - v[2]) - v[3];
+        else if (o->t == 'A') q = fmaxf(fabsf(hypotf(X, Y) - v[0]) - v[1], (fabsf(Y) - fabsf(X) * 0.9f) * 0.74f);
+        else if (o->t == 'B') q = cv_rbox(X - v[0], Y - v[1], v[2], v[3], v[4]);
+        d = fminf(d, q); }
+    return d;
+}
+static void cv_car(const ov_canvas *cv, float cx, float cy, float r, int k, int white) {   // the picture over a soft shadow (nothing of it is further than 72 pixels from the centre)
+    static const uint8_t dark[4] = {0, 0, 0, 255}; uint8_t c[4] = {255, 255, 255, 255}; if (!white) memcpy(c, C3_CAR[k].rgb, 3);
+    car_prim o[8]; int n = cv_car_read(C3_CAR[k].shape, o, 8); float m = r * 72 / 92;
+    for (int y = (int)(cy - m) - 1; y <= (int)(cy + m) + 1; y++) for (int x = (int)(cx - m) - 1; x <= (int)(cx + m) + 1; x++) {
+        float d = cv_car_d(o, n, (x + 0.5f - cx) / r * 92, (y + 0.5f - cy) / r * 92), sh = 1 - fmaxf(d, 0) / 9.f;
+        if (sh > 0) cv_blend(cv, x, y, dark, 0.55f * sh * sh);
+        cv_blend(cv, x, y, c, 0.5f - d * r / 92); }
 }
 // (c3menu7) the smooth letters (ui_font.h, distance fields): any size, bolder with w (font pixels added to each side). A text with a character they do not have
 // (Chinese, a save's name) is drawn in the pixel font as before
@@ -892,7 +931,7 @@ static const char *ovm_label(int it) {
     case OVM_C3_HAND: return TR("One hand for every action (beta)", "所有动作一只手 (beta)");
     case OVM_C3_MAPKEY: return TR("Visor on the minimap", "小地图上的面罩");
     case OVM_C3_HUDSZ: return TR("Minimap size", "小地图大小");   // (c3hudsz2) the size applies only with the minimap moved up
-    case OVM_C3_HUDPOS: return TR("Minimap place (experimental)", "小地图位置 (实验)");
+    case OVM_C3_HUDPOS: return TR("Minimap place (beta)", "小地图位置 (实验)");
     case OVM_C3_ACT: return TR("Action cross", "动作十字");
     case OVM_C3_JCS: return TR("Jump / crouch", "跳跃/下蹲");   // (c3jcs1)
     case OVM_C3_DLOOK: return TR("Direct look (beta)", "直接视角 (beta)");   // (c3dlook1)
@@ -962,7 +1001,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_CTL) return v == 1 ? TR("Yes", "是") : v == 2 ? TR("No", "否") : TR("Automatic (beta)", "自动 (beta)");
     if (it == OVM_C3_AMMO) return v ? TR("No", "否") : TR("Yes", "是");
     if (it == OVM_C3_CTL) return v == 1 ? TR("Yes", "是") : v == 2 ? TR("No", "否") : TR("Automatic", "自动");
-    if (it == OVM_C3_SLOW) return v == 0 ? TR("Off", "关") : v == 1 ? "2x" : v == 2 ? "3x" : v == 3 ? "5x" : "10x";
+    if (it == OVM_C3_SLOW) return v == 0 ? TR("Original (off)", "原版（关）") : v == 1 ? "2x" : v == 2 ? "3x" : v == 3 ? "5x" : "10x";
     if (it == OVM_C3_USE) return v ? TR("Fixed", "固定") : TR("Pop-up", "弹出");   // (c3use2026-12-18) two only   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
@@ -1221,6 +1260,7 @@ static void ov_ed_rects_for(float W, float H, float pw, float ph, float tb[4], f
 }
 static void ov_ed_rects(float tb[4], float pr[4]) { ov_ed_rects_for((float)g_sext.width, (float)g_sext.height, (float)g_ov.pw, (float)g_ov.ph, tb, pr); }
 static const char *ov_ctl_name(const ov_ctl *c) {
+    if (dm_is_c3() && dm_c3_car_pad() && ov_c3_car(c) >= 0) { int k = ov_c3_car(c); return TR(C3_CAR[k].en, C3_CAR[k].zh); }   // (c3auto)
     if (dm_is_c3() && dm_c3_ctx_mask() == ~0u && c->kind == OV_BUTTON) switch (c->btn) {   // (c3edpad1) on the game's pad: what the key does, not its Switch letter
     case DM_BTN_ZR: return TR("Fire", "开火"); case DM_BTN_ZL: return TR("Aim", "瞄准"); case DM_BTN_B: return TR("Jump", "跳跃"); case DM_BTN_A: return TR("Crouch", "下蹲");
     case DM_BTN_Y: return TR("Use / reload", "使用/换弹"); case DM_BTN_X: return TR("Change weapon", "切换武器"); case DM_BTN_L: return TR("Armour", "护甲"); case DM_BTN_R: return TR("Cloak", "隐身");
@@ -1285,10 +1325,10 @@ static void ov_edit_panel(const ov_canvas *cv, int st, float W, float H) {
     // (c3edpad1) the user: the editor was poor to look at, and the pads could not be gone through. The first row: the pad's name between two arrows, a dot for each pad;
     // the second: the chosen control with its size between - and +, Hide, Undo; the third: Grid, Cross, Reset, Exit, Save. All its words in one size
     cv_rrect(cv, tb[0], tb[1], tb[0] + tb[2], tb[1] + tb[3], tb[3] * 0.10f, ED_BG);
-    const char *pn = pad == 1 ? TR("Menu pad", "菜单手柄") : pad == 2 ? TR("Weapon menu pad", "武器菜单手柄") : pad == 3 ? TR("Suit menu pad", "战甲菜单手柄") : TR("Game pad", "游戏手柄");
+    const char *pn = pad == 1 ? TR("Menu pad", "菜单手柄") : pad == 2 ? TR("Weapon menu pad", "武器菜单手柄") : pad == 3 ? TR("Suit menu pad", "战甲菜单手柄") : pad == 4 ? TR("Vehicle pad", "载具手柄") : TR("Game pad", "游戏手柄");
     float pc = tb[3] * 0.085f; while (pc > 6 && ed_text_w(pn, pc) > tb[2] * 0.70f) pc -= 0.5f;
     ed_text(cv, tb[0] + tb[2] / 2, tb[1] + tb[3] * 0.135f, pn, pc, C_WHITE);
-    if (c3) for (int k = 0; k < 4; k++) cv_disc(cv, tb[0] + tb[2] / 2 + (k - 1.5f) * tb[3] * 0.085f, tb[1] + tb[3] * 0.265f, tb[3] * (k == pad ? 0.022f : 0.015f), k == pad ? C_ACCENT : ED_FADE);
+    if (c3) for (int k = 0; k < 5; k++) cv_disc(cv, tb[0] + tb[2] / 2 + (k - 2.f) * tb[3] * 0.085f, tb[1] + tb[3] * 0.265f, tb[3] * (k == pad ? 0.022f : 0.015f), k == pad ? C_ACCENT : ED_FADE);
     const char *w[OVE_N]; for (int i = 0; i < OVE_N; i++) w[i] = ov_ed_word(i);
     w[OVE_GRID] = grid ? TR("Grid: On", "网格：开") : TR("Grid: Off", "网格：关"); if (hid) w[OVE_HIDE] = TR("Show", "显示");
     float cap = tb[3] * 0.075f;
@@ -1396,6 +1436,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
         else if (i == SP_XPC || i == SP_XPG) { static const uint8_t am[4] = {255, 210, 40, 255}, re[4] = {240, 70, 60, 255}, mi[4] = {135, 210, 185, 255}; cv_shape(&strip, x, y, r, CVS_XP, i == SP_XPC ? am : mi, i == SP_XPC ? re : mi); }
         else if (i == SP_KEYR || i == SP_KEYF) { static const uint8_t hc[2][4] = {{110, 235, 190, 255}, {10, 24, 24, 255}}, dk[4] = {4, 12, 12, 255}; cv_shape(&strip, x, y, r, i == SP_KEYR ? CVS_KEYR : CVS_KEYF, hc[i - SP_KEYR], dk); }   // (c3nano1) the Nanosuit look's key: its edge, its ground
         else if (i == SP_XPW) cv_shape(&strip, x, y, r, CVS_XP, C_WHITE, C_WHITE);
+        else if (i >= SP_CAR0 && i < SP_CAR0 + C3_CAR_N) cv_car(&strip, x, y, r, i - SP_CAR0, dm_c3_icostyle && dm_c3_icostyle() == 1);   // (c3auto)
         else if (i == SP_RY || i == SP_RV || i == SP_RG) { static const uint8_t c3[3][4] = {{255, 190, 40, 255}, {190, 110, 255, 255}, {60, 220, 120, 255}}; cv_ring(&strip, x, y, r, fmaxf(2, r * 0.09f), c3[i - SP_RY]); }   // nx2arm-c3
         else if (i == SP_KEY) { static const uint8_t d[4] = {28, 34, 42, 105}, e[4] = {230, 235, 240, 200}; cv_disc(&strip, x, y, r, d); cv_ring(&strip, x, y, r, fmaxf(2, r * 0.07f), e); }   // nx2arm-c3: a plain key (a lighter fill, as the theme keys)
         else if (i == SP_RDISC) { static const uint8_t rd[4] = {235, 40, 40, 255}; cv_disc(&strip, x, y, r, rd); }
@@ -1410,6 +1451,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
                 if (a > 0.01f) cv_blend(&strip, pxx, py, cy, a);
             }
         }
+        else if (i == SP_PALE) { static const uint8_t pa[4] = {212, 249, 234, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, pa); }   // (c3tacche1) the energy's ticks
         else if (i == SP_BLUE) { static const uint8_t bl[4] = {70, 150, 255, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, bl); }   // (c3wmhex1) X in the weapon menu
         else if (i == SP_MINT) { static const uint8_t mi[4] = {135, 210, 185, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, mi); }   // (c3hudbar3) the theme icons' mint: the energy bar
         else if (i == SP_VIOLET) { static const uint8_t vi[4] = {175, 90, 255, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, vi); }   // (patch-c3hud3) solid violet: the air burst arrow
@@ -1627,11 +1669,12 @@ static int ov_c3_reload_low(void) {   // (c3reload1) the clip is a quarter full 
     if (!on || !dm_c3_ammo || !dm_c3_ammo(&cl, &sz, &rs, &wp)) return 0;
     return sz > 0 && rs > 0 && cl >= 0 && cl * 4 <= sz && cl < sz;
 }
-// (c3giro4) the explosives key (the d-pad's Right: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (half JAW, half detonator, coloured) is queued here
+// (c3giro4) the explosives key (the d-pad's Right: grenades, C4, JAW in turn): the theme draws only its key cap; its icon (the launcher over the C4) is queued here
 // and drawn once the procedural texture is bound again (ov_c3_expl_icons). DM_C3_EXPL_ICON=0: the theme's own icon
 static float g_xq[8][4]; static int g_xn;
 static int ov_c3_isexpl(const ov_ctl *c) { static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_EXPL_ICON"); on = !(e && !strcmp(e, "0")); } return on && dm_is_c3() && c->kind == OV_BUTTON && c->btn == DM_BTN_RIGHT; }   // (c3giro5: Right selects the explosives, Left the fire mode)
 static void ov_c3_expl_q(float x, float y, float d, float a) { if (g_xn < 8) { g_xq[g_xn][0] = x; g_xq[g_xn][1] = y; g_xq[g_xn][2] = d; g_xq[g_xn][3] = a; g_xn++; } }
+static float g_carq[C3_CAR_N][4]; static int g_carn[C3_CAR_N], g_carqn;   // (c3auto) the vehicle pad's pictures, drawn over the key caps once the procedural texture is bound again
 static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off) A/B/X/Y in the weapon customisation menu (set 2): coloured hexagons
     static int hx = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); }
     int bt = c->kind == OV_BUTTON ? (int)c->btn : 0;
@@ -1661,6 +1704,15 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
         // patch-c3hint (NxBridge): un tasto che il gioco chiede (loader.c dm_c3_hint_mask) lampeggia premuto, piu' grande e opaco, anche se nascosto
         if (dm_overlay_gone && dm_overlay_gone(t->layout, i)) continue;   // (patch-c3gone1) in the wheel, or gone from the game's pad: not drawn, in play nor in the editor
         const ov_ctl *c = &L[i]; uint32_t hm = c3hm & (c->kind == OV_DPAD ? (uint32_t)(DM_BTN_LEFT | DM_BTN_UP | DM_BTN_RIGHT | DM_BTN_DOWN) : (c->kind == OV_BUTTON ? (uint32_t)c->btn : 0u));
+        if (dm_is_c3() && dm_c3_car_pad() && ov_c3_car(c) >= 0) {   // (c3auto) a vehicle's key: the face keys' cap (lit while pressed, pulsing while the game asks for it) and its own picture
+            if (ov_off(c)) continue; int pr = dm_overlay_pressed(i, 0) != 0, ask = hm && !pr; const ov_tsprite *ci = NULL, *ch = NULL;
+            for (int a = 0; a < OV_N && !ci; a++) if (L[a].kind == OV_BUTTON && L[a].btn == DM_BTN_A) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == a) { if (t->sp[j].state == OVT_IDLE && !ci) ci = &t->sp[j]; else if (t->sp[j].state == OVT_HELD && !ch) ch = &t->sp[j]; }
+            if (!ci) continue; if (!ch) ch = ci;
+            float kq = k * ov_cscale(c) * (ask ? 1.f + 0.12f * pz : 1.f); ov_box(c, W, H, b);
+            ov_tsp(cb, t, pr ? ch : ci, b[0], b[1], kq, pr ? 1.f : alpha); if (ask) ov_tsp(cb, t, ch, b[0], b[1], kq, pz);
+            if (g_carqn < C3_CAR_N) { float *q = g_carq[g_carqn]; q[0] = b[0]; q[1] = b[1]; q[2] = ci->w / t->scale * kq / 2; q[3] = pr || ask ? 1.f : alpha; g_carn[g_carqn++] = ov_c3_car(c); }
+            continue;
+        }
         if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_USE && !g_c3_drawedit) continue;   // (patch-c3sep2) the USA hand's place: the pop-up draws there
         { int cross = dm_c3_act ? dm_c3_act() == 0 : 1;   // (c3croce2) the cross draws its own round centre (c3menu1: the menu's Actions row, live)
           if (cross && whl && c3cm == ~0u && c->kind == OV_BUTTON && c->btn == DM_C3_BTN_WHEEL) continue; }
@@ -1759,7 +1811,9 @@ static void ov_theme_menu(VkCommandBuffer cb, const ov_theme *t, int i, float al
 }
 static void ov_c3_rrect(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float cr, float a);   // (c3jcs11) below
 static int g_wicon_sp = SP_MINT;   // (c3hudfreccia3) the bow icon's colour (the arrow kind's beside the count)
+static float g_halo;   // (c3bordo1) > 0: what is drawn with blocks and lines comes out black, this much wider on each side: a first pass under the thin things of the HUD, so they stay readable on a bright scene
 static void ov_block(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float alpha) {   // a solid rectangle in a block sprite's colour
+    if (g_halo > 0) { sp = SP_BLACK; x0 -= g_halo; y0 -= g_halo; x1 += g_halo; y1 += g_halo; alpha *= 0.42f; }
     float bx = g_ov.sp[sp][0], by = g_ov.sp[sp][1]; ov_rect(cb, x0, y0, x1, y1, bx - 2, by - 2, bx + 2, by + 2, alpha);
 }
 // nx2arm-c3 (c3mapa1, DM_C3_MAP=0 turns it off): the game's minimap (bottom left of its HUD, under the thumb) is also drawn as a round window in the top left corner: strips of the
@@ -1858,7 +1912,7 @@ int dm_c3_jcswipe_on(void) __attribute__((weak)), dm_c3_jcts(void) __attribute__
 static int ov_c3_envon(const char *n, int *v) { if (*v < 0) { const char *e = getenv(n); *v = !(e && !strcmp(e, "0")); } return *v; }
 int dm_is_c3(void);   // c3_game.c: Crysis 3's runtime
 static int ov_c3_own(const ov_ctl *c) {   // 1: this key is drawn by ov_c3_own_under, not by the theme
-    if (!dm_is_c3() || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u) return 0;   // (c3aree2: in the editor too: the keys as they are in play)
+    if (!dm_is_c3() || c->kind != OV_BUTTON || dm_c3_ctx_mask() != ~0u || dm_c3_car_pad()) return 0;   // (c3aree2: in the editor too: the keys as they are in play)
     static int cd = -1, ja = -1, fi = -1;
     if (c->btn == DM_BTN_R) { (void)cd; return dm_c3_cloakst ? dm_c3_cloakst() != 2 : ov_c3_envon("DM_C3_CLOAK_DOT", &cd); }   // (c3menu2: the menu's Cloak key row; Classic: the theme's)
     if (c->btn == DM_BTN_B) return ov_c3_envon("DM_C3_JUMP_ARROWS", &ja) && dm_c3_jcswipe_on && dm_c3_jcswipe_on();
@@ -2264,22 +2318,32 @@ static void ov_c3_rrect(VkCommandBuffer cb, int sp, float x0, float y0, float x1
     for (float d = 0; d < cr; d += 1.0f) { float dy = cr - d - 0.5f, in = cr - sqrtf(fmaxf(0.f, cr * cr - dy * dy));
         ov_block(cb, sp, x0 + in, y0 + d, x1 - in, y0 + d + 1.0f, a); ov_block(cb, sp, x0 + in, y1 - d - 1.0f, x1 - in, y1 - d, a); }
 }
+static void ov_c3_tab_edge(VkCommandBuffer cb, int sp, float x0, float x1, float h, float c, int round, float lw, float a) {   // (c3scheda1) the tab's outline, open at the top: its two lower corners cut, or round
+    ov_c3_line(cb, sp, x0, 0, x0, h - c, lw, a); ov_c3_line(cb, sp, x1, 0, x1, h - c, lw, a); ov_c3_line(cb, sp, x0 + c, h, x1 - c, h, lw, a);
+    if (!round) { ov_c3_line(cb, sp, x0, h - c, x0 + c, h, lw, a); ov_c3_line(cb, sp, x1, h - c, x1 - c, h, lw, a); return; }
+    for (int k = 0; k < 8; k++) { float u = 1.5707963f * k / 8, v = 1.5707963f * (k + 1) / 8, cu = c * (1 - cosf(u)), su = h - c + c * sinf(u), cv = c * (1 - cosf(v)), sv = h - c + c * sinf(v);
+        ov_c3_line(cb, sp, x0 + cu, su, x0 + cv, sv, lw, a); ov_c3_line(cb, sp, x1 - cu, su, x1 - cv, sv, lw, a); }
+}
+static void ov_c3_tab_fill(VkCommandBuffer cb, int sp, float x0, float x1, float h, float c, int round, float a) {   // its inside
+    float y = floorf(h - c); ov_block(cb, sp, x0, 0, x1, y, a);
+    for (; y < h; y += 1.0f) { float t = fminf(fmaxf(0.f, y + 0.5f - (h - c)), c), o = round ? c - sqrtf(fmaxf(0.f, c * c - t * t)) : t; ov_block(cb, sp, x0 + o, y, x1 - o, fminf(y + 1.0f, h), a); }
+}
 static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text, float glow) {   // glow 0..1: the frame blinks (c3tabask1)   // (c3tab1) the top centre tab: CRYSIS 3 with a mark when the suit's energy is full, else the energy bar; a tap opens the menu
-    float r[4]; if (text < 0) ov_c3_tab_rect_open(W, H, r); else ov_c3_tab_rect(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f, lw = fmaxf(2.0f, H * 0.0028f), cx = W * 0.5f;
-    if (text >= 0) {   // (c3tabrow1: the hub's row open, drawn before this: no dark ground over its icons)
-    float bg = 0.0f;   // (c3tabtr1) the user: the tab see-through (was a 0.70 dark ground)
-    if (bg > 0) { ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, bg);
-    for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, bg); } } }
-    ov_c3_line(cb, SP_MINT, x0, 0, x0, h - cut, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, 0, x1, h - cut, lw, 0.90f);
-    ov_c3_line(cb, SP_MINT, x0, h - cut, x0 + cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x1, h - cut, x1 - cut, h, lw, 0.90f); ov_c3_line(cb, SP_MINT, x0 + cut, h, x1 - cut, h, lw, 0.90f);
+    float r[4]; if (text < 0) ov_c3_tab_rect_open(W, H, r); else ov_c3_tab_look(W, H, r); float x0 = roundf(r[0]), x1 = roundf(r[0] + r[2]), h = roundf(r[3]), mid = ov_c3_tab_thin() == 2, cut = H * (text < 0 ? 0.020f : mid ? 0.0140f : 0.0095f), lw = fmaxf(2.0f, H * (text < 0 ? 0.0028f : 0.0020f)), cx = W * 0.5f;
+    // (c3rossa1 / c3rossa2) the energy nearly gone: as in the game the bar's ground turns red (not its ticks), and it beats with the cloak's key (ov_c3_own_under: the same clock, 0.8 s)
+    int low = !text && frac * 100 < DM_C3_EN_LOW; float beat = 1.f; if (low) { struct timespec tb; clock_gettime(CLOCK_MONOTONIC, &tb); beat = 0.2f + 0.8f * (0.5f + 0.5f * cosf((float)(fmod((double)tb.tv_sec + tb.tv_nsec / 1e9, 0.8) / 0.8 * 6.2831853f))); }
+    // (c3scheda1) the user: the tab did not belong with the keys. The Colour look: as they are, their see-through dark ground, a thin light rim, round corners (nothing green); the Nanosuit look
+    // keeps the green edge and the cut corners, which its keys have too. The hub's row open (text < 0) is drawn before this: no ground over its icons
+    int rnd = !ov_c3_nano(); if (rnd) { cut = H * (text < 0 ? 0.024f : mid ? 0.0175f : 0.0125f); lw = fmaxf(1.5f, H * 0.0017f); }
+    if (text >= 0) { ov_c3_tab_fill(cb, SP_CAP, x0, x1, h, cut, rnd, rnd ? 0.46f : 0.30f); if (low) ov_c3_tab_fill(cb, SP_RED, x0, x1, h, cut, rnd, 0.75f * beat); }
+    if (rnd) {
+        ov_c3_tab_edge(cb, SP_WHITE, x0, x1, h, cut, 1, lw, text >= 0 ? 0.17f : 0.30f); }
+    else for (int ps = 0; ps < 2; ps++) { g_halo = ps ? 0 : fmaxf(1.5f, H * 0.0018f); ov_c3_tab_edge(cb, SP_MINT, x0, x1, h, cut, 0, lw, 0.90f); }   // (c3bordo1)
     if (glow > 0) {   // (c3tabask1) the game asks for + or −: the frame again, thicker and a little outside, fading in and out
-        float g = lw * 2.5f, o = lw * 1.5f;
-        ov_c3_line(cb, SP_MINT, x0 - o, 0, x0 - o, h - cut, g, glow); ov_c3_line(cb, SP_MINT, x1 + o, 0, x1 + o, h - cut, g, glow);
-        ov_c3_line(cb, SP_MINT, x0 - o, h - cut, x0 + cut - o, h + o, g, glow); ov_c3_line(cb, SP_MINT, x1 + o, h - cut, x1 - cut + o, h + o, g, glow);
-        ov_c3_line(cb, SP_MINT, x0 + cut - o, h + o, x1 - cut + o, h + o, g, glow); }
+        float lg = fmaxf(2.0f, H * 0.0028f), o = lg * 1.5f; ov_c3_tab_edge(cb, SP_MINT, x0 - o, x1 + o, h + o, cut + (rnd ? o : 0), rnd, lg * 2.5f, glow); }
     if (text < 0) return;   // (c3tabrow1) the hub's row is drawn inside
-    { static int tt = -1; if (tt < 0) { const char *e = getenv("DM_C3_TAB_TEXT"); tt = e && atoi(e) > 0; } if (!tt && text) { float aw = h * 0.20f, ah = h * 0.10f, ay = h * 0.42f, al = fmaxf(2.f, lw * 1.8f);   // (c3tab3) the user: a small mint chevron in the middle, pointing down (touch: the menu)
-        ov_c3_line(cb, SP_MINT, cx - aw, ay - ah, cx, ay + ah, al, 0.95f); ov_c3_line(cb, SP_MINT, cx, ay + ah, cx + aw, ay - ah, al, 0.95f); return; } }   // (c3tab2: energy full, the tab stays empty; not full, the bar as before) the user: the tab empty (the mark and CRYSIS 3 looked copied from the Crysis 2 port); DM_C3_TAB_TEXT=1 brings them back
+    { static int tt = -1; if (tt < 0) { const char *e = getenv("DM_C3_TAB_TEXT"); tt = e && atoi(e) > 0; } if (!tt && text) { float aw = h * (mid ? 0.28f : 0.36f), ah = h * (mid ? 0.13f : 0.16f), ay = h * 0.46f, al = fmaxf(2.f, H * 0.0032f);   // (c3tab3) the user: a small mint chevron in the middle, pointing down (touch: the menu)
+        for (int ps = 0; ps < 2; ps++) { g_halo = ps ? 0 : fmaxf(1.5f, H * 0.0018f); ov_c3_line(cb, SP_MINT, cx - aw, ay - ah, cx, ay + ah, al, 0.95f); ov_c3_line(cb, SP_MINT, cx, ay + ah, cx + aw, ay - ah, al, 0.95f); } return; } }   // (c3tab2: energy full, the tab stays empty; not full, the bar as before) the user: the tab empty (the mark and CRYSIS 3 looked copied from the Crysis 2 port); DM_C3_TAB_TEXT=1 brings them back
     if (text) {
         float lx = x0 + r[2] * 0.14f, ly = h * 0.5f, R = h * 0.30f;   // the mark: a hexagon with a chevron in it
         for (int k = 0; k < 6; k++) { float a0 = (60.f * k + 30.f) * 0.0174533f, a1 = (60.f * (k + 1) + 30.f) * 0.0174533f; ov_c3_line(cb, SP_MINT, lx + R * cosf(a0), ly + R * sinf(a0), lx + R * cosf(a1), ly + R * sinf(a1), lw, 0.95f); }
@@ -2291,14 +2355,17 @@ static void ov_c3_tab(VkCommandBuffer cb, float W, float H, float frac, int text
             for (const char *q = t; *q; q++) { ch[0] = *q; ov_fps_text(cb, 0, ch, tx, ty, kk); tx += ov_fps_len(ch, kk) + sp; }
         }
     } else {
-        // (c3barra1) the energy fills the whole tab from the left, no segments: lit up to frac, the rest dim (inside the frame, the cut corners followed row by row)
-        float in0 = lw * 2.0f, fx = x0 + in0 + (x1 - x0 - 2 * in0) * (frac < 0 ? 0 : frac > 1 ? 1 : frac);
-        float ya = in0, yb = h - cut, ye = h - in0;
-        if (fx > x0 + in0) ov_block(cb, SP_MINT, x0 + in0, ya, fminf(fx, x1 - in0), yb, 0.30f);
-        if (fx < x1 - in0) ov_block(cb, SP_MINT, fmaxf(fx, x0 + in0), ya, x1 - in0, yb, 0.0f);
-        for (float y = yb; y < ye; y += 1.0f) { float l = x0 + in0 + (y - yb), r = x1 - in0 - (y - yb); if (r <= l) break;
-            if (fx > l) ov_block(cb, SP_MINT, l, y, fminf(fx, r), y + 1.0f, 0.30f);
-            if (fx < r) ov_block(cb, SP_MINT, fmaxf(fx, l), y, r, y + 1.0f, 0.0f); }
+        // (c3tacche1) the user: as the game's own energy bar: straight, thin, close ticks, white with a little green, a dark edge under them; the last lit one fades with what is left
+        // of it. Inside the frame, its cut corners followed row by row (the ticks between them in one piece)
+        // (c3tacche2) the user: the gaps did not look right: 3 or 4 pixels in turn, some with a light hairline between two dark edges. Whole pixels now, every tick and every gap the same, on the tab's
+        // dark ground
+        float in0 = H * 0.0065f, ci = fmaxf(1.f, cut - in0 * 0.7f), yb = roundf(h - cut), ye = roundf(h - in0), av = x1 - x0 - 2 * in0, pt = fmaxf(3.f, roundf(H * (mid ? 0.0093f : 0.0074f))), gp = fmaxf(1.f, roundf(pt * (mid ? 0.30f : 0.37f))), f = frac < 0 ? 0 : frac > 1 ? 1 : frac;
+        int nt = (int)((av + gp) / pt); float xs = roundf(x0 + in0 + (av - (nt * pt - gp)) / 2), yt = roundf(in0);
+        for (int k = 0; k < nt; k++) {
+            float v = fminf(1.f, fmaxf(0.f, f * nt - k)), l = xs + k * pt, q = l + pt - gp, al = 0.12f + 0.68f * v; int sp = SP_PALE;
+            float cw = rnd ? ci : ye - yb; int side = l < x0 + in0 + cw || q > x1 - in0 - cw;
+            ov_block(cb, sp, l, yt, q, side ? yb : ye, al);
+            if (side) for (float y = yb; y < ye; y += 1.0f) { float t = fminf(y + 0.5f - yb, ci), o = in0 + (rnd ? ci - sqrtf(fmaxf(0.f, ci * ci - t * t)) : y - yb), m = fmaxf(l, x0 + o), n = fminf(q, x1 - o); if (n > m) ov_block(cb, sp, m, y, n, fminf(y + 1.0f, ye), al); } }
     }
 }
 static void ov_c3_ebar(VkCommandBuffer cb, float W, float H, float frac, int c) {   // (c3hudbar3) the suit's energy beside the gear, in the theme icons' mint:
@@ -2337,7 +2404,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
     float W = (float)g_sext.width, H = (float)g_sext.height, cx = W * 0.5f, ytop = H * py, ytip = ytop + H * 0.085f + H * 0.020f;
     {   // (c3hudflat1) straight bars level with the gear (top centre), the ammo just under them
         int flat = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1, ys = getenv("DM_C3_HUD_Y") != NULL;   // (c3menu1: live)
-        if (flat) { if (!ys) ytop = H * 0.049f; ytip = ytop + H * 0.016f + H * 0.020f; }
+        if (flat) { if (!ys) ytop = H * 0.049f; ytip = ytop + H * 0.016f + H * 0.020f; if (dm_c3_tab_on && dm_c3_tab_on()) { float lr[4]; ov_c3_tab_look(W, H, lr); ytip = lr[3] + H * 0.008f; } }   // (c3sottile1) the count goes up with the thin tab
     }
     int hp = dm_c3_hp(), en = dm_c3_energy ? dm_c3_energy() : -1, su = dm_c3_suit ? dm_c3_suit() : -1;
     static int hpon = -1; if (hpon < 0) { const char *e = getenv("DM_C3_HUD_HP"); hpon = e && atoi(e) != 0; }   // nx2arm-c3: the health bar is off unless DM_C3_HUD_HP=1
@@ -2370,6 +2437,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (sz > 0) { snprintf(a, sizeof a, "%d", cl); snprintf(b2, sizeof b2, " / %d", rs); } else { a[0] = 0; snprintf(b2, sizeof b2, "%d", rs); }
                 float wa = ov_c3_seg(cb, 0, 0, 0, h, a, 0), wb = ov_c3_seg(cb, 0, 0, 0, h, b2, 0), x = cx - (wa + wb) / 2;
                 int top = dm_c3_top ? dm_c3_top() : 0, bow = strstr(nm, "Arrow") ? 1 : strstr(nm, "Pistol") ? 2 : (strstr(nm, "grenade") || strstr(nm, "Grenade")) ? 3 : 0;   // (c3menu4: names from log 163747: HPistolBullet, SMGBullet, ScarBullet, explosivegrenade)   // (c3menu3) Bars: the weapon's icon and the counter left of the gear; Bars + health: under the health bar
+                float ho = fmaxf(1.5f, H * 0.0020f), xs = x;   // (c3bordo1) the user: the counter was lost on a bright scene: everything of it twice, first black and a little wider
+                for (int ps = 0; ps < 2; ps++) { g_halo = ps ? 0 : ho; x = xs;
                 if (top == 1 || top == 2) {
                     float iw = h * 2.4f, ix;
                     if (top == 1) { x = cx - W * 0.045f - (wa + wb); ty = ytop + H * 0.008f - h * 0.5f; ix = x - iw - h * 0.3f; }
@@ -2392,6 +2461,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (bow == 1 && top != 1 && top != 2) {   // (c3hudfreccia2/3) the user: the bow's count had nothing with it, the counter under the tab: the sheet's arrow beside it, in the arrow kind's colour
                     int ac = (sz > 0 ? cl : 0) + rs > 0 ? ov_c3_ammo_col(nm) : -1; g_wicon_sp = ac >= 0 ? ac : SP_MINT;
                     ov_c3_wicon(cb, x + wa + wb + h * 0.35f, ty, h, h, 1); g_wicon_sp = SP_MINT; }
+                }
             } else {
             char t[32]; if (sz > 0) snprintf(t, sizeof t, "%d / %d", cl, rs); else snprintf(t, sizeof t, "%d", rs);
             float kk = H * 0.034f / (float)g_ov.gl, w = ov_fps_len(t, kk), x = cx - w / 2, ty = ytip + H * 0.012f;
@@ -2464,7 +2534,7 @@ static void ov_c3_press_rings(VkCommandBuffer cb, const ov_theme *t) {
     uint32_t dm_c3_ctx_mask(void); if (dm_c3_ctx_mask() != ~0u) return;   // (press2: the game's pad only; the menus' plain letters go light grey when pressed)
     const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height;
     for (int i = 0; i < OV_N; i++) {
-        const ov_ctl *c = &L[i];
+        const ov_ctl *c = &L[i]; if (dm_c3_car_pad() && ov_c3_car(c) >= 0) continue;   // (c3auto) their lit cap says it
         int cloak = c->kind == OV_BUTTON && c->btn == DM_BTN_R && dm_c3_suit && dm_c3_suit() == 2;   // nx2arm-c3: the cloak on: its button keeps the outline (beating) as long as it lasts
         if (c->kind == OV_BUTTON && (c->btn == DM_BTN_R || c->btn == DM_BTN_B) && ov_c3_own(c)) continue;   // (c3giro1) the small circle and the arrows: no outline round them
         if (c->kind != OV_BUTTON || c->btn == DM_C3_BTN_WHEEL || ov_off(c) || (dm_overlay_gone && dm_overlay_gone(t->layout, i)) || (!dm_overlay_pressed(i, 0) && !cloak)) continue;
@@ -2637,20 +2707,19 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
     }
     { int hit; if (th && menu < 0 && mode == 1 && ov_c3_hub_in_tab() && dm_c3_hub && dm_c3_hub(&hit) == 2) {   // (c3tabrow3) the open tab's ground, full, under its icons: the game's HUD (the ammo) does not show through
         if (tbound) { vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL); tbound = 0; }
-        float r[4]; ov_c3_tab_rect_open(W, H, r); float x0 = r[0], x1 = r[0] + r[2], h = r[3], cut = H * 0.020f;
-        ov_block(cb, SP_BLACK, x0, 0, x1, h - cut, 0.70f);
-        for (float y = h - cut; y < h; y += 1.0f) { float in = y - (h - cut); ov_block(cb, SP_BLACK, x0 + in, y, x1 - in, y + 1.0f, 0.70f); } } }
+        float r[4]; ov_c3_tab_rect_open(W, H, r); int rnd = !ov_c3_nano(); ov_c3_tab_fill(cb, SP_BLACK, roundf(r[0]), roundf(r[0] + r[2]), roundf(r[3]), H * (rnd ? 0.024f : 0.020f), rnd, 0.70f); } }
     if (th && menu < 0 && mode == 1) {   // (patch-c3hub1) the gear's row, over everything
         if (!tbound) { vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL); tbound = 1; }
         ov_c3_hub_draw(cb, th);
         ov_c3_back_theme(cb, th);   // nx2arm-c3
     }
     if (tbound) vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL);   // the rest is the procedural texture's
-    if (th && menu < 0 && mode == 1) ov_c3_letters(cb, th);   // (c3letters1) the letters of the A, B, X, Y keys, over the theme's icons
+    if (th && menu < 0 && mode == 1 && !dm_c3_car_pad()) ov_c3_letters(cb, th);   // (c3letters1) the letters of the A, B, X, Y keys, over the theme's icons
     if (menu < 0) ov_c3_swipe_arrows(cb);   // (c3freccia1)
-    {   // (c3giro4) the explosives key's icons: half JAW (amber, top left), half detonator (red, bottom right), a diagonal between
-        int gst = dm_c3_icostyle && dm_c3_icostyle() == 1;   // (c3styles3) the green icon style: both halves in mint
-        for (int q = 0; q < g_xn; q++) ov_sprite(cb, gst ? SP_XPW : SP_XPC, g_xq[q][0], g_xq[q][1], g_xq[q][2] * (gst ? 0.42f : 0.5f), g_xq[q][3]);   // (c3lisce1)
+    for (; g_carqn > 0; g_carqn--) { const float *q = g_carq[g_carqn - 1]; ov_sprite(cb, SP_CAR0 + g_carn[g_carqn - 1], q[0], q[1], q[2], q[3]); }   // (c3auto)
+    {   // (c3giro4, c3esplo2) the explosives key's icon: the launcher (amber) over the C4 (red); white in the Nanosuit look
+        int gst = dm_c3_icostyle && dm_c3_icostyle() == 1;
+        for (int q = 0; q < g_xn; q++) ov_sprite(cb, gst ? SP_XPW : SP_XPC, g_xq[q][0], g_xq[q][1], g_xq[q][2] * 0.5f, g_xq[q][3]);   // (c3lisce1)
         g_xn = 0;
     }
     if (menu < 0) ov_c3_hud(cb);   // (patch-c3hud1)

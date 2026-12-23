@@ -110,7 +110,7 @@ object C3Rows {
             bit("Bow: aim off after the shot", "Arco: esci dalla mira dopo il tiro", 2, "After an arrow the aim is let go by itself. It counts only with \"Aim: lock with a tap\" on: when you hold the key, you aim until you lift your finger.", "Dopo una freccia la mira si toglie da sola. Vale solo con \"Mira: blocca con un tocco\" acceso: se tieni premuto, miri finché non alzi il dito.")
                 .copy(counts = { s -> mask(s) shr 1 and 1 == 1 }),
             C3Row("Slow motion in the weapon menu", "Rallentatore nel menu armi", "How much the game slows down while you choose a weapon.", "Quanto rallenta il gioco mentre scegli l'arma.",
-                listOf("Off" to "No", "2x" to "2x", "3x" to "3x", "5x" to "5x", "10x" to "10x"),
+                listOf("Original (off)" to "Originale (no)", "2x" to "2x", "3x" to "3x", "5x" to "5x", "10x" to "10x"),
                 { s -> if (mask(s) shr 3 and 1 == 0) 0 else SLOW.indexOf(s.get("c3slowx") ?: 5).coerceAtLeast(0) },
                 { s, v -> s.set("c3slowx", SLOW[v]); put(s, 1 shl 3, (if (v > 0) 1 else 0) shl 3) }),
             C3Row("Jump / crouch", "Salto / abbassati", "Two keys: one jumps, one crouches. One key: swipe it up to jump, down to crouch. Arrows and swipe work the same, only the picture changes.",
@@ -145,7 +145,7 @@ object C3Rows {
                 "Groups some keys in one cross, to keep the screen free.", "Riunisce alcuni tasti in una croce, per lasciare libero lo schermo."),
             C3Row("Cloak key", "Tasto invisibilità", "The picture on the cloak key: a crossed eye, or the classic one.", "Il disegno sul tasto invisibilità: un occhio barrato, o quello classico.",
                 listOf("Eye" to "Occhio", "Classic" to "Classico"), { s -> if ((s.get("c3clk") ?: 0) == 2) 1 else 0 }, { s, v -> s.set("c3clk", if (v == 1) 2 else 0) }),
-            C3Row("Minimap place (experimental)", "Posizione mappa (sperimentale)", "Moves the minimap to the top. It stays there until you change it back. If its left side is cut, make the safe area smaller in the game's own options.", "Sposta la minimappa in alto. Resta lì finché non la rimetti a posto. Se a sinistra è tagliata, stringi la zona sicura nelle opzioni del gioco.",
+            C3Row("Minimap place (beta)", "Posizione mappa (beta)", "Moves the minimap to the top. It stays there until you change it back. If its left side is cut, open Safe Area in the game's own options and bring the side borders in, a little at a time, until the whole map shows and the visor key sits on its corner.", "Sposta la minimappa in alto. Resta lì finché non la rimetti a posto. Se a sinistra è tagliata, apri l'area sicura (Safe Area) nelle opzioni del gioco e stringi i bordi laterali un po' alla volta, finché la mappa si vede intera e il visore è sul suo angolo.",
                 listOf("High" to "Alto", "Original" to "Originale"), { s -> if (mapHigh(s)) 0 else 1 }, { s, v -> s.setPair("c3map", v, map(s).second) }),
             C3Row("Visor on the minimap", "Visore sulla mappa", "With the minimap at the top, a tap on it opens the visor. Off: the visor key stays in its own place.", "Con la minimappa in alto, un tocco sulla mappa apre il visore. No: il tasto visore resta al suo posto.",
                 OFF_ON, { s -> if (map(s).second != 2) 1 else 0 }, { s, v -> s.setPair("c3map", map(s).first, if (v == 1) 0 else 2) }, mapHigh),
