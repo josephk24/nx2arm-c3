@@ -837,7 +837,7 @@ static const char *ovm_label(int it) {
     case OVM_SIZE: return TR("Size", "大小");
     case OVM_RESUME: return TR("Resume", "继续游戏");
     case OVM_EXIT: return TR("Exit game", "退出游戏");
-    case OVM_PIN: return dm_profile_restart() ? TR("Profile (restart)", "帧率档位 (重启)") : TR("Profile", "帧率档位");
+    case OVM_PIN: return dm_profile_restart() ? TR("Profile (restart game)", "帧率档位 (重启)") : TR("Profile", "帧率档位");
     case OVM_OC: return TR("GPU turbo", "GPU 超频");
     case OVM_MOTION: return TR("Motion aiming", "体感瞄准");
     case OVM_DYN: return TR("Dynamic resolution", "动态分辨率");
@@ -857,12 +857,12 @@ static const char *ovm_label(int it) {
     case OVM_C3_ACT: return TR("Action cross", "动作十字");
     case OVM_C3_JCS: return TR("Jump / crouch (beta)", "跳跃/下蹲（测试）");   // (c3jcs1)
     case OVM_C3_DLOOK: return TR("Direct look (beta)", "直接视角 (beta)");   // (c3dlook1)
-    case OVM_C3_KD: return TR("Kill distance (restart)", "暗杀距离（重启）");   // (c3kill1)
-    case OVM_C3_KA: return TR("Kill angle (restart)", "暗杀角度（重启）");
-    case OVM_C3_HINTS: return TR("Game hints (beta, restart)", "游戏提示（beta，重启）");   // (c3hints1)
+    case OVM_C3_KD: return TR("Kill distance (restart game)", "暗杀距离（重启）");   // (c3kill1)
+    case OVM_C3_KA: return TR("Kill angle (restart game)", "暗杀角度（重启）");
+    case OVM_C3_HINTS: return TR("Game hints (beta, restart game)", "游戏提示（beta，重启）");   // (c3hints1)
     case OVM_C3_SKP: return TR("Silent kill button", "暗杀按键");   // (c3silpop1)
-    case OVM_C3_HUDO: return TR("Original ammo (restart)", "原版弹药（重启）");   // (c3hudo1)
-    case OVM_C3_ICO: return TR("Icons (beta, restart)", "图标（测试，重启）");   // (c3styles1)
+    case OVM_C3_HUDO: return TR("Original ammo (restart game)", "原版弹药（重启）");   // (c3hudo1)
+    case OVM_C3_ICO: return TR("Icons (beta, restart game)", "图标（测试，重启）");   // (c3styles1)
     case OVM_C3_HSTYLE: return TR("Top HUD", "顶部 HUD");
     case OVM_C3_TABST: return TR("Top tab", "顶部标签");
     case OVM_C3_AMMO: return TR("Ammo in the centre", "中央弹药");
@@ -870,8 +870,8 @@ static const char *ovm_label(int it) {
     case OVM_C3_CLOAKST: return TR("Cloak key", "隐身键");
     case OVM_T_ASYNC: return TR("Background pipelines", "后台管线");
     case OVM_T_ORDER: return TR("Keep the draw order", "保持绘制顺序");
-    case OVM_T_NAN: return TR("Fix NaN pixels (restart)", "修复 NaN 像素 (重启)");
-    case OVM_T_QVP: return TR("Per-queue NVN state (restart)", "按队列 NVN 状态 (重启)");   // nx2arm-c3: the host's dynamic resolution (DM_DYN_SCALE, live)
+    case OVM_T_NAN: return TR("Fix NaN pixels (restart game)", "修复 NaN 像素 (重启)");
+    case OVM_T_QVP: return TR("Per-queue NVN state (restart game)", "按队列 NVN 状态 (重启)");   // nx2arm-c3: the host's dynamic resolution (DM_DYN_SCALE, live)
     default: return "";
     }
 }
