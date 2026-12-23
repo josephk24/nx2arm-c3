@@ -16,7 +16,7 @@ It refuses another game's file, and shows the screen shapes only once the game i
 The gyroscope: with the view up or down, turning the phone no longer tilts the view and lets it creep back for a few seconds. The aim stays where you leave it.
 The game's hints: the coloured key pictures are as large as the green ones, the crosshair has thicker lines, the cloak's eye has no ring, and the hints with no picture are larger. No new PORT is needed.
 The menus' touch keys are white hexagons, like the game's own look.
-Two new rows in the HUD tab: Game hints (beta; No: a clean screen, the keys still blink; from the next start) and Silent kill button (on the melee key, or by the fire key).
+A new row in the HUD tab: Silent kill button (on the melee key, or by the fire key).
 The silent kill's distance and angle can go back to the game's own: 2 m and 140 degrees.
 Your settings and the places of your keys stay as they are.
 

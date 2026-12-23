@@ -326,7 +326,7 @@ static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY,
                                                            // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
                                                          {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1},
                                                          {OVM_C3_USE, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_RING, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA},
-                                                         {OVM_C3_HSTYLE, OVM_C3_AMMO, OVM_C3_ACT, OVM_C3_CLOAKST, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_C3_HUDO, OVM_C3_HINTS, OVM_C3_SKP, -1}};
+                                                         {OVM_C3_HSTYLE, OVM_C3_AMMO, OVM_C3_ACT, OVM_C3_CLOAKST, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_C3_HUDO, OVM_C3_SKP, -1}};
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start
 static const char *const OVM_T_ENV[4] = {"DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP"};

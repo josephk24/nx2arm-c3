@@ -122,7 +122,7 @@ object C3Rows {
     /** The beta's short list: four rows on one page (the language is the start page's EN/IT chip). */
     val tabs: List<Triple<String, String, List<C3Row>>> = listOf(   // (c3app1) three pages: GAME, HUD, CRYSIS
         Triple("GAME", "GIOCO", listOf(row("Motion aim"), row("Touch feedback"), row("Frame rate"), row("Aim"), row("Use button"))),
-        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"), row("Game hints (beta)"), row("Silent kill button"))),
+        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"), row("Silent kill button"))),
         Triple("CRYSIS", "CRYSIS", listOf(row("Auto armour"), row("Bow: aim off after shot"), row("Slow motion in weapon menu"), row("Silent kill: distance"), row("Silent kill: angle"), row("Press outline"))),
     )
 }

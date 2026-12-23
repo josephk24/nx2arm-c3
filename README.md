@@ -114,7 +114,6 @@ Tap the gear. Changes apply at once, except the rows marked *restart*.
 | Action cross | Groups some keys in one cross | No |
 | Cloak key | Its picture: the crossed eye or the classic one | Eye |
 | Minimap place, size and key | Moves the minimap to the top (experimental). Size and key count only there | Original |
-| Game hints (beta, *restart*) | The game's written hints at the bottom. No: a clean screen, the keys still blink | Yes |
 | Silent kill button | On the melee key, or a knife by the fire key | Melee key |
 | Original ammo (*restart*) | Shows the game's own ammo box | No |
 
