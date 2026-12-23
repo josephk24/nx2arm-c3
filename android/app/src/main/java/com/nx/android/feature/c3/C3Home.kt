@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -83,7 +84,7 @@ private val WARN = Color(0xFFFFB84D)
 /**
  * nx2arm-c3: the one start page. Setup on the left (keys, the game file, firmware, driver), the game on the
  * right (PORT with one progress line and its time, PLAY), the tools under it (saves, patch, log, ask Claude),
- * and a gear with every setting of the in-game menu (the same settings.txt). nx2Arm's own pages stay behind
+ * and a gear with every setting of the in-game menu (the same settings.txt), explained. nx2Arm's own pages stay behind
  * the gear's "Advanced" entry, for the cases this page does not cover.
  */
 @Composable
@@ -373,18 +374,14 @@ fun C3Home(
     }
 }
 
-/** The gear: a pointer to the in-game menu (every setting lives there), Advanced with advanced=1, Close. */
+/** The gear: the in-game menu's four tabs on the same settings.txt, each row with what it does under its name; a tap steps a row to its next value. Before the first PORT there is
+ * no settings.txt: the rows can only be read. Advanced with advanced=1, Close. */
 @Composable
 private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClose: () -> Unit) {
     fun t(en: String, itText: String) = if (ital) itText else en
     var tab by remember { mutableIntStateOf(0) }
     var ver by remember { mutableIntStateOf(0) }
     val file = remember(packDir, ver) { packDir?.let { d -> C3SettingsFile(File(d, "settings.txt")) } }
-    var help by remember { mutableStateOf<Pair<String, String>?>(null) }
-    help?.let { (title, text) ->
-        AlertDialog(onDismissRequest = { help = null }, title = { Text(title) }, text = { Text(text) },
-            confirmButton = { TextButton(onClick = { help = null }) { Text("OK") } })
-    }
     // nx2arm-c3: drawn like the in-game menu (gfx_vk_present.c): a dark panel with cyan bracket corners, the tabs as boxes (the open one cyan),
     // a switch for an on/off row and the value in a pill for the others, a red / cyan pair of buttons at the bottom
     Box(Modifier.fillMaxSize().background(Color(0xE6000000)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
@@ -396,13 +393,42 @@ private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClos
                     drawLine(c, o, Offset(o.x + d.x * k, o.y), w); drawLine(c, o, Offset(o.x, o.y + d.y * k), w)
                 }
             }.padding(horizontal = 22.dp, vertical = 16.dp)) {
-            // (c3gear2) the settings live only in the in-game menu (it has every row); the gear keeps Close and, with advanced=1, Advanced
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(t("SETTINGS", "IMPOSTAZIONI"), color = CYAN, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
-                Spacer(Modifier.height(10.dp))
-                Text(t("Every setting is in the game's own menu: start the game and tap the gear at the top.",
-                    "Tutte le impostazioni sono nel menu del gioco: avvia il gioco e tocca la rotella in alto."), color = TEXT, fontSize = 16.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                C3Rows.tabs.forEachIndexed { i, (en, itName, _) ->
+                    Box(Modifier.weight(1f).height(36.dp).background(if (i == tab) CYAN else Color(0xFF121A20))
+                        .border(1.dp, if (i == tab) CYAN else LINE).clickable { tab = i }, contentAlignment = Alignment.Center) {
+                        Text(if (ital) itName else en, color = if (i == tab) BG else TEXT, fontWeight = FontWeight.Black, fontSize = 14.sp, letterSpacing = 1.5.sp)
+                    }
+                }
             }
+            if (file == null) Text(t("You can change these after the first PORT.", "Si possono cambiare dopo il primo PORT."), color = WARN, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp, top = 6.dp))
+            Spacer(Modifier.height(4.dp))
+            key(tab) { Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {   // (key: each tab starts at its top)
+                C3Rows.tabs[tab].third.forEach { row ->
+                    val live = file != null && row.choices.isNotEmpty()
+                    Row(Modifier.fillMaxWidth().clickable(enabled = live) { file?.let { f -> row.write(f, (row.read(f) + 1) % row.choices.size); ver++ } }
+                        .padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f).padding(end = 14.dp)) {
+                            Text(if (ital) row.itl else row.en, color = TEXT, fontSize = 16.sp)
+                            Text(if (ital) row.helpIt else row.helpEn, color = DIM, fontSize = 12.5.sp, lineHeight = 16.sp)
+                        }
+                        if (row.choices.isEmpty()) Text(t("In game", "Nel gioco"), color = DIM, fontSize = 13.sp)
+                        else if (file != null) {
+                            val cur = row.read(file)
+                            if (row.isSwitch) {   // the in-game switch: a track, the knob right and cyan when on
+                                val on = cur == 1
+                                Box(Modifier.width(54.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) CYAN.copy(alpha = 0.35f) else Color(0xFF26303A)),
+                                    contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+                                    Box(Modifier.padding(3.dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) CYAN else Color(0xFF8A9AA6)))
+                                }
+                            } else Box(Modifier.clip(RoundedCornerShape(14.dp)).border(1.5.dp, CYAN, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
+                                Text(row.choices[cur].let { (en, itL) -> if (ital) itL else en }, color = CYAN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(LINE.copy(alpha = 0.7f)))
+                }
+            } }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (file?.get("advanced") == 1) {   // (c3beta1) the nx2Arm library button shows only with advanced=1 in settings.txt

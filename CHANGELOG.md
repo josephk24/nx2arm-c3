@@ -8,6 +8,11 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta08 - not released
+
+The gear of the start page has the settings again: the same tabs and rows as the menu in the game, each with a line that says what it does (Direct look has a longer one).
+What you choose there is what the menu in the game shows, and the other way round. A few rows can only be changed while you play: they say so.
+
 ## v0.4.1-beta07 - 2026-12-23
 
 The reason of a failed PORT is the real one (beta06 showed "exit 1"), with what to do when update 1.3.0 is missing.

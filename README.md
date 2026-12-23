@@ -24,6 +24,7 @@ This repository and its releases contain **no game files and no keys**. You brin
 3. Press **PORT** and keep the app open: about 7 minutes on the test phone (Snapdragon 8 Gen 1). Afterwards the game runs without the original
    files: you can move them to a computer to free the space, and bring them back only to port again.
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
+   From beta08 the gear on the app's start page has them too, each one explained.
 
 Updating the app later: the app checks this repository's latest release and tells you when a newer one exists.
 A new APK installs over the old one. Updating in place kept the port, the saves and the settings on the test phone; export your saves first all the same.
