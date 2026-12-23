@@ -145,7 +145,10 @@ void dm_fps_lock_tick(void) {
                   if (g_nimp) LOG("main: %d FPSLocker write(s) left out (%s 0)", g_nimp, src); return; }
         target = t; state = 0;
     }
-    if (g_nimp) { imp_tick(base, target); return; }
+    if (g_nimp) {   // nx2arm-c3 (c3fps1): the target of now, not the start's: the menu's Profile changes it live. Read once, 60 chosen in play kept the 30 row's limit (Crysis 3: 0.022 s, 45 fps)
+        int t = dm_pacing_target(&src); if (t) target = t;
+        imp_tick(base, target); return;
+    }
     for (int r = 0; r < nrow; r++) {
         int k = rows[r]; uint64_t obj = (uint64_t)(uintptr_t)base;
         if (k_locks[k].ptr_off && (!rd((uint64_t)(uintptr_t)(base + k_locks[k].ptr_off), &obj, sizeof obj) || !obj)) continue;   // not created yet

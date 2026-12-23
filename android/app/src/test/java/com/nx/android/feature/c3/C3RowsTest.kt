@@ -1,6 +1,7 @@
 package com.nx.android.feature.c3
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -29,5 +30,14 @@ class C3RowsTest {
         assertEquals("On", shown("Automatic armour")); assertEquals("Off", shown("Aim: lock with a tap")); assertEquals("Two keys", shown("Jump / crouch"))
         assertEquals("5x", shown("Slow motion in the weapon menu")); assertEquals("3 m", shown("Kill distance")); assertEquals("360", shown("Kill angle"))
         assertEquals("No", shown("Action cross")); assertEquals("Off", shown("Direct look (beta)")); assertEquals("Pop-up", shown("Use button"))
+    }
+
+    @Test fun theMinimapsRows() {
+        val s = file("c3hudsz=3\nc3hudpos=0\n"); fun row(en: String) = rows.first { it.en == en }
+        val place = rows.first { it.en.startsWith("Minimap place") }; val visor = row("Visor on the minimap"); val size = row("Minimap size")
+        assertEquals("Original", place.choices[place.read(s)].first)   // the old builds' c3hudpos moves nobody's map
+        assertFalse(visor.counts(s)); assertFalse(size.counts(s)); assertEquals("100%", size.choices[size.read(s)].first)
+        place.write(s, 0); assertTrue(visor.counts(s) && size.counts(s)); assertEquals(1, visor.read(s)); visor.write(s, 0)
+        assertTrue(s.path.readText().contains("c3map=0,2\n"))
     }
 }

@@ -16,7 +16,15 @@ class C3SettingsFile(private val file: File) {
     fun get(key: String): Int? = lines.firstOrNull { it.startsWith("$key=") }
         ?.substringAfter('=')?.trim()?.toIntOrNull()
 
-    fun set(key: String, value: Int) {
+    /** A line of two numbers, "key=a,b"; null: not there, or not two numbers. */
+    fun getPair(key: String): Pair<Int, Int>? = lines.firstOrNull { it.startsWith("$key=") }?.substringAfter('=')?.split(',')
+        ?.mapNotNull { it.trim().toIntOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+
+    fun setPair(key: String, a: Int, b: Int) = put(key, "$a,$b")
+
+    fun set(key: String, value: Int) = put(key, "$value")
+
+    private fun put(key: String, value: String) {
         val i = lines.indexOfFirst { it.startsWith("$key=") }
         if (i >= 0) lines[i] = "$key=$value" else lines.add("$key=$value")
         save()
@@ -62,6 +70,9 @@ object C3Rows {
     private fun bit(en: String, it: String, b: Int, hEn: String, hIt: String) = C3Row(en, it, hEn, hIt, OFF_ON,
         { s -> mask(s) shr b and 1 }, { s, v -> put(s, 1 shl b, v shl b) })
     private val SLOW = listOf(0, 2, 3, 5, 10)
+    // c3map=<place>,<key> (front_android.c): the place 0 high, 1 the game's own; the key 0 the visor, 2 none
+    private fun map(s: C3SettingsFile) = s.getPair("c3map") ?: (1 to 0)
+    private val mapHigh = { s: C3SettingsFile -> map(s).first == 0 }
 
     val tabs: List<Triple<String, String, List<C3Row>>> = listOf(
         Triple("GAME", "GIOCO", listOf(
@@ -134,9 +145,12 @@ object C3Rows {
                 "Groups some keys in one cross, to keep the screen free.", "Riunisce alcuni tasti in una croce, per lasciare libero lo schermo."),
             C3Row("Cloak key", "Tasto invisibilità", "The picture on the cloak key: a crossed eye, or the classic one.", "Il disegno sul tasto invisibilità: un occhio barrato, o quello classico.",
                 listOf("Eye" to "Occhio", "Classic" to "Classico"), { s -> if ((s.get("c3clk") ?: 0) == 2) 1 else 0 }, { s, v -> s.set("c3clk", if (v == 1) 2 else 0) }),
-            C3Row("Minimap place (experimental)", "Posizione mappa (sperimentale)", "Moves the minimap to the top. It stays there until you change it back. If its left side is cut, make the safe area smaller in the game's own options.", "Sposta la minimappa in alto. Resta lì finché non la rimetti a posto. Se a sinistra è tagliata, stringi la zona sicura nelle opzioni del gioco."),
-            C3Row("Visor on the minimap", "Visore sulla mappa", "With the minimap at the top, a tap on it opens the visor. Off: the visor key stays in its own place.", "Con la minimappa in alto, un tocco sulla mappa apre il visore. No: il tasto visore resta al suo posto."),
-            C3Row("Minimap size", "Misura mappa", "The size of the minimap when it is at the top.", "La grandezza della minimappa quando è in alto."),
+            C3Row("Minimap place (experimental)", "Posizione mappa (sperimentale)", "Moves the minimap to the top. It stays there until you change it back. If its left side is cut, make the safe area smaller in the game's own options.", "Sposta la minimappa in alto. Resta lì finché non la rimetti a posto. Se a sinistra è tagliata, stringi la zona sicura nelle opzioni del gioco.",
+                listOf("High" to "Alto", "Original" to "Originale"), { s -> if (mapHigh(s)) 0 else 1 }, { s, v -> s.setPair("c3map", v, map(s).second) }),
+            C3Row("Visor on the minimap", "Visore sulla mappa", "With the minimap at the top, a tap on it opens the visor. Off: the visor key stays in its own place.", "Con la minimappa in alto, un tocco sulla mappa apre il visore. No: il tasto visore resta al suo posto.",
+                OFF_ON, { s -> if (map(s).second != 2) 1 else 0 }, { s, v -> s.setPair("c3map", map(s).first, if (v == 1) 0 else 2) }, mapHigh),
+            C3Row("Minimap size", "Misura mappa", "The size of the minimap when it is at the top.", "La grandezza della minimappa quando è in alto.",
+                listOf("70%" to "70%", "80%" to "80%", "90%" to "90%", "100%" to "100%"), { s -> (s.get("c3hudsz") ?: 0).coerceIn(0, 3) }, { s, v -> s.set("c3hudsz", v) }, mapHigh),
             steps("Original ammo", "Munizioni originali", "c3hudorig", 0, listOf(1, 0), YES_NO,
                 "Shows the game's own ammo box, at the bottom right.", "Mostra il riquadro munizioni del gioco, in basso a destra."),
             steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "By the fire key" to "Vicino allo sparo"),

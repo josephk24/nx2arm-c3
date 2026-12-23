@@ -21,6 +21,8 @@ Jump / crouch says what it does: Two keys, One key: arrows, or One key: swipe (t
 Outline on the pressed button is no longer a row: it stays as you have it.
 The health and energy bars at the top have a new look, and the Arcs sit a little lower.
 The minimap at the top (experimental): its place is remembered, the visor's key sits on its corner, and the visor there is a plain on or off. The cloak on the minimap is gone: its key is always in its own place.
+Profile 60: chosen while you play it stopped at 45 FPS until the next start (the game's own limit stayed). It takes effect at once now. 30 is still the advised one: 60 heats the phone and drops in heavy places.
+The minimap's rows can be set from the start page too.
 Your settings and the places of your keys stay as they are.
 
 ## v0.4.1-beta07 - 2026-12-23
