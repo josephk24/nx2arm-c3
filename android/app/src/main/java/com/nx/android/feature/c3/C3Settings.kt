@@ -89,7 +89,7 @@ object C3Rows {
                 listOf("Tab" to "Scheda", "Bars" to "Barre", "Bars + health" to "Barre + salute", "Arcs" to "Semicerchi", "Off" to "Spento")),
             steps("Ammo in the centre", "Munizioni al centro", "c3ammo", 0, listOf(0, 1), listOf("Yes" to "Sì", "No" to "No")),
             steps("Cloak key", "Tasto invisibilità", "c3clk", 0, listOf(0, 2), listOf("Eye" to "Occhio", "Classic" to "Classica")),
-            steps("Game hints", "Suggerimenti del gioco", "c3hints", 1, listOf(1, 0), listOf("Yes" to "Sì", "No" to "No")),   // (c3hints1)
+            steps("Game hints (beta)", "Suggerimenti del gioco (beta)", "c3hints", 1, listOf(1, 0), listOf("Yes" to "Sì", "No" to "No")),   // (c3hints1)
             steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "By the fire key" to "Vicino allo sparo")),   // (c3silpop1)
         )),
         Triple("CRYSIS", "CRYSIS", listOf(
@@ -122,7 +122,7 @@ object C3Rows {
     /** The beta's short list: four rows on one page (the language is the start page's EN/IT chip). */
     val tabs: List<Triple<String, String, List<C3Row>>> = listOf(   // (c3app1) three pages: GAME, HUD, CRYSIS
         Triple("GAME", "GIOCO", listOf(row("Motion aim"), row("Touch feedback"), row("Frame rate"), row("Aim"), row("Use button"))),
-        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"), row("Game hints"), row("Silent kill button"))),
+        Triple("HUD", "HUD", listOf(row("Top HUD"), row("Ammo in the centre"), row("Cloak key"), row("Game hints (beta)"), row("Silent kill button"))),
         Triple("CRYSIS", "CRYSIS", listOf(row("Auto armour"), row("Bow: aim off after shot"), row("Slow motion in weapon menu"), row("Silent kill: distance"), row("Silent kill: angle"), row("Press outline"))),
     )
 }
@@ -261,7 +261,7 @@ object C3Help {
         "Bow: aim off after shot" to ("After a bow shot the aim is let go by itself (touch only)." to "Dopo un tiro con l'arco la mira si toglie da sola (solo touch)."),
         "Slow motion in weapon menu" to ("Slows the game while the weapon menu is open: 2x to 10x slower (touch only)." to "Rallenta il gioco mentre il menu armi è aperto: da 2 a 10 volte (solo touch)."),
         "Action swipe wheel" to ("Swipe on the wheel button to pick an action without opening it." to "Scorri sul tasto ruota per scegliere un'azione senza aprirla."),
-        "Game hints" to ("The game's written hints at the bottom. No: a clean screen, the keys still blink when the game asks for them. Next game start." to "Le scritte di aiuto del gioco in basso. No: schermo pulito, i tasti lampeggiano lo stesso quando servono. Dal prossimo avvio."),
+        "Game hints (beta)" to ("The game's written hints at the bottom. No: a clean screen, the keys still blink when the game asks for them. Next game start." to "Le scritte di aiuto del gioco in basso. No: schermo pulito, i tasti lampeggiano lo stesso quando servono. Dal prossimo avvio."),
         "Silent kill button" to ("Where the silent kill shows: on the melee key, which blinks, or as a picture by the fire key." to "Dove compare l'uccisione silenziosa: sul tasto pugno, che lampeggia, o come un'icona vicino allo sparo."),
         "Silent kill: distance" to ("How close you must be to silently kill a guard while cloaked. Original (2 m) is the game's own: it shows only when you are very close. If you no longer see it, put 3 m back. Next game start." to "A che distanza puoi uccidere in silenzio una guardia col mantello. Originale (2 m) è come nel gioco: compare solo da molto vicino. Se non la vedi più, rimetti 3 m. Dal prossimo avvio."),
         "Silent kill: angle" to ("From how wide an angle around the guard the silent kill works (360 = any side). Original (140) is the game's own: only from behind. If you no longer see it, put 360 back. Next game start." to "Da quanto largo è l'angolo attorno alla guardia per l'uccisione silenziosa (360 = ogni lato). Originale (140) è come nel gioco: solo da dietro. Se non la vedi più, rimetti 360. Dal prossimo avvio."),

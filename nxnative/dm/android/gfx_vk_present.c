@@ -859,7 +859,7 @@ static const char *ovm_label(int it) {
     case OVM_C3_DLOOK: return TR("Direct look (beta)", "直接视角 (beta)");   // (c3dlook1)
     case OVM_C3_KD: return TR("Kill distance (restart)", "暗杀距离（重启）");   // (c3kill1)
     case OVM_C3_KA: return TR("Kill angle (restart)", "暗杀角度（重启）");
-    case OVM_C3_HINTS: return TR("Game hints (restart)", "游戏提示（重启）");   // (c3hints1)
+    case OVM_C3_HINTS: return TR("Game hints (beta, restart)", "游戏提示（beta，重启）");   // (c3hints1)
     case OVM_C3_SKP: return TR("Silent kill button", "暗杀按键");   // (c3silpop1)
     case OVM_C3_HUDO: return TR("Original ammo (restart)", "原版弹药（重启）");   // (c3hudo1)
     case OVM_C3_ICO: return TR("Icons (beta, restart)", "图标（测试，重启）");   // (c3styles1)
