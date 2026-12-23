@@ -26,7 +26,7 @@ class C3RowsTest {
     @Test fun aNewPortsSettings() {
         val s = file("c3sw=1597\nc3slowx=5\nc3kd=3\nc3ka=360\nc3act=1\nc3top=0\n")
         fun shown(en: String) = rows.first { it.en == en }.let { it.choices[it.read(s)].first }
-        assertEquals("On", shown("Automatic armour")); assertEquals("Off", shown("Aim: lock with a tap")); assertEquals("OFF", shown("Jump / crouch (beta)"))
+        assertEquals("On", shown("Automatic armour")); assertEquals("Off", shown("Aim: lock with a tap")); assertEquals("Two keys", shown("Jump / crouch"))
         assertEquals("5x", shown("Slow motion in the weapon menu")); assertEquals("3 m", shown("Kill distance")); assertEquals("360", shown("Kill angle"))
         assertEquals("No", shown("Action cross")); assertEquals("Off", shown("Direct look (beta)")); assertEquals("Pop-up", shown("Use button"))
     }

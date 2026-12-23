@@ -97,11 +97,10 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Use button | The hand appears only when needed, or is always there | Pop-up |
 | Automatic armour | Turns the armour on when you are hit | On |
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
-| Bow: aim off after the shot | Leaves the aim by itself after an arrow | On |
+| Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
 | Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | 5x |
-| Outline on the pressed button | A cyan outline on the key you press | On |
-| Jump / crouch (beta) | OFF: two keys. Swipe or Arrows: one key, swipe up to jump, down to crouch | OFF |
-| Icons (beta, *restart*) | Colour or green | Colour |
+| Jump / crouch | Two keys, or one key: swipe it up to jump, down to crouch (two pictures: arrows or swipe) | Two keys |
+| Icons (*restart*) | Colour, or Nanosuit (white pictures on green keys). The menu's colour follows it | Colour |
 | Direct look (beta) | The finger turns the camera directly instead of through the gyroscope. See the known limits | Off |
 | Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | 3 m |
 | Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | 360 |
@@ -116,7 +115,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 | Ammo in the centre | Our ammo counter in the middle, instead of the game's box | Yes |
 | Action cross | Groups some keys in one cross | No |
 | Cloak key | Its picture: the crossed eye or the classic one | Eye |
-| Minimap place, size and key | Moves the minimap to the top (experimental). Size and key count only there | Original |
+| Minimap place, visor and size | Moves the minimap to the top (experimental). There a tap on the map opens the visor, and you choose its size | Original |
 | Silent kill button | On the melee key, or a knife by the fire key | Melee key |
 | Original ammo (*restart*) | Shows the game's own ammo box | No |
 

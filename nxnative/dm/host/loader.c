@@ -1073,7 +1073,7 @@ int dm_c3_ctx_set(void) {
 // (patch-c3pop4) the hacking minigame (minigame_waveddr_lockon, Y on the wave): the game asks once when it starts and its prompt is gone at once
 // (log 230303), so VIOLA stays DM_C3_HACK_MS (20000) after that request, until another prompt shows or the minigame's button widget is released
 static volatile int64_t g_c3m_t; static volatile uint64_t g_c3m_w;
-static uint64_t g_c3i_tr[87];   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
+static uint64_t g_c3i_tr[122];   // (c3nano4: up to 105, the Nanosuit look's frames 87..105; c3colmenu1: 106..121 Colour's menu keys)   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
 static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ICON"); v = e ? atoi(e) : 1; } return v; }
 // (patch-c3icon4) which frame of our Buttons.gfx (patch4.pak, built by layout/ui/mk_buttons2.py from the skin) a prompt shows: by action first
 // (the action buttons, USA / PRENDI), then by key = the icon of the touch button for that key. 0 = the game's own (menus' and films' legends: the
@@ -1084,13 +1084,22 @@ static volatile int g_c3v_bowmsg;   // (c3arcomano1) the written hint on screen 
 int dm_c3_silpop(void) __attribute__((weak));   // (c3silpop1) front_android.c: the menu's row, live; without it DM_C3_SILENT_POP
 static int c3_silent_pop(void) { if (dm_c3_silpop) return dm_c3_silpop(); static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_SILENT_POP"); on = e ? strcmp(e, "0") != 0 : C3_SILENT_POP_DEFAULT; } return on; }
 static volatile int g_c3v_melee;   // (c3mischia1) the written hint on screen is a lesson for R3 "special" with no target (the tutorial's melee): our punch / knife key, not the hand
+// (c3nano4 / c3colmenu1) the menus' prompts as the menus' touch keys of the look chosen: Buttons.gfx frames 90..101 Nanosuit's dark squares with two corners cut, 106..117
+// Colour's rounded keys; the four after each, the weapon menu's A B X Y in their colours (devtools/c3_nano_menu.py). A key without a picture (ZR, L3, R3, +): 0, the game's own
+static int c3_menu_key(const char *key, int weapon, int nano) {
+    static const char *const k[12] = {"nx_a", "nx_b", "nx_x", "nx_y", "nx_l", "nx_r", "nx_zl", "nx_up", "nx_down", "nx_left", "nx_right", "nx_select"};
+    for (int i = 0; i < 12; i++) if (!strcmp(key, k[i])) return (nano ? 90 : 106) + (weapon && i < 4 ? 12 : 0) + i;
+    return 0;
+}
 static int c3_icon_for(const char *act, const char *key) {
+    int dm_c3_icostyle(void) __attribute__((weak)); int nano = dm_c3_icostyle && dm_c3_icostyle() > 0, touch = !(dm_c3_touch_ui && !dm_c3_touch_ui());
     int play = strncmp(act, "menu_", 5) && strncmp(act, "skip_", 5) && strcmp(act, "respawn");   // (c3iconx1) an action of play: its hint, asked again while a menu closes (the pad follows 0.3 s later), kept the game's letter (log 223840, 357 s)
     if (!play && dm_c3_ctx_set() == 2 && c3_icon_mode() && !(dm_c3_touch_ui && !dm_c3_touch_ui())) {   // nx2arm-c3 (c3wmhex4): the weapon customisation menu's letters as the touch pad's
         // coloured hexagons (A red, B violet, X blue, Y green): Buttons.gfx frames DM_C3_WM_HEXFRAME.. +3 (default 53, patch4.pak of patch-c3wmhex4); DM_C3_WM_HEX=0: the game's letters
         static int hx = -1, fr = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); e = getenv("DM_C3_WM_HEXFRAME"); fr = e ? atoi(e) : 53; }
-        if (hx && fr > 0) { static const char *const k4[4] = {"nx_a", "nx_b", "nx_x", "nx_y"}; for (int i = 0; i < 4; i++) if (!strcmp(key, k4[i])) return fr + i; }
+        if (hx && fr > 0) { static const char *const k4[4] = {"nx_a", "nx_b", "nx_x", "nx_y"}; for (int i = 0; i < 4; i++) if (!strcmp(key, k4[i])) return fr == 53 ? c3_menu_key(key, 1, nano) : fr + i; }
     }
+    if (touch && c3_icon_mode() == 1 && !strncmp(act, "menu_", 5) && dm_c3_ctx_set() != 0) return c3_menu_key(key, 0, nano);   // (c3nano4 / c3colmenu1)
     if (!play && dm_c3_ctx_set() != 0) return 0;   // (patch-c3lettere2) in the menus (pause, suit, weapon, films) the game's own letters; our icons only on the game's pad
     if (dm_c3_touch_ui && !dm_c3_touch_ui()) return 0;   // a controller: its letters, as on the Switch
     if (!strcmp(act, "nanosuit_toggleVision")) return 27;
@@ -1122,7 +1131,7 @@ static void c3_icon_init(module_t *m) {
     uint32_t *st = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (st == MAP_FAILED) { LOG("[c3icon] [RED] mmap failed"); return; }
     uint64_t back = (uint64_t)m->base + 0x19ca8a8;
-    for (int f = 27; f <= 86; f++) {   // (c3wmhex5: up to 56, the weapon menu's hexagon letters 53..56; a frame without its stub jumped to 0: log 145127)
+    for (int f = 27; f < (int)(sizeof g_c3i_tr / sizeof g_c3i_tr[0]); f++) {   // (c3wmhex5: up to 56, the weapon menu's hexagon letters 53..56; a frame without its stub jumped to 0: log 145127)
         uint32_t *t = st + (f - 27) * 8;
         t[0] = 0x52800000u | (uint32_t)f << 5;         // mov w0, #frame
         t[1] = 0x58000050; t[2] = 0xd61f0200;          // ldr x16, #8 ; br x16
@@ -1155,7 +1164,7 @@ static void c3_hint_obs(const uint64_t *regs) {
         if (k) { ly_w = regs[19]; g_c3h_lasty = k; } else if (regs[19] == ly_w) g_c3h_lasty = 0; }
     if (act && ro == 0x19ca8a8 && g_c3i_tr[27]) {   // (patch-c3icon1 / c3icon4) our icon in the game's prompt
         int fr = c3_icon_for(act, k);
-        { int dm_c3_icostyle(void) __attribute__((weak)); int st = dm_c3_icostyle ? dm_c3_icostyle() : 0; if (st > 0 && fr >= 27 && fr <= 48) fr += 34; }   // (c3styles1) the green set is frames 61..: the same pictures as 27..48 in that style
+        { int dm_c3_icostyle(void) __attribute__((weak)); int st = dm_c3_icostyle ? dm_c3_icostyle() : 0; if (st > 0 && fr >= 27 && fr <= 48) fr += 34; else if (st > 0 && fr >= 58 && fr <= 60) fr += 29; }   // (c3nano3) the Nanosuit look's jump, swipe and fire are frames 87..89   // (c3styles1) the green set is frames 61..: the same pictures as 27..48 in that style
         if (fr > 0 && fr < (int)(sizeof g_c3i_tr / sizeof g_c3i_tr[0]) && g_c3i_tr[fr]) { *(uint64_t *)((uint8_t *)regs + 808) = g_c3i_tr[fr]; static int nl; if (nl++ < 60) LOG("[c3icon] %s: frame %d instead of %s", act, fr, k); }
     }
     if (act && b >= 0) {   // (patch-c3act2) night vision (Up held) and the weapon menu (− held) have their own buttons: the light goes there, not on Up / −

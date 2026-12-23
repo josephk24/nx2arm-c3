@@ -303,6 +303,7 @@ static void settings_load(void) {
             if (0) { char k[64]; int n = (int)(strchr(line, '=') - line) - 4; if (n > 0 && n < (int)sizeof k) { memcpy(k, line + 4, n); k[n] = 0; for (int t = 0; t < 4; t++) if (!strcmp(k, OVM_T_ENV[t])) setenv(k, atoi(strchr(line, '=') + 1) ? "1" : "0", 1); } } }
         else if (sscanf(line, "c3sw=%d", &v) == 1 && v >= 0) atomic_store(&g_c3sw, v & ((1 << C3SW_N) - 1));   // nx2arm-c3
         else if (sscanf(line, "c3mapkey=%d", &v) == 1 && v >= 0 && v < 3) { /* (c3beta1) the key on the map is always the visor (0): no row, the saved value is ignored */ }   // nx2arm-c3 (c3hud1)
+        else if (!strncmp(line, "c3map=", 6)) { int p, q; if (sscanf(line + 6, "%d,%d", &p, &q) == 2 && p >= 0 && p < 2 && q >= 0 && q < 3) { atomic_store(&g_c3hpos, p); atomic_store(&g_c3mk, q == 1 ? 0 : q); } }   // (c3mapkeep1) the minimap's place and key as the player left them; a line of its own: c3hudpos / c3mapkey hold old builds' values, still ignored, so an update moves nobody's map
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
         else if (sscanf(line, "c3icons=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ico, v);
         else if (!strncmp(line, "c3dlr=", 6)) { double ry = 0, rp = 0; void dm_c3_dlook_set_ratios(double, double); if (sscanf(line + 6, "%lf,%lf", &ry, &rp) == 2) dm_c3_dlook_set_ratios(ry, rp); }   // (c3dlook5) the direct look's learnt ratios
@@ -387,6 +388,7 @@ static void settings_save(void) {
     fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 3 ? 360 : atomic_load(&g_c3ka) == 2 ? 240 : atomic_load(&g_c3ka) == 1 ? 180 : 140);   // (c3kill1)
     { double ry, rp; int dm_c3_dlook_ratios(double *, double *); if (dm_c3_dlook_ratios(&ry, &rp)) fprintf(f, "c3dlr=%.4f,%.4f\n", ry, rp); }   // (c3dlook5)
     fprintf(f, "c3hints=%d\nc3silpop=%d\n", atomic_load(&g_c3hints), atomic_load(&g_c3silpop));
+    fprintf(f, "c3map=%d,%d\n", atomic_load(&g_c3hpos), atomic_load(&g_c3mk));   // (c3mapkeep1)
     fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\nc3icons=%d\nc3hudorig=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico), atomic_load(&g_c3hudo));
     { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
       if (a >= 0) fprintf(f, "c3act=%d\n", a); if (h >= 0) fprintf(f, "c3top=%d\n", h); (void)t; if (m >= 0) fprintf(f, "c3ammo=%d\n", m); if (c >= 0) fprintf(f, "c3ctl=%d\n", c); if (atomic_load(&g_c3clk) >= 0) fprintf(f, "c3clk=%d\n", atomic_load(&g_c3clk)); }   // nx2arm-c3 (c3hud1)
@@ -733,7 +735,7 @@ int dm_overlay_custom(int layout, int ctl, float *x, float *y, float *s) {   // 
     int set = hub ? 0 : c3_cur_set();   // (patch-c3ctx3; the gear: one place for every pad, the game's)
     { float m[4]; if (!set && !atomic_load(&g_edit) && c3_mapkey_is(&OV_LAYOUTS[layout][ctl]) && c3_maptap(m)) {   // (c3mapcloak2 / c3hud1) the map key (visor or cloak): small, on the minimap's corner
         static float sc = -1; if (sc < 0) { const char *e = getenv("DM_C3_MAP_KEY"); sc = e ? (float)atof(e) : 0.55f; }
-        if (sc > 0) { float k = (float)dm_c3_hudsz() / 70.0f; *x = m[2] - 0.010f * k; *y = m[3] - 0.035f * k; *s = sc * k; return 1; } } }
+        if (sc > 0) { float k = (float)dm_c3_hudsz() / 70.0f; int vis = atomic_load(&g_c3mk) == 0; *x = m[2] - 0.0237f * k; *y = m[3] - 0.035f * k; *s = sc * k * (vis ? 0.75f : 1); return 1; } } }   // (c3mapkey2..5) the visor or the cloak's eye, over the map's lower right corner: its centre on the map's right edge; a touch anywhere on the map is the key
     _Atomic int *c = g_custs[set][atomic_load(&g_edit) ? 1 : 0][layout][ctl]; int cx = atomic_load(&c[0]), cy = atomic_load(&c[1]), z = atomic_load(&c[2]);
     if (set) { _Atomic int *g = g_custs[0][0][layout][ctl]; if (!cx || !cy) { cx = atomic_load(&g[0]); cy = atomic_load(&g[1]); } if (!z) z = atomic_load(&g[2]); }   // (the game's place)
     *s = z ? z / 1000.0f : 1;
@@ -1232,7 +1234,13 @@ static void menu_lossless_import(void) {
     if ((*e)->ExceptionCheck(e)) { (*e)->ExceptionClear(e); LOG("[menu] Lossless.dll import is unavailable"); }
     if (attached) (*g_host.vm)->DetachCurrentThread(g_host.vm);
 }
+int dm_menu_row_off(int item) {   // (c3menu18) a Crysis 3 row that counts only with another one: grey, its presses do nothing. Bow: the aim switch on; the minimap's key and size: the minimap high
+    if (!dm_is_c3()) return 0;
+    if (item == OVM_C3_BOW) { (void)dm_c3_sw(C3SW_ZL); return !(atomic_load(&g_c3sw) >> C3SW_ZL & 1); }   // (the row's own state: a controller switches the helper off, not the row)
+    return (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ) && atomic_load(&g_c3hpos) == 1;
+}
 static void menu_do(int item) {
+    if (dm_menu_row_off(item)) return;
     if (item != OVM_EXIT) atomic_store(&g_menu_exit_armed, 0);   // any other row's press takes an armed Exit game back to plain
     if (item == OVM_OVERLAY) { atomic_store(&g_set_overlay, !atomic_load(&g_set_overlay)); atomic_store(&g_overlay, 1); settings_save(); }
     else if (item == OVM_RUMBLE) { int on = !atomic_load(&g_set_rumble); atomic_store(&g_set_rumble, on); dm_haptics_android_set(on); settings_save(); }
@@ -1285,8 +1293,8 @@ static void menu_do(int item) {
         m = (m & ~(1 << C3SW_USEFIX | 1 << C3SW_USERING | 1 << C3SW_USEKEY)) | fx << C3SW_USEFIX | rg << C3SW_USERING | ky << C3SW_USEKEY; atomic_store(&g_c3sw, m); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_JCS) {   // (c3jcs1) Jump / crouch swipe ON <-> OFF, live: ON = the jump key with its arrows and no separate crouch key; OFF = a plain jump key and the crouch key
-        (void)dm_c3_sw(0); { int m = atomic_load(&g_c3sw), cur = m >> C3SW_JCOFF & 1 ? 1 : m >> C3SW_JCTS & 1 ? 2 : 0, nx = (cur + 1) % 3;   // arrows -> off -> tap / swipe -> arrows
-          m &= ~(1 << C3SW_JCOFF | 1 << C3SW_JCTS); if (nx == 1) m |= 1 << C3SW_JCOFF; else if (nx == 2) m |= 1 << C3SW_JCTS; atomic_store(&g_c3sw, m); }
+        (void)dm_c3_sw(0); { int m = atomic_load(&g_c3sw), nx = m >> C3SW_JCOFF & 1 ? 1 : m >> C3SW_JCTS & 1 ? 0 : 2;   // (c3menu23) two keys -> one key, the arrows -> one key, the swipe look -> two keys
+          m &= ~(1 << C3SW_JCOFF | 1 << C3SW_JCTS); if (nx == 0) m |= 1 << C3SW_JCOFF; else if (nx == 2) m |= 1 << C3SW_JCTS; atomic_store(&g_c3sw, m); }
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_SLOW) {   // nx2arm-c3: off -> light -> medium -> strong -> off, live (the switch bit follows: on unless off)
@@ -1304,8 +1312,10 @@ static void menu_do(int item) {
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_MAPKEY || item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the HUD tab's rows, one value on with each press, live
-        _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : item == OVM_C3_HUDPOS ? 2 : 3;
-        atomic_store(a, (atomic_load(a) + 1) % n); atomic_fetch_add(&g_fps_ver, 1); settings_save();
+        _Atomic int *a = item == OVM_C3_MAPKEY ? &g_c3mk : item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : 2;
+        if (item == OVM_C3_MAPKEY) atomic_store(a, atomic_load(a) == 2 ? 0 : 2);   // (c3menu20) the visor, or no key
+        else atomic_store(a, (atomic_load(a) + 1) % n);
+        atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_HINTS || item == OVM_C3_SKP) {   // (c3hints1) from the next start; (c3silpop1) live
         _Atomic int *a = item == OVM_C3_HINTS ? &g_c3hints : &g_c3silpop; atomic_store(a, !atomic_load(a)); atomic_fetch_add(&g_fps_ver, 1); settings_save();
@@ -1360,6 +1370,9 @@ struct dm_front_input {
     float axis[8];
 };
 
+static void menu_step(int item, int back) {   // (c3menu7) a row's value: the next, or the one before (every step but one)
+    int n = back ? dm_ov_choices(item) - 1 : 1; do menu_do(item); while (--n > 0);
+}
 static void menu_touch(const struct dm_front_input *in, float W, float H) {   // a press on a row does it when it lifts there; a tap outside the panel or on the menu button closes
     int act = in->action, ai = in->action_pointer;
     int i = act == AMOTION_EVENT_ACTION_DOWN || act == AMOTION_EVENT_ACTION_UP ? 0 : ai, id = in->p[i].id & 31;
@@ -1414,7 +1427,9 @@ static void menu_touch(const struct dm_front_input *in, float W, float H) {   //
             float rr[4]; ov_menu_scroll_rowrect(p, tab, offset, row, rr);
             menu_do(x < rr[0] + rr[2] / 2 ? OVM_EXIT : OVM_RESUME);
         }
-        else if (row == down && item >= 0 && item != OVM_TAB) menu_do(item);
+        else if (row == down && item >= 0 && item != OVM_TAB) {   // (c3menu7) around the left arrow of a value (ov_c3_menu_panel) it goes back; anywhere else on the row, on
+            float rr[4]; ov_menu_scroll_rowrect(p, tab, offset, row, rr); float e = rr[0] + rr[2]; menu_step(item, dm_is_c3() && !dm_ui_zh() && x >= e - rr[2] * (OV_C3_VAL_W + 0.04f) && x < e - rr[2] * OV_C3_VAL_W * 0.7f);
+        }
         else if (row == down && (row == -2 || row == -3)) { dm_haptics_android_tap(); menu_close(); }
         else dm_overlay_redraw();
     } else if (act == AMOTION_EVENT_ACTION_CANCEL) { g_menu_ptr = -1; atomic_store(&g_menu_hi, -1); dm_overlay_redraw(); }
@@ -1432,6 +1447,7 @@ static void menu_key(uint64_t bit) {   // a controller key pressed while the men
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && ov_menu_fg_choice(item)) menu_set_fg_choice(bit == DM_BTN_RIGHT);
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_SHARP) { menu_sharp(atomic_load(&g_set_sharp) + (bit == DM_BTN_LEFT ? -25 : 25)); settings_save(); }
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_TAB) menu_tab(tab + (bit == DM_BTN_LEFT ? -1 : 1));
+    else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item >= 0 && dm_ov_choices(item)) menu_step(item, bit == DM_BTN_LEFT);
     else if (bit == DM_BTN_L || bit == DM_BTN_ZL || bit == DM_BTN_R || bit == DM_BTN_ZR) {
         menu_tab(tab + (bit == DM_BTN_L || bit == DM_BTN_ZL ? -1 : 1));
         int next = atomic_load(&g_menu_tab);

@@ -38,6 +38,7 @@ data class C3Row(
     val choices: List<Pair<String, String>> = emptyList(),    // (en, it) labels
     val read: (C3SettingsFile) -> Int = { 0 },                 // the index of the current choice
     val write: (C3SettingsFile, Int) -> Unit = { _, _ -> },    // stores the choice of that index
+    val counts: (C3SettingsFile) -> Boolean = { true },        // false: it depends on another row that is off now, shown grey
 ) {
     val isSwitch: Boolean get() = choices == C3Rows.OFF_ON
 }
@@ -95,19 +96,19 @@ object C3Rows {
                 { s -> mask(s) shr 6 and 1 }, { s, v -> put(s, (1 shl 6) or (1 shl 7) or (1 shl 8), v shl 6) }),
             bit("Automatic armour", "Armatura automatica", 0, "The suit's armour turns on by itself when you are hit.", "L'armatura della tuta si accende da sola quando vieni colpito."),
             bit("Aim: lock with a tap", "Mira: blocca con un tocco", 1, "Off: you aim while you hold the key. On: one tap aims, the next tap stops.", "No: miri finché tieni premuto. Sì: un tocco mira, il tocco dopo smette."),
-            bit("Bow: aim off after the shot", "Arco: esci dalla mira dopo il tiro", 2, "After an arrow the aim is let go by itself.", "Dopo una freccia la mira si toglie da sola."),
+            bit("Bow: aim off after the shot", "Arco: esci dalla mira dopo il tiro", 2, "After an arrow the aim is let go by itself. It counts only with \"Aim: lock with a tap\" on: when you hold the key, you aim until you lift your finger.", "Dopo una freccia la mira si toglie da sola. Vale solo con \"Mira: blocca con un tocco\" acceso: se tieni premuto, miri finché non alzi il dito.")
+                .copy(counts = { s -> mask(s) shr 1 and 1 == 1 }),
             C3Row("Slow motion in the weapon menu", "Rallentatore nel menu armi", "How much the game slows down while you choose a weapon.", "Quanto rallenta il gioco mentre scegli l'arma.",
                 listOf("Off" to "No", "2x" to "2x", "3x" to "3x", "5x" to "5x", "10x" to "10x"),
                 { s -> if (mask(s) shr 3 and 1 == 0) 0 else SLOW.indexOf(s.get("c3slowx") ?: 5).coerceAtLeast(0) },
                 { s, v -> s.set("c3slowx", SLOW[v]); put(s, 1 shl 3, (if (v > 0) 1 else 0) shl 3) }),
-            bit("Outline on the pressed button", "Contorno sul tasto premuto", 5, "A cyan outline on the key you press.", "Un contorno ciano sul tasto che premi."),
-            C3Row("Jump / crouch (beta)", "Salto / abbassati (beta)", "OFF: two keys. Swipe or Arrows: one key only, swipe up to jump, down to crouch. The two differ in the drawing.",
-                "OFF: due tasti. Scorri o Frecce: un tasto solo, scorri in su per saltare, in giù per abbassarti. Cambia solo il disegno.",
-                listOf("Arrows" to "Frecce", "OFF" to "OFF", "Swipe" to "Scorri"),
-                { s -> if (mask(s) shr 10 and 1 == 1) 1 else if (mask(s) shr 11 and 1 == 1) 2 else 0 },
-                { s, v -> put(s, (1 shl 10) or (1 shl 11), if (v == 1) 1 shl 10 else if (v == 2) 1 shl 11 else 0) }),
-            steps("Icons (beta)", "Icone (beta)", "c3icons", 0, listOf(0, 1), listOf("Colour" to "Colorate", "Green" to "Verdi"),
-                "The look of the touch keys and of the pictures in the game's hints.", "L'aspetto dei tasti touch e delle icone nei suggerimenti del gioco."),
+            C3Row("Jump / crouch", "Salto / abbassati", "Two keys: one jumps, one crouches. One key: swipe it up to jump, down to crouch. Arrows and swipe work the same, only the picture changes.",
+                "Due tasti: uno salta, uno abbassa. Un tasto: scorri in su per saltare, in giù per abbassarti. Frecce e scorri funzionano uguale, cambia solo il disegno.",
+                listOf("Two keys" to "Due tasti", "One key: arrows" to "Un tasto: frecce", "One key: swipe" to "Un tasto: scorri"),
+                { s -> if (mask(s) shr 10 and 1 == 1) 0 else if (mask(s) shr 11 and 1 == 1) 2 else 1 },
+                { s, v -> put(s, (1 shl 10) or (1 shl 11), if (v == 0) 1 shl 10 else if (v == 2) 1 shl 11 else 0) }),
+            steps("Icons", "Icone", "c3icons", 0, listOf(0, 1), listOf("Colour" to "Colorate", "Nanosuit" to "Nanosuit"),
+                "The look of the touch keys and of the pictures in the game's hints. The colour of the menu in the game follows it: cyan for Colour, green for Nanosuit.", "L'aspetto dei tasti touch e delle icone nei suggerimenti del gioco. Il colore del menu nel gioco lo segue: azzurro con Colorate, verde con Nanosuit."),
             bit("Direct look (beta)", "Visuale diretta (beta)", 12,
                 "How your finger turns the view. Off (advised): your finger goes through the game's gyroscope, always ready. On: your finger turns the camera itself. " +
                     "After the game starts, look left and right with your finger for a few seconds, then let go: it has to find the camera first. " +
@@ -133,9 +134,9 @@ object C3Rows {
                 "Groups some keys in one cross, to keep the screen free.", "Riunisce alcuni tasti in una croce, per lasciare libero lo schermo."),
             C3Row("Cloak key", "Tasto invisibilità", "The picture on the cloak key: a crossed eye, or the classic one.", "Il disegno sul tasto invisibilità: un occhio barrato, o quello classico.",
                 listOf("Eye" to "Occhio", "Classic" to "Classico"), { s -> if ((s.get("c3clk") ?: 0) == 2) 1 else 0 }, { s, v -> s.set("c3clk", if (v == 1) 2 else 0) }),
-            C3Row("Minimap key (if high)", "Tasto mappa (se in alto)", "Which key sits on the minimap when it is at the top.", "Quale tasto sta sulla minimappa quando è in alto."),
-            C3Row("Minimap size (if high)", "Misura mappa (se in alto)", "The size of the minimap when it is at the top.", "La grandezza della minimappa quando è in alto."),
-            C3Row("Minimap place (experimental)", "Posizione mappa (sperimentale)", "Moves the minimap to the top. It goes back to its own place at every start.", "Sposta la minimappa in alto. A ogni avvio torna al suo posto."),
+            C3Row("Minimap place (experimental)", "Posizione mappa (sperimentale)", "Moves the minimap to the top. It stays there until you change it back. If its left side is cut, make the safe area smaller in the game's own options.", "Sposta la minimappa in alto. Resta lì finché non la rimetti a posto. Se a sinistra è tagliata, stringi la zona sicura nelle opzioni del gioco."),
+            C3Row("Visor on the minimap", "Visore sulla mappa", "With the minimap at the top, a tap on it opens the visor. Off: the visor key stays in its own place.", "Con la minimappa in alto, un tocco sulla mappa apre il visore. No: il tasto visore resta al suo posto."),
+            C3Row("Minimap size", "Misura mappa", "The size of the minimap when it is at the top.", "La grandezza della minimappa quando è in alto."),
             steps("Original ammo", "Munizioni originali", "c3hudorig", 0, listOf(1, 0), YES_NO,
                 "Shows the game's own ammo box, at the bottom right.", "Mostra il riquadro munizioni del gioco, in basso a destra."),
             steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "By the fire key" to "Vicino allo sparo"),

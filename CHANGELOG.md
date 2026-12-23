@@ -12,6 +12,16 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 
 The gear of the start page has the settings again: the same tabs and rows as the menu in the game, each with a line that says what it does (Direct look has a longer one).
 What you choose there is what the menu in the game shows, and the other way round. A few rows can only be changed while you play: they say so.
+The menu in the game has a new look: smooth letters, each row one long key, small marks for beta and restart. The left arrow of a row goes back to the value before.
+A row that depends on another one is grey until that one is on: the bow's aim, and the minimap's visor and size.
+Icons: Nanosuit takes the place of Green. White pictures on dark keys with a green edge and two cut corners, in the game's hints and in its menus too. If you had Green, you have Nanosuit now. The menu's colour follows it.
+Icons: Colour. The menus' touch keys and their hints are rounded squares now, like its keys of play (hexagons in beta07).
+Icons, Jump / crouch, Bars + health and Arcs are no longer beta.
+Jump / crouch says what it does: Two keys, One key: arrows, or One key: swipe (the last two work the same, with another picture).
+Outline on the pressed button is no longer a row: it stays as you have it.
+The health and energy bars at the top have a new look, and the Arcs sit a little lower.
+The minimap at the top (experimental): its place is remembered, the visor's key sits on its corner, and the visor there is a plain on or off. The cloak on the minimap is gone: its key is always in its own place.
+Your settings and the places of your keys stay as they are.
 
 ## v0.4.1-beta07 - 2026-12-23
 

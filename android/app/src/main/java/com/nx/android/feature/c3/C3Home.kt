@@ -39,6 +39,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -405,23 +406,23 @@ private fun C3Gear(ital: Boolean, packDir: File?, onAdvanced: () -> Unit, onClos
             Spacer(Modifier.height(4.dp))
             key(tab) { Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {   // (key: each tab starts at its top)
                 C3Rows.tabs[tab].third.forEach { row ->
-                    val live = file != null && row.choices.isNotEmpty()
+                    val counts = file == null || row.counts(file); val live = file != null && counts && row.choices.isNotEmpty()
                     Row(Modifier.fillMaxWidth().clickable(enabled = live) { file?.let { f -> row.write(f, (row.read(f) + 1) % row.choices.size); ver++ } }
                         .padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).padding(end = 14.dp)) {
-                            Text(if (ital) row.itl else row.en, color = TEXT, fontSize = 16.sp)
+                        Column(Modifier.weight(1f).padding(end = 14.dp)) {   // (a row that does not count now: grey, its explanation readable)
+                            Text(if (ital) row.itl else row.en, color = if (counts) TEXT else DIM.copy(alpha = 0.6f), fontSize = 16.sp)
                             Text(if (ital) row.helpIt else row.helpEn, color = DIM, fontSize = 12.5.sp, lineHeight = 16.sp)
                         }
-                        if (row.choices.isEmpty()) Text(t("In game", "Nel gioco"), color = DIM, fontSize = 13.sp)
+                        if (row.choices.isEmpty()) Text(t("Change it while playing", "Si cambia giocando"), color = DIM, fontSize = 13.sp)
                         else if (file != null) {
                             val cur = row.read(file)
                             if (row.isSwitch) {   // the in-game switch: a track, the knob right and cyan when on
                                 val on = cur == 1
-                                Box(Modifier.width(54.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) CYAN.copy(alpha = 0.35f) else Color(0xFF26303A)),
+                                Box(Modifier.alpha(if (counts) 1f else 0.35f).width(54.dp).height(26.dp).clip(RoundedCornerShape(13.dp)).background(if (on) CYAN.copy(alpha = 0.35f) else Color(0xFF26303A)),
                                     contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
                                     Box(Modifier.padding(3.dp).size(20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) CYAN else Color(0xFF8A9AA6)))
                                 }
-                            } else Box(Modifier.clip(RoundedCornerShape(14.dp)).border(1.5.dp, CYAN, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
+                            } else Box(Modifier.alpha(if (counts) 1f else 0.35f).clip(RoundedCornerShape(14.dp)).border(1.5.dp, CYAN, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 4.dp)) {
                                 Text(row.choices[cur].let { (en, itL) -> if (ital) itL else en }, color = CYAN, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             }
                         }
