@@ -1706,7 +1706,7 @@ static void ov_theme_draw(VkCommandBuffer cb, const ov_theme *t, float alpha) { 
         const ov_ctl *c = &L[i]; uint32_t hm = c3hm & (c->kind == OV_DPAD ? (uint32_t)(DM_BTN_LEFT | DM_BTN_UP | DM_BTN_RIGHT | DM_BTN_DOWN) : (c->kind == OV_BUTTON ? (uint32_t)c->btn : 0u));
         if (dm_is_c3() && dm_c3_car_pad() && ov_c3_car(c) >= 0) {   // (c3auto) a vehicle's key: the face keys' cap (lit while pressed, pulsing while the game asks for it) and its own picture
             if (ov_off(c)) continue; int pr = dm_overlay_pressed(i, 0) != 0, ask = hm && !pr; const ov_tsprite *ci = NULL, *ch = NULL;
-            for (int a = 0; a < OV_N && !ci; a++) if (L[a].kind == OV_BUTTON && L[a].btn == DM_BTN_A) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == a) { if (t->sp[j].state == OVT_IDLE && !ci) ci = &t->sp[j]; else if (t->sp[j].state == OVT_HELD && !ch) ch = &t->sp[j]; }
+            for (int q = 0; q < 2 && !ci; q++) for (int a = 0; a < OV_N && !(ci && ch); a++) if (L[a].kind == OV_BUTTON && L[a].btn == (q ? DM_BTN_A : DM_C3_BTN_USE)) for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == a) { if (t->sp[j].state == OVT_IDLE && !ci) ci = &t->sp[j]; else if (t->sp[j].state == OVT_HELD && !ch) ch = &t->sp[j]; }   // (c3auto2) the hand's caps: both without a picture. The crouch key's lit one has its two arrows on it, and they showed under the vehicle's picture while pressed. (A sheet without the hand, the tablet's: the crouch key's, as before)
             if (!ci) continue; if (!ch) ch = ci;
             float kq = k * ov_cscale(c) * (ask ? 1.f + 0.12f * pz : 1.f); ov_box(c, W, H, b);
             ov_tsp(cb, t, pr ? ch : ci, b[0], b[1], kq, pr ? 1.f : alpha); if (ask) ov_tsp(cb, t, ch, b[0], b[1], kq, pz);
