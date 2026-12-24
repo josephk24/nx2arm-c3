@@ -23,17 +23,20 @@ The health and energy bars at the top have a new look, and the Arcs sit a little
 The tab at the top shows the energy in ticks, in the colour of the game's own bar. Nearly gone, its ground turns red and blinks with the cloak's key. The tab is lower now (a touch counts in the same place as before); in the Colour look it is made as the keys are: dark, a thin rim, round corners.
 The ammo count and the tab at the top have a dark edge: they stay readable on a bright scene.
 The minimap at the top (beta): its place is remembered, the visor's key sits on its corner, and the visor there is a plain on or off. The cloak on the minimap is gone: its key is always in its own place.
-If the map is cut on the left, open the game's Safe Area and bring the side borders in, a little at a time, until the whole map shows and the visor key sits on its corner.
+If the map is cut on the left, open the game's Safe Area and bring the side borders in, a little at a time, until the whole map shows and the visor key sits on its corner. With the picture at 16:9 or 16:10 it does not sit there: turn off Visor on the minimap.
 Profile 60: chosen while you play it stopped at 45 FPS until the next start (the game's own limit stayed). It takes effect at once now. 30 is still the advised one: 60 heats the phone and drops in heavy places.
 The minimap's rows can be set from the start page too.
 Explosions: the fire is no longer a flat white ball (since beta03, from the fix that shows the sea).
 After a level is loaded again the energy bar and the cloak's key follow the new energy: they stayed on the old one, and the key kept blinking.
 Keys no longer blink in the menus. In a film and on the death screen only Y blinks; on a loading screen, once it waits for it.
 In the Nanosuit look the hand has a dark edge, as in Colour: it no longer fades on a bright scene.
+The tab and the gear at the top take a touch in a larger area, under them and beside them; your keys come first.
+The cloak's key turns the view with a drag only when it is in the right half of the screen. On the left a finger that slips no longer moves the view.
 The explosives key has one picture now, a rocket launcher over C4, in both looks and in the game's hint too.
 Slow motion in the weapon menu: Off is called Original (off), the game's own speed.
 In a vehicle the touch gamepad changes by itself (beta): accelerate, brake / reverse and get out, each with its own picture, in the game's hints too. Another key (boost, a gun) comes when the game asks for it.
 It goes back to the usual one when you get out. If you load a save already in a vehicle it does not appear: get out and in again. The pad editor has it as Vehicle pad. In a vehicle the automatic armour, the aim lock and the run on the stick are off.
+No new PORT is needed: the first PLAY after the update takes longer. Close the game before you change a setting on the start page.
 Your settings and the places of your keys stay as they are.
 
 ## v0.4.1-beta07 - 2026-12-23

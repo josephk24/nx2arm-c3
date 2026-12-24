@@ -948,6 +948,12 @@ static int ctl_at(float x, float y, float W, float H) {   // the control under (
     }
     if (best < 0 && shown && dm_c3_jcswipe_on()) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && OV_CTLS[i].btn == DM_BTN_B && !ov_off(&OV_CTLS[i])) {   // (c3giro9) the jump's arrows:
         float b[4]; ov_box(&OV_CTLS[i], W, H, b); if (fabsf(x - b[0]) < b[2] * 0.9f && y - b[1] > b[3] * -2.9f && y - b[1] < b[3] * 2.5f) return i; break; }   // (c3unico2: 2.0 both ways; touches just above and below it turned the view)   // a tall column, where nothing else is
+    // (c3tabtocco1) the lower tab is hard to hit at the screen's very edge: where no key answers, a touch under it and beside it counts too (0.16 of the height, 0.06 more each side)
+    if (best < 0 && dm_c3_tab_on() && dm_overlay_visible()) { float r[4]; ov_c3_tab_rect(W, H, r);
+        if (x >= r[0] - H * 0.06f && x < r[0] + r[2] + H * 0.06f && y >= 0 && y < H * 0.16f) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && !ov_off(&OV_CTLS[i])) return i; }
+    // (c3tabtocco2) the same for the gear alone (menus, films, the other looks of the top HUD): 0.13 of the height each side of its centre, 0.10 above and below
+    if (best < 0 && dm_is_c3() && !dm_c3_tab_on() && !atomic_load(&g_edit) && !atomic_load(&g_menu)) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && !ov_off(&OV_CTLS[i])) {
+        float b[4]; ov_box(&OV_CTLS[i], W, H, b); if (fabsf(x - b[0]) < H * 0.13f && fabsf(y - b[1]) < H * 0.10f) return i; break; }
     if (shown && !atomic_load(&g_edit) && (best < 0 || (OV_CTLS[best].kind == OV_BUTTON && (OV_CTLS[best].btn & (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y))))) {
         uint64_t pair = ov_face_combo(OV_CTLS, x, y, W, H);
         if (pair) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && (OV_CTLS[i].btn & pair)) return i;
@@ -2469,6 +2475,7 @@ static void touch_event(const struct dm_front_input *in) {
     float tlx = 0, tly = 0; int tlo = tl_on();
     static int g_run = 0;   // left stick pushed all the way forward = L3 (sprint), with a little hysteresis
     float pic[4] = {0, 0, 1, 1}; if (dm_picture_rect) dm_picture_rect(pic); if (pic[2] <= 0 || pic[3] <= 0) pic[2] = pic[3] = 1;   // gfx_vk_present.c: the picture inside the window
+    int r_right = 1; for (int z = 0; z < OV_N; z++) if (OV_CTLS[z].kind == OV_BUTTON && OV_CTLS[z].btn == DM_BTN_R) { float rb[4]; ov_box(&OV_CTLS[z], W, H, rb); r_right = rb[0] > W * 0.5f; break; }   // (c3rvista1)
     for (int i = 0; i < pc; i++) {
         int id = in->p[i].id & 31;
         int lifted = act == AMOTION_EVENT_ACTION_UP || act == AMOTION_EVENT_ACTION_CANCEL || (act == AMOTION_EVENT_ACTION_POINTER_UP && i == ai);
@@ -2506,7 +2513,7 @@ static void touch_event(const struct dm_front_input *in) {
         // patch-c3run5 (NxBridge): con DM_TLOOK il dito della visuale (meta' destra, fuori dai tasti) gira solo la visuale e non tocca anche lo schermo del gioco
         int zrdead = 0;   // (c3zrsw2) the finger still inside the aim ring does not turn the view (it only fires), so sliding out does not lift it
         if (c >= 0 && c3_zrswipe() && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZR && atomic_load(&g_cset) == 0 && !g_zr_on[id]) { float zb[4]; ov_box(&OV_CTLS[c], W, H, zb); zrdead = hypotf(x - zb[0], y - zb[1]) / zb[2] < dm_c3_zr_r(); }
-        if (tlo && !zrdead && ((c < 0 && x > W * 0.5f) || (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && (OV_CTLS[c].btn & (DM_BTN_R | DM_BTN_ZR))))) tl_add(id, x, y, &tlx, &tly);
+        if (tlo && !zrdead && ((c < 0 && x > W * 0.5f) || (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && ((OV_CTLS[c].btn & DM_BTN_ZR) || ((OV_CTLS[c].btn & DM_BTN_R) && r_right))))) tl_add(id, x, y, &tlx, &tly);   // (c3rvista1) the cloak's key turns the view only from the right half, where the view's thumb is
         if ((c < 0 || OV_CTLS[c].kind == OV_STICK_L || OV_CTLS[c].kind == OV_STICK_R) && c3_popswipe() && !g_ps[id] && atomic_load(&g_cset) == 0) {   // slid over the hand (c3swipe5: also a finger the floating stick took)
             uint64_t pb = c3_grab_hit(x, y, W, H);
             if (!pb) {   // (c3swipe7) the silent kill / kick has no hand now: its R3 button lights; a finger sliding over the lit R3 button does it

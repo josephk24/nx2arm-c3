@@ -68,7 +68,8 @@ Menu, GAME tab, **Edit layout**.
 
 HUD tab, *Minimap place*: High. The game draws the map inside its own Safe Area, so with another border the map can be cut on the left
 and the visor key can sit off it. In that case open **Safe Area** in the game's own options and bring the side borders in, a little at a time,
-until the whole map shows and the visor key sits on its corner. The game shows no number; on the test phone it looks like this:
+until the whole map shows and the visor key sits on its corner. With the picture shape at 16:9 or 16:10 (bars at the sides) the visor key does not sit on the map's corner:
+turn off *Visor on the minimap* there. The game shows no number; on the test phone it looks like this:
 
 ![The game's Safe Area screen as set on the test phone](docs/c3/img/safe-area.jpg)
 
