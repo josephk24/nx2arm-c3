@@ -8,19 +8,20 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
-## v0.4.1-beta08 - not released
+## v0.4.1-beta08 - 2026-12-24
 
 The gear of the start page has the settings again: the same tabs and rows as the menu in the game, each with a line that says what it does (Direct look has a longer one).
 What you choose there is what the menu in the game shows, and the other way round. A few rows can only be changed while you play: they say so.
 The menu in the game has a new look: smooth letters, each row one long key, small marks for beta and restart. The left arrow of a row goes back to the value before.
 A row that depends on another one is grey until that one is on: the bow's aim, and the minimap's visor and size.
 Icons: Nanosuit takes the place of Green. White pictures on dark keys with a green edge and two cut corners, in the hints of play too. If you had Green, you have Nanosuit now. The menu's colour follows it.
+A new port starts with Nanosuit. If you already have the game ported, you keep the icons you chose.
 Icons: Colour. The menus' touch keys are rounded squares now, like its keys of play (hexagons in beta07).
 Icons, Jump / crouch, Bars + health and Arcs are no longer beta.
 Jump / crouch says what it does: Two keys, One key: arrows, or One key: swipe (the last two work the same, with another picture).
 Outline on the pressed button is no longer a row: it stays as you have it.
 The health and energy bars at the top have a new look, and the Arcs sit a little lower.
-The tab at the top shows the energy in ticks, in the colour of the game's own bar. Nearly gone, its ground turns red and blinks with the cloak's key. The tab is lower now (a touch counts in the same place as before); in the Colour look it is made as the keys are: dark, a thin rim, round corners.
+The tab at the top shows the energy in ticks, in the colour of the game's own bar. Nearly gone, its ground turns red and blinks with the cloak's key. The tab is lower now; in the Colour look it is made as the keys are: dark, a thin rim, round corners.
 The ammo count and the tab at the top have a dark edge: they stay readable on a bright scene.
 The minimap at the top (beta): its place is remembered, the visor's key sits on its corner, and the visor there is a plain on or off. The cloak on the minimap is gone: its key is always in its own place.
 If the map is cut on the left, open the game's Safe Area and bring the side borders in, a little at a time, until the whole map shows and the visor key sits on its corner. With the picture at 16:9 or 16:10 it does not sit there: turn off Visor on the minimap.

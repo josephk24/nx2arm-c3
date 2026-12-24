@@ -111,7 +111,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
 | Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | 5x |
 | Jump / crouch | Two keys, or one key: swipe it up to jump, down to crouch (two pictures: arrows or swipe) | Two keys |
-| Icons (*restart*) | Colour, or Nanosuit (white pictures on green keys). The menu's colour follows it | Colour |
+| Icons (*restart*) | Colour, or Nanosuit (white pictures on green keys). The menu's colour follows it | Nanosuit |
 | Direct look (beta) | The finger turns the camera directly instead of through the gyroscope. See the known limits | Off |
 | Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | 3 m |
 | Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | 360 |
