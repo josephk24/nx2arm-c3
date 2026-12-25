@@ -21,6 +21,7 @@ The reload key no longer blinks when the clip is low: the count turns red as bef
 The top row behind the gear has new pictures, and names under them. With the bars at the top the gear is easier to reach.
 The suit's energy bar moves from the start: it waited until you had used the cloak.
 The pad editor: a key can be put in the action cross again, and Reset puts the cross back too.
+A new port starts with the game's own weapon menu speed and silent kill (2 m, from behind). The easier ones are in the CRYSIS tab. If you already play, yours stay as they are.
 The touch areas of the visor, explosives, melee and cloak keys are as large as their pictures.
 If you put another key right above or under the one jump / crouch key, they may touch now: move one in Edit layout.
 No new PORT is needed: the first PLAY after the update takes longer. Your saves, your settings and the places of your keys stay as they are.

@@ -40,7 +40,7 @@ Taken on the test phone with beta04.
 - A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
 - Two icon styles, Colour and Nanosuit, and several looks for the health and energy bars at the top.
 - A pad editor for the game pad and for the menu pads.
-- Helpers for touch: automatic armour, aim locked with a tap (optional), slow motion in the weapon menu, a wider silent kill.
+- Helpers for touch: automatic armour, and if you want them: aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
 - Saves export and import.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
@@ -110,14 +110,14 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Automatic armour | Turns the armour on when you are hit | On |
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
 | Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
-| Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | 5x |
+| Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | Original (off) |
 | Jump / crouch | Two keys, or one key: swipe it up to jump, down to crouch (two pictures: arrows or swipe) | Two keys |
 | Icons (*restart*) | Colour, or Nanosuit (white pictures on green keys). The menu's colour follows it | Nanosuit |
 | Direct look (beta) | The finger turns the camera directly instead of through the gyroscope. See the known limits | Off |
-| Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | 3 m |
-| Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | 360 |
+| Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | Original (2 m) |
+| Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | Original (140) |
 
-With the game's own values (2 m, 140) the silent kill shows only when you are very close and behind the enemy. If you no longer see it, put 3 m and 360 back.
+With the game's own values (2 m, 140) the silent kill shows only when you are very close and behind the enemy. If you want it easier, choose 3 m and 360. A port made before beta09 keeps 5x, 3 m and 360.
 
 ### HUD
 
