@@ -10,7 +10,7 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 
 ## v0.4.1-beta09 - 2026-12-25
 
-The bow: the fire key shows a bow with the arrow you are using, in its colour (green, cyan, red, violet), and grey when you have none left. The arrow's tip is beside the count too.
+The bow: better pictures for the arrows on the fire key and beside the count, a bow with the arrow in use. They turn grey when you have none left.
 New pictures: the fire key is a sight, the aim key is the sight alone with no frame, and the cloak's eye, change weapon, explosives and bullet are drawn again. The game's hints show the same ones.
 Jump / crouch with one key: the key is longer, half of it lights up, and its arrows spring out where you swipe.
 Run distance is a new row, in the game's menu and on the start page: how far you push the left stick before the run starts. It starts at 2, as before.
