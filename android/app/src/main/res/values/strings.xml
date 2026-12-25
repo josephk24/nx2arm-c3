@@ -562,6 +562,13 @@
     <string name="lib_apk_prev">Back</string>
     <string name="lib_apk_channel_title">ADB permission</string>
     <string name="lib_apk_channel_off">The wireless debugging channel is not answering. Unplug the USB cable (it does not listen while plugged) and come back to refresh.</string>
+    <string name="lib_apk_channel_shizuku_body">Install and data ride on Shizuku\'s shell (the same rights adb has). Shizuku\'s app must have its server running; the permission is one tap in Shizuku\'s own dialog.</string>
+    <string name="lib_apk_channel_shizuku_off">Shizuku is not running. Open the Shizuku app and start the server, then come back to refresh.</string>
+    <string name="lib_apk_channel_shizuku_unpaired">Not allowed yet: tap Authorize and allow it in Shizuku\'s dialog</string>
+    <string name="lib_apk_open_shizuku">Open Shizuku</string>
+    <string name="lib_apk_grant">Authorize</string>
+    <string name="lib_apk_use_shizuku">Use Shizuku</string>
+    <string name="lib_apk_use_wireless">Use Wireless debugging</string>
     <string name="lib_apk_open_wireless">Turn on Wireless debugging</string>
     <string name="lib_apk_channel_ready">The channel is ready</string>
     <string name="lib_apk_channel_unpaired">Not paired: type the code into the notification</string>

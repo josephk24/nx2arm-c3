@@ -2,8 +2,22 @@ package com.nx.android.domain
 
 import java.io.File
 
-/** 通道的三种状态：就绪、无线调试没开（端口找不到）、没配过对（adbd 要 AUTH）。 */
+/** 通道的三种状态：就绪、无线调试没开（端口找不到）、没配过对（adbd 要 AUTH）。Shizuku 里这三种
+ *  分别是：服务没在运行（binder 不在）、没授权、就绪——同一个枚举，两头各自解释。 */
 enum class ChannelState { READY, OFF, UNPAIRED }
+
+/**
+ * 导出走的通道：App 自己的无线调试 wire，或玩家装着的 Shizuku。二者同权（都是 shell），跑的命令
+ * 一模一样，选一个用；选择存在 prefs 里，一次导出从头到尾走同一条。
+ */
+enum class ExportChannel(val id: String) {
+    ADB("adb"), SHIZUKU("shizuku");
+
+    companion object {
+        /** 认 id：没存过或认不出（旧版本、手改）一律回 ADB——默认通道永远有解 */
+        fun of(id: String?): ExportChannel = entries.firstOrNull { it.id == id } ?: ADB
+    }
+}
 
 /** 导出时玩家填的身份：包名、版本（显示用，默认 1.0.0）、作者、邮箱、描述（预填 Powered by nx2Arm）。 */
 data class ApkMeta(
@@ -55,6 +69,12 @@ interface GameApkExportService {
      * decides the button the player sees (open Developer options, pair, or go).
      */
     fun channel(): ChannelState
+
+    /** Which channel the export rides on (the player's pick, remembered in prefs; ADB by default). */
+    fun usingChannel(): ExportChannel
+
+    /** Picks the channel for the exports to come (the dialog's toggle writes it, then re-probes). */
+    fun useChannel(channel: ExportChannel)
 
     /**
      * The data only, again: the game is installed but its data did not make it (the channel dropped

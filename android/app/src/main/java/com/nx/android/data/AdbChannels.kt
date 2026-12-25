@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocket
  * The key is the App's own (made once, kept out of the backups); the player pairs it once with
  * a pairing code, and the pairing holds until the key is forgotten.
  */
-object AdbChannels {
+object AdbChannels : ShellChannel {
     private const val LOOPBACK = "127.0.0.1"
     private const val TAG = "nx2a-adb"
 
@@ -102,7 +102,7 @@ object AdbChannels {
         }
     }
 
-    fun exec(ctx: Context, command: String, timeoutMs: Long = 30_000): String =
+    override fun exec(ctx: Context, command: String, timeoutMs: Long): String =
         run(ctx, command, null, {}, timeoutMs.toInt())
 
     /**
@@ -112,12 +112,12 @@ object AdbChannels {
      * install -S`, the data goes to a tar that unpacks where it lands. [onSent] reports how much has gone (a
      * game's data takes minutes, and the player watches it move).
      */
-    fun exec(ctx: Context, command: String, input: InputStream?,
-             onSent: (Long) -> Unit = {}, timeoutMs: Long = 30_000): String =
+    override fun exec(ctx: Context, command: String, input: InputStream?,
+             onSent: (Long) -> Unit, timeoutMs: Long): String =
         run(ctx, command, input, onSent, timeoutMs.toInt())
 
     /** The channel's state: ready / wireless debugging off (no port) / the key never paired (AUTH asked). */
-    fun state(ctx: Context): ChannelState {
+    override fun state(ctx: Context): ChannelState {
         val port = connectPort(ctx) ?: return ChannelState.OFF
         val wire = wire(ctx)
         return try {

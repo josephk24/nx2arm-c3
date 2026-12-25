@@ -561,6 +561,13 @@
     <string name="lib_apk_prev">上一步</string>
     <string name="lib_apk_channel_title">ADB 权限</string>
     <string name="lib_apk_channel_off">无线调试没通：拔掉 USB 线再回来点刷新（插着线时无线调试不监听）</string>
+    <string name="lib_apk_channel_shizuku_body">安装与搬数据走 Shizuku 的 shell（权限和 adb 一样）。Shizuku 应用得把服务跑起来；授权在 Shizuku 自己的弹窗里点一次就行。</string>
+    <string name="lib_apk_channel_shizuku_off">Shizuku 没在运行：打开 Shizuku 应用启动服务，回来再点刷新</string>
+    <string name="lib_apk_channel_shizuku_unpaired">未授权：点「授权」，在 Shizuku 的弹窗里允许</string>
+    <string name="lib_apk_open_shizuku">打开 Shizuku</string>
+    <string name="lib_apk_grant">授权</string>
+    <string name="lib_apk_use_shizuku">改用 Shizuku</string>
+    <string name="lib_apk_use_wireless">改用无线调试</string>
     <string name="lib_apk_open_wireless">打开无线调试</string>
     <string name="lib_apk_channel_ready">通道就绪</string>
     <string name="lib_apk_channel_unpaired">未配对：码输进通知里</string>
