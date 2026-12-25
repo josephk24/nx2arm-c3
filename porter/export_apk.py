@@ -86,6 +86,23 @@ def with_profile(tid: str):
     return profiles_layer.copy_to_games(tid)
 
 
+def profile_root_for(data: Path, tid: str, main: bool, scratch: Path, emit) -> Path:
+    """The profile the host compiles: the pack's own copy, found the way a runtime rebuild finds it
+    (runtime_update.find_profile - profile-main first for a main build, then the pack's copy, the
+    build workspace, the player's imported layer), snapshotted whole into [scratch] (stage_profile
+    fills the per-build tables an old pack's copy lacks). The phone's tool tree carries no profiles
+    and a config folder may carry none either - the pack is the one place the game's profile surely
+    is. Raises when nothing usable exists anywhere."""
+    from porter.runtime_update import find_profile, stage_profile
+    profile, _found = find_profile(data, tid, main=main)
+    if profile is None:
+        raise BuildError('No game profile for this game (nothing usable in the pack, the build '
+                         'workspace or the imported profiles). Port the game again from its original files.')
+    root = scratch / 'profile'
+    stage_profile(profile, root / tid, tid, data, emit, main=main)
+    return root
+
+
 def build_host(tid: str, out: Path, jobs: int) -> Path:
     """The host of this game as a standalone APK: libdmhost.so, the upstream's APK front, built for the phone.
 
@@ -184,6 +201,9 @@ def export(data: Path, out: Path, key: Path, driver: Path = None, vercode_offset
     try:
         emit(f'{man.get("name") or tid}: building the host for a standalone APK')
         with tempfile.TemporaryDirectory(prefix='nx2a_export_') as t:
+            # (c3esporta1, from upstream) the profile the pack was built with, for every reader below: the phone's tool tree carries none
+            profile_root = profile_root_for(data, tid, True, Path(t), emit)
+            os.environ['DM_GAMES_DIR'] = str(profile_root); os.environ['DM_GAMES_FIRST'] = '1'
             so = build_host(tid, Path(t), jobs)
             emit(f'{man.get("name") or tid}: the host is {so.stat().st_size / 2**20:.1f} MB')
             size = pack_apk(so, out, key, man, data, driver=driver,
