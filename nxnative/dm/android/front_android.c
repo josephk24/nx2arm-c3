@@ -150,6 +150,13 @@ static _Atomic int g_c3slow = 4;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 5 ? 1.0f / (float)C3SLOW_X[l] : 0; }
 int dm_c3_slow_level(void) { return atomic_load(&g_c3slow); }
 // nx2arm-c3 (c3hud1/2): the HUD tab's choices, live, kept in settings.txt: the key on the minimap (0 visor, 1 cloak, 2 none), the minimap's size (0..3 = 70, 80, 90, 100 %), its place (c3hud3: 0 high, 1 the game's own: no move, no map key)
+static _Atomic int g_c3runp;   // (c3corsa1) the Run distance slider, percent of the stick's radius; 0: never moved, env.txt's DM_RUN_AT
+int dm_c3_run_pct(void);
+int dm_c3_run_pct(void) {
+    int v = atomic_load(&g_c3runp); if (v > 0) return v;
+    static int d; if (!d) { const char *e = getenv("DM_RUN_AT"); d = e && atof(e) > 0 ? (int)lroundf((float)atof(e) * 100) : 100; }
+    return d;
+}
 static _Atomic int g_c3kd = 1, g_c3ka = 3;   // (c3kill1) the silent kill: distance 0 = 2 m, 1 = 3 m; angle 0 = 140 (2 m and 140: the game's own), 1 = 180, 2 = 240, 3 = 360 (read when the game opens c3/scripts.pak: from the next start)
 static _Atomic int g_c3hudo = 0;   // (c3hudo1) the game's own weapon / ammo box: 0 hidden (patch4.pak's moved HUD file, as before), 1 shown (RomFS/patch/patch4_hudorig.pak is read instead); read when the game opens the pak, at its start
 static _Atomic int g_c3ico = 0;   // (c3styles1) the icon style: 0 colour, 1 green; what the next start uses (the running game keeps the one it started with)
@@ -305,6 +312,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3sw=%d", &v) == 1 && v >= 0) atomic_store(&g_c3sw, v & ((1 << C3SW_N) - 1));   // nx2arm-c3
         else if (sscanf(line, "c3mapkey=%d", &v) == 1 && v >= 0 && v < 3) { /* (c3beta1) the key on the map is always the visor (0): no row, the saved value is ignored */ }   // nx2arm-c3 (c3hud1)
         else if (!strncmp(line, "c3map=", 6)) { int p, q; if (sscanf(line + 6, "%d,%d", &p, &q) == 2 && p >= 0 && p < 2 && q >= 0 && q < 3) { atomic_store(&g_c3hpos, p); atomic_store(&g_c3mk, q == 1 ? 0 : q); } }   // (c3mapkeep1) the minimap's place and key as the player left them; a line of its own: c3hudpos / c3mapkey hold old builds' values, still ignored, so an update moves nobody's map
+        else if (sscanf(line, "c3run=%d", &v) == 1 && v >= OV_C3_RUN_MIN && v <= 400) atomic_store(&g_c3runp, v >= OV_C3_RUN_MAX ? OV_C3_RUN_MAX : (v + 25) / 50 * 50);   // (c3corsa1)
         else if (sscanf(line, "c3hudsz=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3hsz, v);
         else if (sscanf(line, "c3icons=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ico, v);
         else if (!strncmp(line, "c3dlr=", 6)) { double ry = 0, rp = 0; void dm_c3_dlook_set_ratios(double, double); if (sscanf(line + 6, "%lf,%lf", &ry, &rp) == 2) dm_c3_dlook_set_ratios(ry, rp); }   // (c3dlook5) the direct look's learnt ratios
@@ -388,6 +396,7 @@ static void settings_save(void) {
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
     fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 3 ? 360 : atomic_load(&g_c3ka) == 2 ? 240 : atomic_load(&g_c3ka) == 1 ? 180 : 140);   // (c3kill1)
     { double ry, rp; int dm_c3_dlook_ratios(double *, double *); if (dm_c3_dlook_ratios(&ry, &rp)) fprintf(f, "c3dlr=%.4f,%.4f\n", ry, rp); }   // (c3dlook5)
+    if (atomic_load(&g_c3runp) > 0) fprintf(f, "c3run=%d\n", atomic_load(&g_c3runp));   // (c3corsa1) only once moved
     fprintf(f, "c3hints=%d\nc3silpop=%d\n", atomic_load(&g_c3hints), atomic_load(&g_c3silpop));
     fprintf(f, "c3map=%d,%d\n", atomic_load(&g_c3hpos), atomic_load(&g_c3mk));   // (c3mapkeep1)
     fprintf(f, "c3mapkey=%d\nc3hudsz=%d\nc3hudpos=%d\nc3icons=%d\nc3hudorig=%d\n", atomic_load(&g_c3mk), atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico), atomic_load(&g_c3hudo));
@@ -899,17 +908,20 @@ static int c3_hit_shape(const ov_ctl *c, const float b[4], float H, float o[4]) 
     float t = fminf(b[2], b[3]), u = b[2] * 2 / c->w, hw, hh, rad, mg = 0.10f; int game = atomic_load(&g_cset) == 0;   // t: the table's half size; u: a window height at this key's size
     const float big = 0.0660f, small = 0.0540f; if (atomic_load(&g_cset) == 4 && ov_c3_car(c) >= 0) { o[0] = o[1] = u * big; o[2] = o[0] * 0.3f; o[3] = fmaxf(o[0] * 0.12f, OV_REACH_MIN * H * dm_overlay_scale() - o[0]); return 1; }   // (c3auto) every key a tile   // the theme's tiles (184 and 150 pixel sprites), half their side
     switch (c->btn) {
-    case DM_BTN_B: if (game && dm_c3_jcswipe_on()) { hw = t * 0.94f; hh = t * 1.28f; rad = t * 0.25f; mg = 0.55f; break; }   // TAP / SWIPE and the arrows: one tall key, a wide margin (c3unico1: 0.20 let a touch a little off turn the view; only this one key, the two apart have their own line)
+    case DM_BTN_B: if (game && dm_c3_jcswipe_on()) { hw = t * 0.94f; hh = t * 1.52f; rad = t * 0.25f; mg = 0.55f; break; }   // (c3unico4: as long as its picture, gfx_vk_present.c C3T_K)
+          // TAP / SWIPE and the arrows: one tall key, a wide margin (c3unico1: 0.20 let a touch a little off turn the view; only this one key, the two apart have their own line)
         hw = hh = u * big; rad = hw * 0.3f; break;
     case DM_BTN_A: case DM_BTN_X: case DM_BTN_Y: case DM_BTN_L: case DM_BTN_ZL: case DM_C3_BTN_USE: hw = hh = u * big; rad = hw * 0.3f; break;   // (USE: the editor only)
-    case DM_BTN_R: if (game && dm_c3_cloakst() == 0) { hw = hh = rad = t * 0.67f; mg = 0.20f; break; }   // the eye in its ring
+    case DM_BTN_R: if (game && dm_c3_cloakst() == 0) { hw = hh = u * 0.0467f; rad = hw * 0.26f; mg = 0.20f; break; }   // (c3aree4) the eye on its square key (it was a ring, its corners missed)
         hw = hh = u * big; rad = hw * 0.3f; break;
     case DM_BTN_ZR: if (!game) return 0;
         hw = hh = rad = t * 1.17f; mg = 0.03f; break;   // the fire ring: hardly any margin (a stray touch shoots)
     case DM_BTN_RS: if (!game) return 0;
-        hw = t * 0.73f; hh = t * 0.59f; rad = hh * 0.5f; mg = 0.20f; break;   // the punch and knife, no tile
+        hw = hh = u * 0.0488f; rad = hw * 0.3f; mg = 0.20f; break;   // (c3melee1) a tile now, in both looks (a 136 pixel sprite)
     case DM_C3_BTN_WHEEL: hw = hh = rad = t * 0.77f; mg = 0.10f; break;   // the cross's ring
-    case DM_C3_BTN_GRENADE: case DM_C3_BTN_NIGHTVIS: case DM_C3_BTN_WEAPONMENU: case DM_BTN_UP: case DM_BTN_DOWN: case DM_BTN_LEFT: case DM_BTN_RIGHT: hw = hh = u * small; rad = hw * 0.3f; break;
+    case DM_C3_BTN_GRENADE: case DM_C3_BTN_NIGHTVIS: case DM_C3_BTN_WEAPONMENU: hw = hh = u * small; rad = hw * 0.3f; break;
+    case DM_BTN_UP: case DM_BTN_DOWN: case DM_BTN_LEFT: case DM_BTN_RIGHT: hw = hh = u * (game ? big : small);   // (c3aree4) in play they are drawn on the large tile: their outer half millimetre missed
+        rad = hw * 0.3f; break;
     default: return 0;
     }
     o[0] = hw; o[1] = hh; o[2] = rad; o[3] = fmaxf(fminf(hw, hh) * mg, OV_REACH_MIN * H * dm_overlay_scale() - fminf(hw, hh)); return 1;
@@ -953,7 +965,8 @@ static int ctl_at(float x, float y, float W, float H) {   // the control under (
         if (x >= r[0] - H * 0.06f && x < r[0] + r[2] + H * 0.06f && y >= 0 && y < H * 0.16f) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && !ov_off(&OV_CTLS[i])) return i; }
     // (c3tabtocco2) the same for the gear alone (menus, films, the other looks of the top HUD): 0.13 of the height each side of its centre, 0.10 above and below
     if (best < 0 && dm_is_c3() && !dm_c3_tab_on() && !atomic_load(&g_edit) && !atomic_load(&g_menu)) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_MENU && !ov_off(&OV_CTLS[i])) {
-        float b[4]; ov_box(&OV_CTLS[i], W, H, b); if (fabsf(x - b[0]) < H * 0.13f && fabsf(y - b[1]) < H * 0.10f) return i; break; }
+        float b[4]; ov_box(&OV_CTLS[i], W, H, b); int play = shown && dm_c3_ctx_mask() == ~0u;   // (c3ingr1) the user: with the bars the gear is hard to reach: in play the whole of the bars' place counts, as the tab's does
+        if (fabsf(x - b[0]) < H * (play ? 0.26f : 0.13f) && fabsf(y - b[1]) < H * (play ? 0.135f : 0.10f)) return i; break; }
     if (shown && !atomic_load(&g_edit) && (best < 0 || (OV_CTLS[best].kind == OV_BUTTON && (OV_CTLS[best].btn & (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y))))) {
         uint64_t pair = ov_face_combo(OV_CTLS, x, y, W, H);
         if (pair) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && (OV_CTLS[i].btn & pair)) return i;
@@ -1194,6 +1207,12 @@ static void menu_opacity(int v) {   // the slider: a new value is drawn at once 
     v = v < OV_OPACITY_MIN ? OV_OPACITY_MIN : v > OV_OPACITY_MAX ? OV_OPACITY_MAX : v;
     if (atomic_exchange(&g_set_opacity, v) != v) { dm_haptics_android_tap(); dm_overlay_redraw(); }
 }
+static void menu_run(int v) {   // (c3corsa1) the Run distance slider: five steps (1, 1.5, 2, 2.5, 3), live (the change count draws the panel again, as for the other rows with no bit of their own)
+    v = v < OV_C3_RUN_MIN ? OV_C3_RUN_MIN : v > OV_C3_RUN_MAX ? OV_C3_RUN_MAX : (v + 25) / 50 * 50;
+    if (dm_c3_run_pct() != v) { atomic_store(&g_c3runp, v); atomic_fetch_add(&g_fps_ver, 1); dm_haptics_android_tap(); dm_overlay_redraw(); }
+}
+static int menu_run_at(float x, const float p[4], float slot) { float t[3]; ov_menu_track(p, slot, t); if (x < t[0] - t[2] * 0.08f) return dm_c3_run_pct();   // on the row's name: nothing changes
+    return OV_C3_RUN_MIN + ov_menu_track_pct(x, p, slot) * (OV_C3_RUN_MAX - OV_C3_RUN_MIN) / 100; }
 static void menu_tab(int t) { int n = ovm_tabs(); t = (t % n + n) % n; if (atomic_exchange(&g_menu_tab, t) != t) { atomic_store(&g_menu_scroll, 0); dm_haptics_android_tap(); } dm_overlay_redraw(); }
 static void menu_set_fg_choice(int choice) {
     if (choice < 0) return;
@@ -1283,7 +1302,7 @@ static void menu_do(int item) {
     else if (item == OVM_ZONE) { atomic_store(&g_set_zone, !atomic_load(&g_set_zone)); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // (no bit of dm_menu_state is free: the change count draws the panel again)
     else if (item == OVM_TAB) { menu_tab(atomic_load(&g_menu_tab) + 1); return; }
     else if (item == OVM_EDIT) { dm_haptics_android_tap(); ed_open(); return; }
-    else if (item == OVM_OPACITY) return;   // (the slider is dragged, or stepped with left and right)
+    else if (item == OVM_OPACITY || item == OVM_C3_RUN) return;   // (the slider is dragged, or stepped with left and right)
     else if (item == OVM_EXPORT) { if (atomic_load(&g_sv_st) == OVX_BUSY) return; save_export(); }
     else if (item == OVM_IMPORT) { dm_haptics_android_tap(); sp_open(); return; }
     else if (item == OVM_AUDIO) { menu_audio(); }
@@ -1410,11 +1429,12 @@ static void menu_touch(const struct dm_front_input *in, float W, float H) {   //
         }
         g_menu_ptr = id; g_menu_row = row;
         g_menu_down_y = y; g_menu_down_scroll = atomic_load(&g_menu_scroll); g_menu_scrolled = 0;
-        g_menu_can_scroll = row > 0 && row < OVM_ROWS - 1 && item != OVM_OPACITY && item != OVM_SHARP && ov_menu_scroll_limit(tab) > 0;
+        g_menu_can_scroll = row > 0 && row < OVM_ROWS - 1 && item != OVM_OPACITY && item != OVM_SHARP && item != OVM_C3_RUN && ov_menu_scroll_limit(tab) > 0;
         g_menu_choice = ov_menu_fg_choice(item) ? ov_menu_fg_choice_at(x, p, slot) : -1;
         if (item == OVM_TAB) menu_tab(ov_menu_tab_at(x, p));   // a tab opens as the finger touches it
         else if (item == OVM_OPACITY) menu_opacity(ov_menu_track_value(x, p, slot));
         else if (item == OVM_SHARP) menu_sharp(ov_menu_track_pct(x, p, slot));
+        else if (item == OVM_C3_RUN) menu_run(menu_run_at(x, p, slot));
         if (row >= 0) { atomic_store(&g_menu_hi, item >= 0 ? row : -1); dm_overlay_redraw(); }
     } else if (act == AMOTION_EVENT_ACTION_MOVE && g_menu_ptr >= 0 && g_menu_row >= 0) {   // the slider follows the finger; another row's highlight follows it off the row and back
         for (int k = 0; k < in->pointers; k++) if ((in->p[k].id & 31) == g_menu_ptr) {
@@ -1422,6 +1442,7 @@ static void menu_touch(const struct dm_front_input *in, float W, float H) {   //
             int down_item = ov_menu_item(tab, g_menu_row);
             float down_slot = ov_menu_scroll_slot(tab, offset, g_menu_row);
             if (down_item == OVM_OPACITY) { menu_opacity(ov_menu_track_value(kx, p, down_slot)); continue; }
+            if (down_item == OVM_C3_RUN) { menu_run(menu_run_at(kx, p, down_slot)); continue; }
             if (down_item == OVM_SHARP) { menu_sharp(ov_menu_track_pct(kx, p, down_slot)); continue; }
             if (g_menu_can_scroll && (g_menu_scrolled || fabsf(ky - g_menu_down_y) > vr[3] * 0.18f)) {
                 if (!g_menu_scrolled) g_menu_down_y -= copysignf(vr[3] * 0.18f, g_menu_down_y - ky);   // no jump when the gesture first clears touch slop
@@ -1436,7 +1457,7 @@ static void menu_touch(const struct dm_front_input *in, float W, float H) {   //
     } else if ((act == AMOTION_EVENT_ACTION_UP || act == AMOTION_EVENT_ACTION_POINTER_UP) && id == g_menu_ptr) {
         int down = g_menu_row; g_menu_ptr = -1; atomic_store(&g_menu_hi, -1);
         if (g_menu_scrolled) { atomic_store(&g_menu_scroll, ov_menu_scroll_drag(tab, g_menu_down_scroll, (g_menu_down_y - y) / vr[3])); dm_overlay_redraw(); return; }   // no snapping or activation on release
-        if (down >= 0 && (ov_menu_item(tab, down) == OVM_OPACITY || ov_menu_item(tab, down) == OVM_SHARP)) { settings_save(); dm_overlay_redraw(); }
+        if (down >= 0 && (ov_menu_item(tab, down) == OVM_OPACITY || ov_menu_item(tab, down) == OVM_SHARP || ov_menu_item(tab, down) == OVM_C3_RUN)) { settings_save(); dm_overlay_redraw(); }
         else if (row == down && ov_menu_fg_choice(item)) {
             int choice = ov_menu_fg_choice_at(x, p, slot);
             if (choice >= 0 && choice == g_menu_choice) menu_set_fg_choice(choice);
@@ -1464,6 +1485,7 @@ static void menu_key(uint64_t bit) {   // a controller key pressed while the men
         atomic_store(&g_menu_hi, hi); atomic_store(&g_menu_scroll, (int)lroundf(ov_menu_scroll_reveal(tab, ov_menu_scroll_rows(atomic_load(&g_menu_scroll)), hi) * OVM_SCROLL_UNITS)); dm_overlay_redraw();
     } else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_OPACITY) { menu_opacity(atomic_load(&g_set_opacity) + (bit == DM_BTN_LEFT ? -5 : 5)); settings_save(); }
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && ov_menu_fg_choice(item)) menu_set_fg_choice(bit == DM_BTN_RIGHT);
+    else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_C3_RUN) { menu_run(dm_c3_run_pct() + (bit == DM_BTN_LEFT ? -50 : 50)); settings_save(); }
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_SHARP) { menu_sharp(atomic_load(&g_set_sharp) + (bit == DM_BTN_LEFT ? -25 : 25)); settings_save(); }
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item == OVM_TAB) menu_tab(tab + (bit == DM_BTN_LEFT ? -1 : 1));
     else if ((bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT) && item >= 0 && dm_ov_choices(item)) menu_step(item, bit == DM_BTN_LEFT);
@@ -1620,7 +1642,9 @@ static int ed_wheel_ok(int sel) {   // (patch-c3wsel1) the chosen control can go
 }
 static struct { int item, hover, outside; float fx, fy; } g_we = {-1, -1, 0, 0, 0};
 static _Atomic int g_we_open, g_we_item = -1, g_we_hover = -1, g_we_fx, g_we_fy;
-static int g_we_near;   // (c3wheeldrag2) the dragged key has come to the wheel: it opens (and stays open while the finger is over it)
+static int g_we_keep;   // (c3croce4) the wheel was open when a key was picked: it stays open while that key is dragged and after, until a touch on nothing or on a toolbar's pad
+static _Atomic int64_t g_we_ton;   // since when the dragged key's finger has been on the wheel's own key, 0: it is not
+static _Atomic int g_we_near;   // (c3wheeldrag2) the dragged key has come to the wheel: it opens (and stays open while the finger is over it)
 static int ed_wheel_ok_any(int sel) {   // (patch-c3wsel2) a button that can go in the wheel (a full wheel too: dropped on a place, it swaps)
     if (sel < 0 || sel >= OV_N || atomic_load(&g_cset) != 0 || !ov_c3_wheel_can(&OV_CTLS[sel])) return 0;
     for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && OV_CTLS[i].btn == DM_C3_BTN_WHEEL) return 1;
@@ -1647,7 +1671,7 @@ static void ed_push_done(void) {   // after the change: the state before it goes
 }
 static void ed_set(int set) {   // the pad shown in the editor
     void dm_c3_ctx_edit(int) __attribute__((weak)); if (!dm_c3_ctx_edit || !dm_is_c3()) return;
-    atomic_store(&g_cset, set); dm_c3_ctx_edit(set); g_ed.sel = -1; g_we.item = g_we.hover = -1; g_we_near = 0; atomic_fetch_add(&g_cust_ver, 1);
+    atomic_store(&g_cset, set); dm_c3_ctx_edit(set); g_ed.sel = -1; g_we.item = g_we.hover = -1; g_we_near = g_we_keep = 0; atomic_store(&g_we_ton, 0); atomic_fetch_add(&g_cust_ver, 1);
 }
 static float ed_size(int l, int i);
 static void ed_publish(void) { we_show(); int hid = g_ed.sel >= 0 && atomic_load(&g_cust[1][dm_overlay_layout()][g_ed.sel][3]);
@@ -1678,7 +1702,7 @@ static void ed_close(int save) {
     if (save) { static ed_snap_t now; ed_snap(&now);   // (c3edpad1) the pads that changed: one never touched keeps following the game's
         for (int s = 0; s < CSETS; s++) if (memcmp(now.c[s], g_ed_was.c[s], sizeof now.c[s])) for (int l = 0; l < 2; l++) for (int i = 0; i < OV_N; i++) for (int k = 0; k < CUST_K; k++) atomic_store(&g_custs[s][0][l][i][k], now.c[s][l][i][k]); }
     if (save) for (int k = 0; k < OV_C3_WHEEL_N; k++) atomic_store(&g_whl[0][k], atomic_load(&g_whl[1][k]));   // (patch-c3wsel1)
-    g_we.item = g_we.hover = -1; g_we_near = 0; atomic_store(&g_we_open, 0); atomic_store(&g_we_item, -1);   // (patch-c3wsel2)
+    g_we.item = g_we.hover = -1; g_we_near = g_we_keep = 0; atomic_store(&g_we_ton, 0); atomic_store(&g_we_open, 0); atomic_store(&g_we_item, -1);   // (patch-c3wsel2)
     { void dm_c3_ctx_edit(int) __attribute__((weak)); atomic_store(&g_cset, g_ed.set0); if (dm_c3_ctx_edit) dm_c3_ctx_edit(-1); }   // (c3edpad1) back to the pad in use
     atomic_store(&g_edit, 0); atomic_fetch_add(&g_cust_ver, 1); g_menu_ptr = -1; atomic_store(&g_menu_hi, -1);
     if (save) settings_save();
@@ -1725,16 +1749,26 @@ static int we_place_at(float x, float y, float W, float H, int *outside) {   // 
 }
 static void we_show(void) {   // what the drawing reads
     int w = we_wheel_ctl(), dragging = g_ed.ptr >= 0 && !g_ed.bar && g_ed.sel >= 0 && g_ed.ptr2 < 0 && ed_wheel_ok_any(g_ed.sel);
-    if (!dragging) g_we_near = 0;   // (c3wheeldrag2) let go: closed again until the next key comes near
-    atomic_store(&g_we_open, atomic_load(&g_cset) == 0 && w >= 0 && !dm_c3_cross_off() && (g_we.item >= 0 || g_ed.sel == w || (dragging && g_we_near)));   // (c3cross4) the cross off: no wheel in the editor either
+    if (!dragging) { g_we_near = 0; atomic_store(&g_we_ton, 0); }   // (c3wheeldrag2) let go: closed again until the next key comes near
+    atomic_store(&g_we_open, atomic_load(&g_cset) == 0 && w >= 0 && !dm_c3_cross_off() && (g_we.item >= 0 || g_ed.sel == w || g_we_keep || (dragging && g_we_near)));   // (c3cross4) the cross off: no wheel in the editor either
     atomic_store(&g_we_item, g_we.item); atomic_store(&g_we_hover, g_we.hover); atomic_store(&g_we_fx, (int)g_we.fx); atomic_store(&g_we_fy, (int)g_we.fy);
+}
+static void *we_hold(void *a) {   // (c3croce4) the user: no key could be put in the wheel. A finger held still sends no move, so its 0.4 s were never seen to pass: they are counted here
+    int64_t t = *(int64_t *)a; free(a); struct timespec d = {0, 410000000L}; nanosleep(&d, NULL);
+    if (atomic_load(&g_we_ton) == t && atomic_load(&g_edit) && !dm_c3_cross_off()) { g_we_near = 1; atomic_store(&g_we_open, 1); dm_haptics_android_tap(); dm_overlay_redraw(); }
+    return NULL;
 }
 static int ed_factory(int l) {   // (c3edpad2) Reset: the pad's places as a new port has them (the tool's porter/mods/<title ID>/settings.txt), not the bare table's, where every key of a menu's pad shows. 0: no such file
     if (atomic_load(&g_cset) == 4) { for (int i = 0; i < OV_N; i++) c3_car_start(l, i); return OV_N; }   // (c3auto)
     char p[700], line[256]; int n = 0, set = atomic_load(&g_cset); snprintf(p, sizeof p, "%s/../../tool/porter/mods/%016llX/settings.txt", g_root, (unsigned long long)DM_GAME_PROGRAM_ID);
     FILE *f = fopen(p, "r"); if (!f) { LOG("[overlay] reset: no starting layout at %s, the plain one", p); return 0; }
     char pre[24]; if (set) snprintf(pre, sizeof pre, "ui@%s=", CSET_NAMES[set]); else snprintf(pre, sizeof pre, "ui=");
-    while (fgets(line, sizeof line, f)) { char lay[16], name[32]; int x, y, z, hid = 0, i; if (strncmp(line, pre, strlen(pre))) continue;
+    while (fgets(line, sizeof line, f)) { char lay[16], name[32]; int x, y, z, hid = 0, i;
+        if (!set && !strncmp(line, "wheel=", 6)) {   // (c3reset1) the cross's four actions too: left as the player had them, a key put back at its starting place lay under the cross, and the ones in the cross did not come back
+            char *q = line + 6; for (int k = 0; k < OV_C3_WHEEL_N; k++) { char nm[32]; int len = (int)strcspn(q, ",\r\n"); snprintf(nm, sizeof nm, "%.*s", len, q); int c = len ? ctl_named(nm) : -1;
+                atomic_store(&g_whl[1][k], c >= 0 && ov_c3_wheel_can(&OV_LAYOUTS[0][c]) ? c + 1 : 0); q += len; if (*q == ',') q++; }
+            continue; }
+        if (strncmp(line, pre, strlen(pre))) continue;
         if (sscanf(line + strlen(pre), "%15[^,],%31[^,],%d,%d,%d,%d", lay, name, &x, &y, &z, &hid) < 5 || strcmp(lay, LAYOUT_NAMES[l]) || (i = ctl_named(name)) < 0) continue;
         if (x >= 0 && x <= 10000 && y >= 0 && y <= 10000) { atomic_store(&g_cust[1][l][i][0], x + 1); atomic_store(&g_cust[1][l][i][1], y + 1); }
         if (z >= OVE_SCALE_MIN * 1000 && z <= OVE_SCALE_MAX * 1000) atomic_store(&g_cust[1][l][i][2], z);
@@ -1810,7 +1844,7 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
             int out, k = we_place_at(x, y, W, H, &out), v = k >= 0 ? atomic_load(&g_whl[1][k]) : 0;
             if (v > 0) { ed_push(); g_we.item = v - 1; g_we.hover = k; g_we.outside = 0; g_we.fx = x; g_we.fy = y; g_ed.ptr = id; g_ed.bar = 0; g_ed.bdown = -1; dm_haptics_android_tap(); ed_publish(); return; }
         }
-        int c = ctl_at(x, y, W, H); g_ed.sel = c; g_ed.ptr = c >= 0 ? id : -1; g_ed.bdown = -1; g_ed.bar = 0;   // a control is chosen (nothing: none is)
+        int c = ctl_at(x, y, W, H); g_we_keep = atomic_load(&g_we_open) && c >= 0 && c != we_wheel_ctl() && ed_wheel_ok_any(c); g_ed.sel = c; g_ed.ptr = c >= 0 ? id : -1; g_ed.bdown = -1; g_ed.bar = 0;   // a control is chosen (nothing: none is)
         ed_low_update(l, W, H);
         g_ed.moved = 0; g_ed.x0 = x; g_ed.y0 = y; if (c >= 0) ed_push();   // (c3edpad1)
         if (c >= 0) { float b[4]; ov_box(&OV_LAYOUTS[l][c], W, H, b); g_ed.gx = b[0] - x; g_ed.gy = b[1] - y; dm_haptics_android_tap();
@@ -1835,12 +1869,13 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
         if (!g_ed.moved && g_ed.ptr2 < 0) { if (!(got & 1) || hypotf(px[0] - g_ed.x0, py[0] - g_ed.y0) < H * 0.015f) return; g_ed.moved = 1; }   // (c3edpad1) a tap only chooses the control
         if ((got & 1) && g_ed.ptr2 < 0 && ed_wheel_ok_any(g_ed.sel)) { int out; g_we.hover = we_place_at(px[0], py[0], W, H, &out);   // (patch-c3wsel2) the place under the finger lights
             int w = we_wheel_ctl(); float wb[4]; int nb = 0;   // (c3wheeldrag2) the user: the wheel opens only when the key is brought to it, not as soon as one is dragged
-            if (w >= 0) { ov_box(&OV_CTLS[w], W, H, wb); nb = hypotf(px[0] - wb[0], py[0] - wb[1]) < fmaxf(wb[2], wb[3]) * 1.0f; }
+            if (w >= 0) { ov_box(&OV_CTLS[w], W, H, wb); nb = hypotf(px[0] - wb[0], py[0] - wb[1]) < fmaxf(wb[2], wb[3]) * 1.4f; }
             // (c3wheeldrag3) the user: a key dragged near the wheel (top right) opened it and could not be placed there. The wheel opens only when the finger
             // stays ON the wheel's own key for 0.4 s; passing by does nothing. Open, it stays open while the finger is over it
-            static int64_t t_on; int64_t tn = mono_ns();
-            if (!nb) t_on = 0; else if (!t_on) t_on = tn;
-            g_we_near = (nb && tn - t_on >= 400000000LL) || (g_we_near && !out); if (!g_we_near || dm_c3_cross_off()) { g_we_near = 0; g_we.hover = -1; } }   // (c3cross4: off, nothing goes into it)
+            int64_t tn = mono_ns(), t_on = atomic_load(&g_we_ton);
+            if (!nb) t_on = 0; else if (!t_on) { t_on = tn; int64_t *q = malloc(sizeof *q); pthread_t th; atomic_store(&g_we_ton, t_on); if (q) { *q = t_on; if (!pthread_create(&th, NULL, we_hold, q)) pthread_detach(th); else free(q); } }
+            atomic_store(&g_we_ton, t_on);
+            g_we_near = (nb && tn - t_on >= 400000000LL) || (g_we_near && !out); if ((!g_we_near && !g_we_keep) || dm_c3_cross_off()) { g_we_near = 0; g_we.hover = -1; } }   // (c3cross4: off, nothing goes into it)
         if (g_ed.ptr2 >= 0 && got == 3 && g_ed.d0 > 1) ed_resize(l, g_ed.sel, g_ed.s0 * hypotf(px[0] - px[1], py[0] - py[1]) / g_ed.d0);
         else if (got & 1) { ed_drag(px[0], py[0], W, H); ed_low_update(l, W, H); }
         else return;
@@ -1856,7 +1891,7 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
                     int ks = whl_slot(1, it); if (ks >= 0) atomic_store(&g_whl[1][ks], 0); whl_out(it);
                     float b[4]; ov_box(&OV_LAYOUTS[l][it], W, H, b); float fx, fy;
                     ov_drag_place(x, y, b[2], b[3], W, H, atomic_load(&g_set_grid) ? OVE_GRID_ROWS : 0, &fx, &fy); cust_place(1, l, it, fx, fy);
-                    g_ed.sel = it; g_ed.dirty = 1; atomic_fetch_add(&g_cust_ver, 1);
+                    g_ed.sel = it; g_we_keep = 1; g_ed.dirty = 1; atomic_fetch_add(&g_cust_ver, 1);
                     LOG("[c3wheel] editor: %s taken out of the wheel, back on the pad", OV_CTLS[it].name);
                 }
                 dm_haptics_android_tap();
@@ -1866,8 +1901,13 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
         int b = g_ed.bar ? g_ed.bdown : -1, swipe = g_ed.bar && g_ed.head && act != AMOTION_EVENT_ACTION_CANCEL && fabsf(x - g_ed.x0) > tb[2] * 0.10f ? (x < g_ed.x0 ? OVE_NEXT : OVE_PREV) : -1, ctl = !g_ed.bar;   // (c3edpad1) a swipe over the pad's name: the next pad, or the one before if (!g_ed.bar) atomic_fetch_add(&g_cust_ver, 1);
         if (!g_ed.bar && act != AMOTION_EVENT_ACTION_CANCEL && g_ed.sel >= 0 && g_ed.ptr2 < 0 && ed_wheel_ok_any(g_ed.sel)) {   // (patch-c3wsel2) let go on a place of the wheel: it goes there
             int out, k = we_place_at(x, y, W, H, &out);
-            if (!atomic_load(&g_we_open) || dm_c3_cross_off()) k = -1;   // (c3wheeldrag4) the user: a key let go near the wheel (top right) went into it and back to its old place: only into the wheel shown open
-            if (k >= 0) { atomic_store(&g_cust[1][l][g_ed.sel][0], g_ed.ox); atomic_store(&g_cust[1][l][g_ed.sel][1], g_ed.oy); whl_to(g_ed.sel, k); g_ed.sel = -1; dm_haptics_android_tap(); }   // (its place on the pad as before; c3gone1: gone from the pad, nothing chosen)
+            if (!atomic_load(&g_we_open) || !g_ed.moved || dm_c3_cross_off()) k = -1;   // (c3wheeldrag4) the user: a key let go near the wheel (top right) went into it and back to its old place: only into the wheel shown open
+            else if (k < 0 && !out) {   // (c3croce4) let go on the open wheel but between its places: the first empty one, else the nearest
+                for (int q = 0; q < OV_C3_WHEEL_N && k < 0; q++) if (!atomic_load(&g_whl[1][q])) k = q;
+                float wg[4], best = 1e9f; ov_c3_wheel_geom(&OV_CTLS[we_wheel_ctl()], W, H, wg);
+                if (k < 0) for (int q = 0; q < OV_C3_WHEEL_N; q++) { float a = ov_c3_wheel_angle(q, OV_C3_WHEEL_N), dq = hypotf(x - wg[0] - cosf(a) * wg[2], y - wg[1] - sinf(a) * wg[2]); if (dq < best) { best = dq; k = q; } }
+            }
+            if (k >= 0) { atomic_store(&g_cust[1][l][g_ed.sel][0], g_ed.ox); atomic_store(&g_cust[1][l][g_ed.sel][1], g_ed.oy); whl_to(g_ed.sel, k); g_ed.sel = -1; g_we_keep = 1; dm_haptics_android_tap(); }   // (its place on the pad as before; c3gone1: gone from the pad, nothing chosen)
         }
         g_we.hover = -1;
         g_ed.ptr = g_ed.ptr2 = g_ed.bdown = g_ed.held = -1; g_ed.bar = g_ed.head = g_ed.moved = 0;
@@ -2115,6 +2155,8 @@ static int8_t g_ps[32];
 static int c3_popswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_POPSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 int dm_c3_det_now(void) __attribute__((weak));   // (c3det1) loader.c: the detonator in hand
 static int c3_det(void) { return dm_c3_det_now && dm_c3_det_now() == 1; }
+void dm_c3_det_press(int zr) __attribute__((weak));   // (c3det3) loader.c
+static void c3_det_keys(uint64_t bits) { if (dm_c3_det_press && (bits & (DM_BTN_ZR | DM_BTN_ZL)) && dm_c3_ctx_mask() == ~0u) dm_c3_det_press((bits & DM_BTN_ZL) == 0); }
 static volatile int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
 static _Atomic int64_t g_zl_t0; static _Atomic int g_zl_sel = -1;   // the finger on the aim button: since when, and the place it swiped to (-1 none); gfx_vk_present.c draws the hints (dm_c3_zl)
 int dm_c3_zl(int *sel) { *sel = -1; return 0; }   // (c3mirino4) no swipe on the aim button, so no hints round it
@@ -2156,7 +2198,7 @@ static void *c3_gren_thread(void *a) {
 }
 static void *c3_pulse_thread(void *a) { uintptr_t v = (uintptr_t)a; c3_pad_or(v & 0xffffffffu); usleep((useconds_t)(v >> 32) * 1000); c3_pad_clear(v & 0xffffffffu); return NULL; }
 void dm_c3_press(uint32_t bits, unsigned ms);
-static void c3_pulse(uint32_t bits, unsigned ms) { pthread_t t; if (!pthread_create(&t, NULL, c3_pulse_thread, (void *)((uintptr_t)ms << 32 | bits))) pthread_detach(t); }   // (patch-c3act2)
+static void c3_pulse(uint32_t bits, unsigned ms) { c3_det_keys(bits); pthread_t t; if (!pthread_create(&t, NULL, c3_pulse_thread, (void *)((uintptr_t)ms << 32 | bits))) pthread_detach(t); }   // (patch-c3act2)
 void dm_c3_press(uint32_t bits, unsigned ms) { c3_pulse(bits, ms); }   // (patch-c3aa1) loader.c: the automatic armour presses L
 // (patch-c3icon5) the game's "use" (grab an object or a person) wants Y held 0.3 s (Libs/Config/defaultProfile.xml: nxpad nx_y onHold, holdTriggerDelay 0.3):
 // a quick tap on the USA / AFFERRA pop-up was too short. The pop-up now keeps its button held DM_C3_POP_HOLD_MS (default 450) however short the touch
@@ -2296,9 +2338,9 @@ static void *c3_wv_thread(void *a) {
 }
 static void c3_wheel_buzz(void) {
     if (!atomic_load(&g_set_rumble)) return;   // (the menu's Rumble: taps too)
-    // (patch-c3ing4) DM_C3_WHEEL_VIB: "tick" (default: the phone's own light scrolling tick, VibrationEffect.EFFECT_TICK, as when a list or a picker is dragged),
-    // "tap" (the gamepad's buttons' click), "forte" (DM_C3_WHEEL_VIB_MS at DM_C3_WHEEL_VIB_AMP, patch-c3wheel2)
-    static int mode = -1; if (mode < 0) { const char *e = getenv("DM_C3_WHEEL_VIB"); mode = e && !strcmp(e, "tap") ? 0 : e && !strcmp(e, "forte") ? 2 : 1; }
+    // (patch-c3ing4) DM_C3_WHEEL_VIB: "tick" (the phone's own light scrolling tick, VibrationEffect.EFFECT_TICK, as when a list or a picker is dragged),
+    // "tap" (the default: the gamepad's buttons' click), "forte" (DM_C3_WHEEL_VIB_MS at DM_C3_WHEEL_VIB_AMP, patch-c3wheel2)
+    static int mode = -1; if (mode < 0) { const char *e = getenv("DM_C3_WHEEL_VIB"); mode = e && !strcmp(e, "tick") ? 1 : e && !strcmp(e, "forte") ? 2 : 0; }   // (c3vibra1) the user did not like the tick: the same tap as the other keys
     if (!mode) { dm_haptics_android_tap(); return; }
     g_wv_mode = mode;
     pthread_mutex_lock(&g_wv_mu); int st = g_wv_state;
@@ -2351,7 +2393,7 @@ static void c3_wheel_reset(void) { g_wh.id = -1; g_wh.moved = 0; g_wh.sel = -1; 
 static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel) {   // the finger id on the wheel at (x, y); up: lifted
     if (dm_c3_cross_off()) { c3_wheel_reset(); return; }   // (c3cross3) the cross off: the wheel does nothing
     int64_t now = mono_ns();
-    if (g_wh.id != id) { c3_wheel_reset(); g_wh.id = id; atomic_store(&g_wh_t0, g_dt_down[id] ? g_dt_down[id] : now);
+    if (g_wh.id != id) { c3_wheel_reset(); g_wh.id = id; atomic_store(&g_wh_t0, g_dt_down[id] ? g_dt_down[id] : now); if (!up) c3_wheel_buzz();   // (c3vibra1) at the touch, as every key; no more at the release of a quick tap
         if (!up && c3_wheel_holdopen()) { pthread_t t; if (!pthread_create(&t, NULL, c3_wheel_holdbuzz, (void *)(intptr_t)atomic_load(&g_wh_t0))) pthread_detach(t); } }   // (c3wheeldrag1: no hold, no buzz for it)
     float dx = x - g_ptr_origin[id][0], dy = y - g_ptr_origin[id][1], dead = c3_wheel_dead() * H;
     if (!g_wh.moved && hypotf(dx, dy) >= dead) { g_wh.moved = 1; atomic_store(&g_wh_moved, 1); }
@@ -2363,7 +2405,7 @@ static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel
     int s = g_wh.sel, last = g_wh.last; c3_wheel_reset();
     if (cancel || dm_c3_ctx_mask() != ~0u) return;
     if (open) { if (s >= 0 && s < ni) c3_wheel_do(items[s]); }   // (the control at that place, patch-c3wsel1; s < 0, the middle: nothing)
-    else { c3_wheel_buzz(); if (last >= 0 && whl_has(0, last)) c3_wheel_do(last); }   // a quick tap: the last one again (if still in the wheel); (c3giro1) it buzzes even with none yet
+    else if (last >= 0 && whl_has(0, last)) c3_wheel_do(last);   // a quick tap: the last one again (if still in the wheel)
 }
 // patch-c3hub1 (NxBridge, Crysis 3): the gear's row (overlay_layout.h ov_c3_hub_*). g_hub_open: the row is up (since g_hub_t0); g_hub_id, g_hub_item: the finger on one
 // of its icons and which. gfx_vk_present.c reads it (dm_c3_hub)
@@ -2430,7 +2472,16 @@ static uint64_t c3_grab_hit(float x, float y, float W, float H) {   // (c3swipe6
     if (gs && ov_c3_pop_box(OV_CTLS, W, H, 1, u) && hypotf(x - u[0], y - u[1]) < u[2] * 1.45f * 1.35f) return gs == 2 ? DM_BTN_Y : DM_BTN_RS;
     return 0;
 }
+static _Atomic int64_t g_c3_tch_t; static _Atomic int g_c3_tch_n;   // (c3scena1) the last touch, the fingers down
+int dm_c3_scene(void) __attribute__((weak));   // loader.c
+// (c3scena1) the user: in a scene only the Y key (it skips it) stays; a touch brings the whole pad back, 3 s without one hides it again. Only what is drawn changes: every key answers
+// as before, and in play a finger is always on the screen, so a scene seen where there is none does no harm. DM_C3_SCENE_HIDE=0: never
+int dm_c3_scene_hide(void) {
+    static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_SCENE_HIDE"); en = !(e && !atoi(e)); }
+    int s = en && dm_c3_scene && dm_c3_scene(); return s && atomic_load(&g_c3_tch_n) <= 0 && mono_ns() - atomic_load(&g_c3_tch_t) > 3000000000LL;
+}
 static void touch_event(const struct dm_front_input *in) {
+    atomic_store(&g_c3_tch_t, mono_ns()); atomic_store(&g_c3_tch_n, in->action == AMOTION_EVENT_ACTION_UP || in->action == AMOTION_EVENT_ACTION_CANCEL ? 0 : 1);
     ANativeWindow *w = phone_window(); float W = w ? (float)ANativeWindow_getWidth(w) : 1, H = w ? (float)ANativeWindow_getHeight(w) : 1;
     if (atomic_load(&g_tx_on)) { tx_touch(in, W, H); return; }   // the text entry's keys
     if (atomic_load(&g_menu)) { if (atomic_load(&g_edit)) ed_touch(in, W, H); else if (atomic_load(&g_sp_on)) sp_touch(in, W, H); else menu_touch(in, W, H); return; }
@@ -2570,7 +2621,7 @@ static void touch_event(const struct dm_front_input *in) {
             int32_t sx = (int32_t)(dx * DM_STICK_MAX), sy = (int32_t)(-dy * DM_STICK_MAX);
             if (k->kind == OV_STICK_L) { lx = sx; ly = sy; } else { rx = sx; ry = sy; }
             if (k->kind == OV_STICK_L) {   // sprint: the finger's raw travel forward, in stick radii (the stick's own output saturates earlier)
-                static float run_at = 0; if (run_at <= 0) { const char *e = getenv("DM_RUN_AT"); run_at = e && atof(e) > 0 ? (float)atof(e) : 1.0f; }
+                float run_at = (float)dm_c3_run_pct() / 100.0f;   // (c3corsa1) the Run distance slider, live
                 float fw = -(y - oy) / b[2]; if (fw > run_at) g_run = 1; else if (fw < run_at * 0.85f) g_run = 0; if (dm_c3_car_pad()) g_run = 0; /* (c3auto) in a vehicle L3 is the boost, a key of its own */ if (g_run) btn |= DM_BTN_LS; }
         }
     }
@@ -2618,7 +2669,7 @@ static void touch_event(const struct dm_front_input *in) {
     }
     btn |= pop;
     uint64_t previous = atomic_exchange(&g_touch_btn, btn);
-    uint64_t down = btn & ~previous, up = previous & ~btn; int64_t now = mono_ns();
+    uint64_t down = btn & ~previous, up = previous & ~btn; int64_t now = mono_ns(); if (down) c3_det_keys(down);
     c3_tapmin(down, up, now);   // (c3tapmin1) before the game gets the key let go
     { static uint64_t prev_shown; uint64_t sd = shown & ~prev_shown, su = prev_shown & ~shown; prev_shown = shown;
       for (int b = 0; b < 16; b++) { if (sd >> b & 1) atomic_store(&g_press_t[b], now); else if (su >> b & 1) atomic_store(&g_press_t[b], 0); } }

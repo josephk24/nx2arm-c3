@@ -8,7 +8,7 @@ import c3_buttons_recolor as R
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 S, N = 6, 184   # drawn S times larger; the key's own cell is 184 pixels
-AMBER, RED, WHITE = (255, 210, 40), (240, 70, 60), (255, 255, 255)
+BLACK, RIM, RED, WHITE = (14, 16, 18), (222, 228, 230), (240, 70, 60), (255, 255, 255)   # (c3nero1) the launcher black with a thin light line round it (it was amber)
 
 
 def launcher(c):
@@ -28,6 +28,7 @@ def charge(c):
 
 def icon(a, b, size=128, zoom=1.12):
     over, base = launcher(a), charge(b)
+    if a == BLACK: m0 = over.getchannel('A').filter(ImageFilter.MaxFilter(2 * round(2.6 * S) + 1)); rim = Image.new('RGBA', over.size, RIM + (255,)); rim.putalpha(m0); rim.alpha_composite(over); over = rim
     gap = over.getchannel('A').filter(ImageFilter.GaussianBlur(2.4 * S)).point(lambda v: 0 if v > 28 else 255).filter(ImageFilter.GaussianBlur(S / 2))
     base.putalpha(ImageChops.multiply(base.getchannel('A'), gap)); base.alpha_composite(over)
     o = Image.new('RGBA', base.size); o.putalpha(base.getchannel('A').filter(ImageFilter.GaussianBlur(4 * S)).point(lambda v: int(v * 0.9))); o.alpha_composite(base)
@@ -38,7 +39,7 @@ def icon(a, b, size=128, zoom=1.12):
 if __name__ == '__main__':
     p = sys.argv[1]; head, lit = R.load(p); assert len(head['ops']) == 1 and head['ops'][0][0] != 'c', 'not one literal'
     sheet = Image.new('RGBA', (560, 280), (58, 72, 74, 255))
-    for n, (cid, im) in enumerate(((130, icon(AMBER, RED)), (41054, icon(WHITE, WHITE)))):
+    for n, (cid, im) in enumerate(((130, icon(BLACK, RED)), (41054, icon(WHITE, WHITE)))):
         s, e, _, w, h, _ = next(t for t in R.bitmaps(lit) if t[2] == cid); assert (w, h) == im.size
         q = bytearray(); t = im.tobytes()
         for k in range(0, len(t), 4): r, g, b, a = t[k:k + 4]; q += bytes((a, r * a // 255, g * a // 255, b * a // 255))

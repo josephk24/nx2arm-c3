@@ -21,7 +21,7 @@ int dm_ui_it(void);   // nx2arm-c3: Italian, the player's choice (the Game tab's
 // nx2arm-c3: the Italian of the overlay's English texts, one table (the English stays the key; a text with no row stays English)
 static inline const char *tr_it(const char *en) {
     static const char *const T[][2] = {
-        {"Show gamepad", "Mostra gamepad"}, {"Opacity", "Opacit\xc3\xa0 gamepad"}, {"Edit layout", "Modifica layout"}, {"Rumble", "Vibrazione"},
+        {"Show gamepad", "Mostra gamepad"}, {"Opacity", "Opacit\xc3\xa0 gamepad"}, {"Edit layout", "Modifica layout"}, {"Run distance", "Distanza corsa"}, {"Rumble", "Vibrazione"},
         {"Show FPS", "Mostra FPS, watt, temp. batteria"}, {"Super resolution", "Super risoluzione"}, {"Fill screen", "Riempi schermo"}, {"Sharpness", "Nitidezza"},
         {"Mode", "Modalit\xc3\xa0"}, {"Export save", "Esporta salvataggio"}, {"Import save", "Importa salvataggio"}, {"Face buttons", "Tasti del controller"},
         {"Frame generation", "Generazione fotogrammi"}, {"Target FPS", "FPS obiettivo"}, {"Audio output", "Uscita audio"}, {"Stick area", "Area degli stick"},
@@ -280,7 +280,7 @@ static inline int fpso_scale(int base, int size) { return size == FPSO_SMALL ? (
 // (x, y, width, height: the window's for touches, the raster's for drawing), so the touches and the drawing agree ----
 enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_STRETCH, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_PAD, OVM_AUDIO,
        OVM_PIN, OVM_OC, OVM_FRAMEGEN, OVM_FG_TARGET, OVM_FG_IMPORT, OVM_MOTION,
-       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_DYN, OVM_LANG, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, OVM_C3_USE, OVM_C3_HAND, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_T_ASYNC, OVM_T_ORDER, OVM_T_NAN, OVM_T_QVP, OVM_HAPT, OVM_C3_ACT, OVM_C3_HSTYLE, OVM_C3_TABST, OVM_C3_AMMO, OVM_C3_CTL, OVM_C3_CLOAKST, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_HUDO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA, OVM_C3_HINTS, OVM_C3_SKP, OVM_RESUME, OVM_EXIT, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
+       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_DYN, OVM_LANG, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, OVM_C3_USE, OVM_C3_HAND, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_T_ASYNC, OVM_T_ORDER, OVM_T_NAN, OVM_T_QVP, OVM_HAPT, OVM_C3_ACT, OVM_C3_HSTYLE, OVM_C3_TABST, OVM_C3_AMMO, OVM_C3_CTL, OVM_C3_CLOAKST, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_HUDO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA, OVM_C3_HINTS, OVM_C3_SKP, OVM_C3_RUN, OVM_RESUME, OVM_EXIT, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
             // OVM_EXIT: the bottom row's Exit game half — the row keeps OVM_RESUME as its item, the draw and menu_touch split it at one midline
             // OVM_PIN: the frame-rate pin, one value on with each press (follow, 60, 40, 30 — DM_FPS_PIN, live: the governor re-reads it every 30 frames);
             // OVM_OC: the GPU's turbo clock, on or off (DM_GPU_TURBO, live); neither has a bit of its own in dm_menu_state — a press bumps the change toggle (bit 30), as the stick area's row does
@@ -322,7 +322,7 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 // nx2arm-c3: four tabs. Gioco: what a player touches while playing (the gamepad, the counter, the gyroscope, rumble, saves, audio);
 // Grafica: the picture and the frame rate; Crysis: the game's own switches (patch-c3 series, next step); Prove: the technical rows
 // (the approved mock-up, crysis2/layout/menu_*.png: only these rows; the rest of nx2Arm's rows are gone from the menu, their settings stay as they are)
-static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1, -1},   // (c3ctlauto1) no Physical controller row: it works by itself
+static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_C3_RUN, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1},   // (c3ctlauto1) no Physical controller row: it works by itself
                                                            // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
                                                          {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1},
                                                          {OVM_C3_USE, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA, -1},
@@ -383,6 +383,8 @@ static inline int ov_menu_item(int tab, int row) {
 #define OV_MENU_PAD 0.03f
 #define OV_C3_VAL_W 0.30f   // (c3menu7) Crysis 3's menu: the share of a row its value takes, at the right (the arrows at its ends)
 int dm_ov_choices(int item);   // gfx_vk_present.c: how many values a row steps through, 0 for the others
+#define OV_C3_RUN_MIN 100    // (c3corsa1) how far forward the finger goes before the run starts, percent of the stick's radius (the Run distance slider, settings.txt c3run=)
+#define OV_C3_RUN_MAX 300   // (c3corsa2) the user: a scale, 1 / 1.5 / 2 / 2.5 / 3
 #define OV_OPACITY_MIN 20    // the gamepad's opacity, percent (the Opacity slider, settings.txt opacity=)
 #define OV_OPACITY_MAX 80
 // what the menu shows (-1 = closed): bit 0 the gamepad is on, bit 1 rumble is on, bit 2 docked, bit 3 the frame rate shown, bits 4..7 the highlighted row + 1
@@ -673,7 +675,7 @@ static inline void ov_c3_hub_item(const ov_ctl *m, float W, float H, int i, int 
         o[0] = b[0] + (i == 0 ? -step : step); o[1] = b[1]; o[2] = 0.9f * half; return; }
     if (ov_c3_hub_in_tab() && n > 0) {   // (c3tabrow1) n icons side by side inside the CRYSIS 3 tab, nothing drops below it
         float r[4]; ov_c3_tab_rect_open(W, H, r); float cw = r[2] / (float)n;
-        o[0] = r[0] + cw * ((float)i + 0.5f); o[1] = r[1] + r[3] * 0.42f; o[2] = fminf(r[3] * 0.55f, cw * 0.55f); return; }
+        o[0] = r[0] + cw * ((float)i + 0.5f); o[1] = r[1] + r[3] * 0.40f; o[2] = fminf(r[3] * 0.62f, cw * 0.55f); return; }   // (c3menutasti1) a key and its name under it
     float b[4], y0 = 0, h = H, bh; ov_box(m, W, H, b); if (ov_band(W, H, &y0, &bh)) h = bh;
     // nx2arm-c3: a half-moon round the gear, which stays in the middle: the icons on an arc under it (over it when the gear is low), 120 degrees for three
     float D = 0.13f * h, half = fmaxf(b[2], b[3]), R = 1.25f * half + 0.95f * D, down = b[1] < y0 + h / 2 ? 1.f : -1.f;

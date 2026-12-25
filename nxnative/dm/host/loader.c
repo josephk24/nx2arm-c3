@@ -803,6 +803,9 @@ static volatile int64_t g_c3h_press[24];   // (c3lamp1) forward: the press time 
 static volatile uint8_t g_c3h_hold[24]; static volatile uint32_t g_c3h_take;
 // (patch-c3use3) g_c3h_lasty: the prompt widget's last button request (UpdateActionButton) was Y for use / pickup;
 // g_c3v_on / g_c3v_t: the interaction prompt shown or not, as CHUD_Interactive::Update decides it each frame (-1: never seen), and when
+int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon);   // (below) 1: known, the weapon's id in *weapon
+static volatile int64_t g_c3h_stopt, g_c3h_spect;   // (c3mitra1) when the game last asked for Y to let a mounted gun go (0: Y's last request was another), and for R3
+static volatile int g_c3v_gun; static volatile int64_t g_c3v_gunt;   // (c3mitra2) the message on screen is a heavy gun's: 1 tear it off or let it go (mounted), 2 let it go; since when
 static volatile int g_c3h_lasty, g_c3v_on = -1; static volatile int64_t g_c3v_t;
 static volatile int g_c3v_visor;   // (c3lamp6) moved up: the visor hint is on screen
 static volatile int g_c3v_notuse;   // (patch-c3use11, c3_vis_obs) the prompt on screen is a hint naming another action: no USA / PRENDI pop-up
@@ -1126,7 +1129,7 @@ static int c3_icon_for(const char *act, const char *key) {
     if (!strcmp(act, "menu_open_customizeperks")) return 41;   // (patch-c3skin3) − = the suit's menu (personalizza armatura): the − button's icon
     { int g = c3_wm_grp_of(act); if (g) { static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_ICONS"); if (en) return 48 + g; } }   // (patch-c3wm2) the weapon menu's groups: their colour (49 scope 50 barrel 51 bottom 52 ammo), the same for every weapon (the menu asks for its icons before PushData names the weapon: wm1's drawings were one weapon late)
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
-    if (!strcmp(act, "use")) return 46;          // the USA pop-up's hand
+    if (!strcmp(act, "use") && g_c3v_gun != 1) return 46;          // the USA pop-up's hand; (c3mitra2) not the mounted gun's "let it go": Y's own picture, the key to press
     if (!strcmp(act, "special")) { int dm_c3_bow_drawn(void); if (g_c3v_bowmsg || dm_c3_bow_drawn()) return 39; }   // (c3giro3) R3 with the bow drawn (let it go): our R3 key's icon, as the key that lights
     if ((g_c3v_melee || !c3_silent_pop()) && !strcmp(act, "special")) return 39;   // (c3mischia1); (c3silenzio2) no hand: the melee key's own picture
     if (dm_c3_sw && dm_c3_sw(9) && (strstr(act, "ickup") || !strcmp(act, "special"))) return 46;   // (c3giro2) one hand for every action: R3 "special" (kick, silent kill) too   /* nx2arm-c3: "special" (R3: kick / grab / silent kill) keeps its own button icon, the hand did not match the R3 button that pulses */
@@ -1198,9 +1201,11 @@ static void c3_hint_obs(const uint64_t *regs) {
     if (b < 0) return;
     g_c3h_hold[b] = act && (fl & 4) && !(fl & 3);
     if (act && (!strcmp(act, "use") || strstr(act, "ickup") || !strcmp(act, "visor_hacking") || !strncmp(act, "minigame_", 9))) __atomic_or_fetch(&g_c3h_take, 1u << b, __ATOMIC_RELAXED);   // (c3pop2: + VIOLA, its pop-up instead of Y's light) else __atomic_and_fetch(&g_c3h_take, ~(1u << b), __ATOMIC_RELAXED);
+    if (act && !strcmp(act, "skip_cutscene")) { static int ns; if (ns++ < 60) LOG("[c3skip] the game's message: hold Y to skip (%d ms after the last press of Y)", (int)((now - g_c3h_press[3]) / 1000000)); }   // (c3skiplog1) only a line in the log
     if (!(g_c3h_take >> b & 1) && now - g_c3h_press[b] < 2000000000LL) { g_c3h_re[b] = now; static int nl4; if (nl4++ < 200) LOG("[c3lamp] ask IGNORED (bit %d) %s: %d ms after its press", b, act ? act : "?", (int)((now - g_c3h_press[b]) / 1000000)); return; }
     { static int nl5; if (nl5++ < 200) LOG("[c3lamp] ask ACCEPTED (bit %d) %s: blinks", b, act ? act : "?"); }   // (c3lamp1) the user: after the press the game asks again for a second or two while its prompt goes away: that is not a new request, the key stays quiet
     burst |= 1u << b; g_c3h_t[b] = now;
+    if (b == 3) g_c3h_stopt = act && !strcmp(act, "stopusing") ? now : 0; else if (b == 5) g_c3h_spect = now;   // (c3mitra1)
     if (__builtin_popcount(burst) >= 3) for (int i = 0; i < 16; i++) if (burst >> i & 1) g_c3h_t[i] = 0;
 }
 // a button just pressed on the touch gamepad stops blinking: it lights again only if the game asks for it again after the press (patch-c3hint3)
@@ -1210,12 +1215,14 @@ static volatile int64_t g_c3h_press[24];
 uint32_t dm_c3_hint_pressed(uint32_t bits) {
     static int win = -1; if (win < 0) { const char *e = getenv("DM_C3_HOLD_WIN_MS"); win = e && atoi(e) >= 0 ? atoi(e) : 8000; }
     int64_t now = now_ns(); uint32_t hold = 0;
+    int skl = 0; if (bits >> 3 & 1) { int cl, sz, rs, wp = 0; skl = g_c3x_ctx == C3X_FILM || !dm_c3_ammo(&cl, &sz, &rs, &wp) || !wp; }   // (c3skiplog1) Y in a film or a scene
     for (int i = 0; i < 19; i++) if (bits >> i & 1) {
         int64_t t = g_c3h_t[i]; if (t && g_c3h_hold[i] && now - t < (int64_t)win * 1000000) hold |= 1u << i;
         if (i == 5) g_c3g_last = 0;   // (patch-c3use7) R3 pressed: AFFERRA no longer lingers
         { static int nl6; if (nl6++ < 200) LOG("[c3lamp] PRESS bit %d (was %s)", i, t ? "asked/blinking" : "not asked"); }
         if (t && !(g_c3h_take >> i & 1) && g_c3v_on == 1 && g_c3v_notuse) g_c3h_re[i] = t;   // (c3lampre1)
         g_c3h_t[i] = 0; g_c3h_press[i] = now; }
+    if (skl) { static int ny; if (ny++ < 100) LOG("[c3skip] Y pressed in a scene or a film: %s", hold >> 3 & 1 ? "held for the player" : "as long as the finger"); }
     return hold;
 }
 uint32_t dm_c3_hint_take(void) { return g_c3h_take; }
@@ -1257,6 +1264,18 @@ int dm_c3_use_state(void) {
 // "raccogli" prompt shows; touching it with no prompt does nothing (it never reloads: only the pop-up's hit area, with a prompt, sends Y). DM_C3_FIXEDUSE=0: the pop-up as before
 int dm_c3_use_fixed(void) { if (dm_c3_sw) return dm_c3_sw(6); static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_FIXEDUSE"); v = !(e && !strcmp(e, "0")); } return v; }   // (nx2arm-c3: the Crysis tab's Use button row, live; bit 6 = C3SW_USEFIX)
 // (patch-c3use6) the second pop-up, AFFERRA (R3 "special"), by ZR: only with the prompt's own state (no timer); DM_C3_GRAB_DX / DY Y-radii from ZR's centre
+// (c3mitra2) the user: with a heavy gun in hands the key that lets it go (Y) blinks softly all the time. The gun: the weapon that came to hand as its message showed (the pickup and the message
+// are 30 ms apart, log 957-979 s), with no Y pressed since; over as soon as another weapon is in hand
+int dm_c3_heavy(void);   // 0 no; 1 in hands; 2 mounted, its message on screen
+int dm_c3_heavy(void) {
+    static int was, gun; static int64_t cht, seen; int cl, sz, rs, wp = 0; int64_t now = now_ns(); int dm_c3_ammo(int *, int *, int *, int *);
+    if (!dm_c3_ammo(&cl, &sz, &rs, &wp)) wp = 0;
+    if (wp != was) { was = wp; cht = now; if (gun && wp != gun) { gun = 0; LOG("[c3mitra] the heavy gun is gone"); } }
+    int64_t t0 = g_c3v_gunt;
+    if (g_c3v_gun && t0 != seen && wp && cht > t0 - 1500000000LL && cht < t0 + 1500000000LL && g_c3h_press[3] < t0) { void dm_c3_ammo_name(char *, int); char nm[48]; dm_c3_ammo_name(nm, sizeof nm); seen = t0; gun = wp; LOG("[c3mitra] a heavy gun in hand (weapon %d, %s, message %d)", wp, nm, g_c3v_gun); }
+    if (g_c3v_gun == 1 && now - g_c3v_t < 500000000) return 2;   // mounted, its message on screen: only R3 blinks
+    return gun && wp == gun && g_c3x_ctx == C3X_GAME;
+}
 static int c3_silent_asked(void) {   // R3 "special" with a target asked for (a silent kill, a kick), not the drawn bow's, not the melee lesson
     uint32_t dm_c3_touch_btn(void); int64_t now = now_ns(), t = g_c3h_t[5];
     /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (!g_c3v_melee && !g_c3v_bowmsg && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
@@ -1323,6 +1342,9 @@ uint32_t dm_c3_hint_mask(void) {
         // that count there. All but +: it is in the gear, and the title screen's "press +" puts it there through this mask (c3_hub_items)
     if (g_c3v_on >= 0 && now - g_c3v_t > 500000000)   // (c3lamp8) the game's HUD stopped (a pause, a level loaded again): what it asked before that is not on screen, so its keys do not light on the menus'
         for (int i = 0; i < 19; i++) if (g_c3h_t[i] <= g_c3v_t) m &= ~(1u << i);   // pad (R beside the loading screen's Y, up to 30 s). Kept, not cleared: back from a pause the message is there again
+    // (c3mitra1) the user: at a mounted machine gun two keys blinked together, R3 (tear it off) and Y (let it go): R3 alone. Y asked by itself blinks as before
+    if (g_c3h_stopt && g_c3h_spect > g_c3h_stopt - 3000000000LL) m &= ~(1u << 3);
+    if (dm_c3_heavy()) m &= ~(1u << 3);   // (c3mitra2) its soft blink instead (gfx_vk_present.c)
     m &= ~g_c3h_take;   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
     { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1) m &= ~(1u << 5); }   // (c3giro3: the bow's R3: no pop-up, our R3 key itself lights)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
     return m;
@@ -1352,7 +1374,7 @@ int dm_c3_visor_on(void);
 int dm_c3_visor_on(void) { return g_c3v_on > 0 && g_c3v_visor; }
 static void c3_vis_obs(const uint64_t *regs) {
     int on = (int)(regs[20] & 1), was = g_c3v_on; g_c3v_t = now_ns(); g_c3v_on = on;
-    if (!on) g_c3v_visor = 0;
+    if (!on) { g_c3v_visor = 0; g_c3v_gun = 0; }
     if (!on && was != 0) { for (int i = 0; i < 24; i++) g_c3h_t[i] = g_c3h_re[i] = 0; { static int nl7; if (nl7++ < 200) LOG("[c3lamp] message gone: the blinking stops"); } }   // (c3lamp3) the written hint is gone: every key stops
     { int nu = 0; uint64_t e0 = regs[25];
       if (on && e0 >= 0x10000) { const char *a = (const char *)e0 + 0x4d8; int i = 0;
@@ -1366,6 +1388,7 @@ static void c3_vis_obs(const uint64_t *regs) {
         if (h != was_h) { was_h = h; for (int i = 0; i < 24; i++) g_c3h_re[i] = 0; } }   // (c3lampre1) another message
       int ml = 0, bm = 0; if (on && e0 >= 0x10000) { const char *lb = (const char *)e0 + 0x438; char b[64]; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { b[k] = lb[k]; k++; } b[k] = 0;
           ml = b[0] == '@' && !strcmp((const char *)e0 + 0x4d8, "special") && !strncmp((const char *)e0 + 0x490, "None", 5) && !strstr(b, "tealth") && !strstr(b, "BowCharge");
+          { int gk = b[0] == '@' && strstr(b, "ripoff") && !strcmp((const char *)e0 + 0x4d8, "special") ? 1 : !strcmp((const char *)e0 + 0x4d8, "stopusing") ? 2 : 0; if (gk != g_c3v_gun) { g_c3v_gun = gk; if (gk) g_c3v_gunt = now_ns(); } }   // (c3mitra2)
           bm = b[0] == '@' && strstr(b, "BowCharge") != NULL;   // (c3arcomano1) told only by the fire key held, the hand came for a moment when it was let go with the hint still there
           static int nm; if (ml && !g_c3v_melee && nm < 40) { nm++; LOG("[c3hint] melee lesson '%s': the R3 key, no hand", b); } }
       g_c3v_melee = ml; g_c3v_bowmsg = bm; }
@@ -1440,6 +1463,7 @@ int dm_c3_det_now(void);
 int dm_c3_det_now(void) { return (g_c3_c4 && (int64_t)now_ns() - atomic_load(&g_c3_am_t) < 2000000000ll) || (g_c3_item >= 0 && c3_det_id(g_c3_item)); }
 // (patch-c3ammo1, diagnostic) main+0x19e9100: CHUD_Ammo's update (x0 = this). It caches what it shows in the object: shorts at +0x14c +0x14e +0x150 +0x152 (the clip and ammo counts?),
 // the weapon's entity id at +0x138, the fire mode at +0x148, flags at +0x156 / +0x15c / +0x15d / +0x163 / +0x164. Logged as [c3ammo] each time one of them changes (DM_C3_AMMOLOG=0 off).
+static _Atomic int g_c3_scn_had;   // (c3scena1) a weapon was in hand since this HUD was built
 static _Atomic int g_c3_am[4]; static _Atomic int64_t g_c3_am_t;   // (patch-c3ammo2) clip, clip size, reserve (arrows for the bow), weapon id; when last seen
 int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon) {   // 1 when the HUD's ammo element updated in the last 2 s
     if ((int64_t)now_ns() - atomic_load(&g_c3_am_t) > 2000000000ll) return 0;
@@ -1465,7 +1489,7 @@ static void c3_ammo_obs(const uint64_t *regs) {
     static int on = -1, n; static int64_t last[16]; if (on < 0) { const char *d = getenv("DM_C3_AMMOLOG"); on = d && atoi(d) > 0; }
     uint64_t t = regs[0]; if (t < 0x10000 || (t & 7)) return;
     const uint8_t *o = (const uint8_t *)t;
-    { static _Atomic int init; (void)init; atomic_store(&g_c3_am[0], *(const int16_t *)(o + 0x14e)); atomic_store(&g_c3_am[1], *(const int16_t *)(o + 0x14c)); atomic_store(&g_c3_am[2], *(const int16_t *)(o + 0x152)); atomic_store(&g_c3_am[3], (int)*(const uint32_t *)(o + 0x138)); atomic_store(&g_c3_am_t, (int64_t)now_ns()); }
+    { static _Atomic int init; (void)init; atomic_store(&g_c3_am[0], *(const int16_t *)(o + 0x14e)); atomic_store(&g_c3_am[1], *(const int16_t *)(o + 0x14c)); atomic_store(&g_c3_am[2], *(const int16_t *)(o + 0x152)); atomic_store(&g_c3_am[3], (int)*(const uint32_t *)(o + 0x138)); atomic_store(&g_c3_am_t, (int64_t)now_ns()); if (atomic_load(&g_c3_am[3])) atomic_store(&g_c3_scn_had, 1); }
     { void dm_c3_aim_drop(void) __attribute__((weak)); static int pw = -1; int w = (int)*(const uint32_t *)(o + 0x138); if (pw >= 0 && w != pw && dm_c3_aim_drop) dm_c3_aim_drop(); pw = w; }   // (c3aim1)
     { uint64_t len = *(const uint64_t *)(o + 0x50), cap = *(const uint64_t *)(o + 0x58);   // inline text only (a longer one lives on the heap: left alone)
       if (len > 0 && len < 0x30 && cap == 0x3f) { int w = atomic_load(&g_c3_am_ni) ^ 1; int j = 0; for (; j < (int)len && o[0x68 + j] >= 0x20 && o[0x68 + j] < 0x7f; j++) g_c3_am_nm[w][j] = (char)o[0x68 + j]; g_c3_am_nm[w][j] = 0; atomic_store(&g_c3_am_ni, w); } }
@@ -1479,6 +1503,22 @@ static void c3_ammo_obs(const uint64_t *regs) {
     if (!ch) return; for (int i = 0; i < 12; i++) last[i] = v[i];
     char nm[41]; { int j = 0; for (; j < 40 && o[0x68 + j] >= 0x20 && o[0x68 + j] < 0x7f; j++) nm[j] = (char)o[0x68 + j]; nm[j] = 0; }   // the text kept inline in the object: "<ammo>_<mode>"
     if (n++ < 3000) LOG("[c3ammo] name '%s' this %#llx a14c %d a14e %d a150 %d a152 %d flags156 %#x weapon %#x mode148 %d b15c %d b15d %d b163 %d b164 %d", nm, (unsigned long long)t, (int)v[0], (int)v[1], (int)v[2], (int)v[3], (unsigned)v[4], (unsigned)v[5], (int)v[6], (int)v[7], (int)v[8], (int)v[9], (int)v[10]);
+}
+// (c3scena1) a scene in the game's engine: the HUD keeps running, but the weapon is taken from the player's hands (the ammo element's weapon id is 0) from its first frame to its
+// last (log 110719: 1799.3 .. 1850.8 s, 1894.0 .. 1899.5 s). The visor and the weapon menu do that too: not them.
+// (c3scena3) a level that opens with a scene (log 213826: level 6 from Replay mission): no weapon was in hand yet since it was loaded. The HUD runs and its ammo element has no weapon, or does
+// not run at all: a scene too, but later, and not while the game has a hint on the screen (the player may be without a weapon there) other than the one to skip
+int dm_c3_scene(void) {
+    static int64_t t0; static int was; int64_t now = (int64_t)now_ns();
+    if (g_c3x_ctx == C3X_FILM && g_c3x_fkind == 1) { atomic_store(&g_c3_scn_had, 0); atomic_store(&g_c3_am_t, 0); }   // a loading screen: what the level before had in hand is over
+    int first = !atomic_load(&g_c3_scn_had);
+    int in = !first && !atomic_load(&g_c3_am[3]) && now - atomic_load(&g_c3_am_t) < 2000000000ll && g_c3x_ctx == C3X_GAME && !g_c3x_car && !dm_c3_visor_on();
+    if (first) in = g_c3v_on >= 0 && now - g_c3v_t < 300000000 && g_c3x_ctx == C3X_GAME && !g_c3x_car && !dm_c3_visor_on()
+                    && (g_c3v_on != 1 || (g_c3x_skipcut_t && now - g_c3x_skipcut_t < 10000000000ll));
+    if (!in) t0 = 0; else if (!t0) t0 = now;
+    int on = in && now - t0 > (first ? 1500000000ll : 700000000ll);
+    if (on != was) { was = on; static int n; if (n++ < 200) LOG("[c3scene] %s", on ? first ? "no weapon since the level was loaded: its opening scene?" : "no weapon in hand: a scene?" : "the weapon is back, or a menu: over"); }
+    return on;
 }
 static void c3_aev_obs(const uint64_t *regs) {
     { uint64_t e = regs[1]; if (e >= 0x10000 && !(e & 3) && *(const int *)e == 76) { int it = *(const int *)(e + 4), b = it == 0;
@@ -1514,10 +1554,11 @@ static void c3_aev_obs(const uint64_t *regs) {
 // picks entry n of the table below instead (the log lists them). dm_c3_energy: 0..100, -1 not known yet
 typedef struct { uint64_t el; int ix, v, down; uint64_t seq; } c3_meter_t;   // (c3en3) seq: the last time the game set this meter
 static c3_meter_t g_c3_m[16]; static int g_c3_mn, g_c3_en_pick = -2;
+static _Atomic int g_c3_det_put;   // (c3det3, dm_c3_det_step) a charge thrown and not fired yet
 static void c3_en_obs(const uint64_t *regs) {
     int v = (int)(uint32_t)regs[8], ix = (int)(uint32_t)regs[1]; uint64_t el = regs[0]; int k = -1;
     for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].el == el && g_c3_m[i].ix == ix) { k = i; break; }
-    if (k < 0) {   // (c3en4) a level loaded again builds a new HUD: its meter with the same index is the energy at once. It waited for three falls with the cloak on, and until then the old
+    if (k < 0) { atomic_store(&g_c3_det_put, 0); atomic_store(&g_c3_scn_had, 0);   // (c3en4) a level loaded again builds a new HUD: its meter with the same index is the energy at once. It waited for three falls with the cloak on, and until then the old
         // element's frozen value stayed (a low one: the cloak's key blinked, the bar did not move). A full table: the meter set longest ago gives its place
         int down = 0; for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].ix == ix && g_c3_m[i].down >= 3) down = 3;
         if (g_c3_mn < 16) k = g_c3_mn++; else { k = 0; for (int i = 1; i < 16; i++) if (g_c3_m[i].seq < g_c3_m[k].seq) k = i; }
@@ -1527,11 +1568,26 @@ static void c3_en_obs(const uint64_t *regs) {
     static int dbg = -1; if (dbg < 0) { const char *d = getenv("DM_C3_HEV"); dbg = d && atoi(d); }
     static int n; if (dbg && n++ < 3000) LOG("[c3en] meter #%d = %d", k, v);
 }
+// (c3det3) the user: with the C4 in hand the fire key (throws a charge) and the aim key (fires them) blinked together. First the throw, then, with a charge out, the detonator; fired, the throw again.
+// front_android.c tells the presses (dm_c3_det_press); the charges out stay so when the C4 is put away, until a level is loaded
+static int64_t g_c3_det_in;   // since when the C4 is in hand, as dm_c3_det_step sees it
+int dm_c3_det_step(void) {   // 0: no C4 in hand; 1: throw; 2: fire the charges
+    if (dm_c3_det_now() != 1) { g_c3_det_in = 0; return 0; }
+    if (!g_c3_det_in) g_c3_det_in = (int64_t)now_ns();
+    return atomic_load(&g_c3_det_put) ? 2 : 1;
+}
+void dm_c3_det_press(int zr) {
+    if (dm_c3_det_now() != 1) return;
+    if (zr && (!g_c3_det_in || (int64_t)now_ns() - g_c3_det_in < 400000000ll)) return;   // (it is still being taken out)
+    atomic_store(&g_c3_det_put, zr ? 1 : 0); static int n; if (n++ < 100) LOG("[c3det] %s (counts %d / %d / %d)", zr ? "a charge thrown: the detonator next" : "the charges fired: the throw next", atomic_load(&g_c3_am[0]), atomic_load(&g_c3_am[1]), atomic_load(&g_c3_am[2]));
+}
 int dm_c3_energy(void) {
     if (g_c3_en_pick == -2) { const char *e = getenv("DM_C3_ENERGY"); g_c3_en_pick = e ? atoi(e) : -1; }
     int k = g_c3_en_pick;
-    if (k < 0) { int best = -1; for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].down >= 3 && (best < 0 || g_c3_m[i].seq > g_c3_m[best].seq)) best = i; k = best;   // (c3en3) of the meters that qualify, the one the game set last: a HUD rebuilt after a load or a death leaves the old element behind, and its frozen value kept the bar stuck
-        static int said = -1; if (k != said && k >= 0) { said = k; LOG("[c3en] the suit's energy: meter #%d (went down %d times with the cloak on)", k, g_c3_m[k].down); } }
+    if (k < 0) { int best = -1; for (int i = 0; i < g_c3_mn; i++) if (g_c3_m[i].ix == 0 && (best < 0 || g_c3_m[i].seq > g_c3_m[best].seq)) best = i; k = best;   // (c3en5) the user: the bar did not move with the armour or a jump. It waited for
+        // three falls with the cloak on: a session without the cloak never found it. In 92 of the logs' sessions the meter found was index 0; the 5 others flipped between 0 and 1 (the health falls with the cloak on too, when hit): index 0 it is, from the start
+           // (c3en3) of the meters that qualify, the one the game set last: a HUD rebuilt after a load or a death leaves the old element behind, and its frozen value kept the bar stuck
+        static int said = -1; if (k != said && k >= 0) { said = k; LOG("[c3en] the suit's energy: meter #%d (index 0, at %d)", k, g_c3_m[k].v); } }
     return k >= 0 && k < g_c3_mn ? g_c3_m[k].v : -1;
 }
 static void c3_hint_install(module_t *m) {

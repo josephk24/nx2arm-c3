@@ -78,6 +78,9 @@ object C3Rows {
         Triple("GAME", "GIOCO", listOf(
             C3Row("Edit layout", "Modifica disposizione", "Move and resize the touch keys, for the game and for the menus.", "Sposta e ridimensiona i tasti touch, del gioco e dei menu."),
             C3Row("Opacity", "Opacità", "How see-through the touch keys are.", "Quanto sono trasparenti i tasti touch."),
+            steps("Run distance", "Distanza corsa", "c3run", 200, listOf(100, 150, 200, 250, 300), listOf("1", "1.5", "2", "2.5", "3").map { it to it },
+                "How far forward you push the left stick before the run starts. Higher: the run starts later.",
+                "Quanto spingi in avanti la levetta sinistra prima che parta la corsa. Più alto: la corsa parte dopo."),
             flag("Show FPS, watts, battery temp.", "Mostra FPS, watt, temp. batteria", "fps", 0,
                 "A small counter in a corner of the screen.", "Un piccolo contatore in un angolo dello schermo."),
             flag("Motion aiming", "Mira col giroscopio", "motion", 1,
