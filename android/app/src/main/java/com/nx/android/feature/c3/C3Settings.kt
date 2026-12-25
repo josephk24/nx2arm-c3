@@ -156,9 +156,9 @@ object C3Rows {
                 listOf("70%" to "70%", "80%" to "80%", "90%" to "90%", "100%" to "100%"), { s -> (s.get("c3hudsz") ?: 0).coerceIn(0, 3) }, { s, v -> s.set("c3hudsz", v) }, mapHigh),
             steps("Original ammo", "Munizioni originali", "c3hudorig", 0, listOf(1, 0), YES_NO,
                 "Shows the game's own ammo box, at the bottom right.", "Mostra il riquadro munizioni del gioco, in basso a destra."),
-            steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "By the fire key" to "Vicino allo sparo"),
-                "Where you press for the silent kill: the melee key blinks, or a hand appears by the fire key.",
-                "Dove premi per l'uccisione silenziosa: lampeggia il tasto pugno, o compare una mano vicino allo sparo."),
+            steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "Hand" to "Mano"),
+                "Where you press for the silent kill: the melee key, which blinks, or the Use button's hand, pop-up or fixed as you set it there.",
+                "Dove premi per l'uccisione silenziosa: il tasto pugno, che lampeggia, o la mano del Tasto usa, a comparsa o fissa come l'hai scelta lì."),
         )),
     )
 }

@@ -128,7 +128,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 | Action cross | Groups some keys in one cross | No |
 | Cloak key | Its picture: the crossed eye or the classic one | Eye |
 | Minimap place, visor and size | Moves the minimap to the top (beta). There a tap on the map opens the visor, and you choose its size | Original |
-| Silent kill button | On the melee key, or a knife by the fire key | Melee key |
+| Silent kill button | On the melee key, or on the Use button's hand | Melee key |
 | Original ammo (*restart*) | Shows the game's own ammo box | No |
 
 ## Tips
