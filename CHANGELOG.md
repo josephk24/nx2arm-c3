@@ -8,6 +8,23 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v0.4.1-beta09 - 2026-12-25
+
+The bow: the fire key shows a bow with the arrow you are using, in its colour (green, cyan, red, violet), and grey when you have none left. The arrow's tip is beside the count too.
+New pictures: the fire key is a sight, the aim key is the sight alone with no frame, and the cloak's eye, change weapon, explosives and bullet are drawn again. The game's hints show the same ones.
+Jump / crouch with one key: the key is longer, half of it lights up, and its arrows spring out where you swipe.
+Run distance is a new row, in the game's menu and on the start page: how far you push the left stick before the run starts. It starts at 2, as before.
+Scenes: while you watch one, only the Y key stays on the screen. Touch the screen and every key comes back. If you stand still without a weapon at the start of a level, the keys hide too, until you touch.
+A key the game asks for beats in red and no longer grows. With the C4 it is the throw first, then the detonator.
+Heavy machine guns: on its mount only the key to tear it off blinks. While you carry one, Y blinks softly: it lets the gun go.
+The reload key no longer blinks when the clip is low: the count turns red as before.
+The top row behind the gear has new pictures, and names under them. With the bars at the top the gear is easier to reach.
+The suit's energy bar moves from the start: it waited until you had used the cloak.
+The pad editor: a key can be put in the action cross again, and Reset puts the cross back too.
+The touch areas of the visor, explosives, melee and cloak keys are as large as their pictures.
+If you put another key right above or under the one jump / crouch key, they may touch now: move one in Edit layout.
+No new PORT is needed: the first PLAY after the update takes longer. Your saves, your settings and the places of your keys stay as they are.
+
 ## v0.4.1-beta08 - 2026-12-24
 
 The gear of the start page has the settings again: the same tabs and rows as the menu in the game, each with a line that says what it does (Direct look has a longer one).

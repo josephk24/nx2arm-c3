@@ -85,6 +85,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 |---|---|---|
 | Edit layout | The pad editor | |
 | Opacity | How see-through the keys are | 80% |
+| Run distance | How far you push the left stick before the run starts: 1, 1.5, 2, 2.5 or 3 (higher: later) | 2 |
 | Show FPS, watts, battery temp. | A counter in a corner | Off |
 | Motion aiming | Aim by moving the phone (gyroscope). To turn it off use this row, not Crysis 3's own options: looking around with your finger uses the game's gyroscope too, and would stop working | On |
 | Rumble | The game's vibration | On |
