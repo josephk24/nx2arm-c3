@@ -117,7 +117,7 @@ android {
                 jniLibs.srcDir(jniLibsDir.asFile.absolutePath)
             }
             // nx2arm-c3 (c3shizuku1): the Shizuku channel (the APK export's second shell) is the tester build's alone; the public one has an empty stand-in
-            java.srcDir(if (project.hasProperty("withPatch")) "src/withPatch/java" else "src/noPatch/java")
+            kotlin.directories.add(if (project.hasProperty("withPatch")) "src/withPatch/java" else "src/noPatch/java")
         }
         if (project.hasProperty("withPatch")) getByName("release") { manifest.srcFile("src/withPatch/AndroidManifest.xml") }
     }
