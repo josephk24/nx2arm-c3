@@ -147,7 +147,24 @@ def font_assets() -> list:
     return [f'{n}={f}' for n, f in ui_font_assets().items()]
 
 
-def set_driver(data: Path, driver: Path = None) -> bool:
+def pack_driver(data: Path, driver: Path = None) -> Path:
+    """The driver the game runs on in the app, for the APK to carry; None: the device's own.
+
+    The app hands over the library its env.txt row names. An export used to leave the bare file name in that row (the
+    APK's place for it, not the app's): the next export then packed no driver at all, and on Qualcomm's own the menus
+    and the HUD of a game can be missing. A bare name, or no row (the app's default: the driver it ships), is looked
+    for among the drivers the app has installed (<files>/drivers/<name>/lib*.so). An empty row is the player's
+    choice of the device's own driver."""
+    if driver: return driver
+    env = data / 'env.txt'
+    rows = [l.split('=', 1)[1].strip() for l in (env.read_text(encoding='utf-8', errors='replace').splitlines() if env.is_file() else [])
+            if l.startswith('DM_VK_DRIVER=')]
+    if rows and (not rows[-1] or '/' in rows[-1]): return None
+    found = sorted((data.resolve().parent.parent / 'drivers').glob('*/' + (rows[-1] if rows else 'lib*.so')))
+    return next((f for f in found if 'turnip' in f.parent.name.lower()), found[0] if found else None)
+
+
+def set_driver(data: Path, driver: Path = None, full: bool = False) -> bool:
     """The data folder's env.txt says which driver the host loads (DM_VK_DRIVER): the one packed in the APK, or none
     at all (the device's own driver).
 
@@ -157,7 +174,7 @@ def set_driver(data: Path, driver: Path = None) -> bool:
     try:
         lines = env.read_text(encoding='utf-8', errors='replace').splitlines() if env.is_file() else []
         kept = [l for l in lines if not l.startswith('DM_VK_DRIVER=')]
-        if driver: kept.append(f'DM_VK_DRIVER={driver.name}')
+        if driver: kept.append(f'DM_VK_DRIVER={driver if full else driver.name}')
         env.write_text('\n'.join(kept) + '\n', encoding='utf-8')
         return True
     except OSError: return False
@@ -197,6 +214,7 @@ def export(data: Path, out: Path, key: Path, driver: Path = None, vercode_offset
     → {'apk', 'data', 'package', 'size', 'driver'}"""
     man = manifest(data)
     tid = title_id_of(man)
+    driver = pack_driver(data, driver)
     copied = with_profile(tid)   # the profile the tools look for is in the tree's dm/games while the build runs
     try:
         emit(f'{man.get("name") or tid}: building the host for a standalone APK')
@@ -210,7 +228,9 @@ def export(data: Path, out: Path, key: Path, driver: Path = None, vercode_offset
                             version_code=version_code(str(man.get('version') or '1.0'), vercode_offset),
                             label=str(man.get('name') or man.get('display') or ''), package=package,
                             version_name=version_name or '')
-        if not set_driver(data, driver):
+        # (c3esporta2) the row keeps the library's full path, as the app wrote it: the data folder stays the app's, and the exported host
+        # takes the library of the same name out of its APK when that path is not there (gfx_vk_core.c)
+        if driver and not set_driver(data, driver, full=True):
             emit(f'[RED] {data}/env.txt could not be written: the game runs on the device\'s own driver')
     finally:
         if copied: shutil.rmtree(copied, ignore_errors=True)   # the copy of the imported profile goes when the host is built

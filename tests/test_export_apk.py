@@ -88,6 +88,30 @@ class ExportDriverRowTest(unittest.TestCase):
             self.assertFalse(export_apk.set_driver(data, None))
 
 
+class ExportPackDriverTest(unittest.TestCase):
+    """(c3esporta2) the driver the APK carries, and the app's own env.txt left as the app needs it"""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); files = Path(self.tmp.name).resolve()
+        self.data = files / 'ports/Game-data'; self.data.mkdir(parents=True)
+        self.lib = files / 'drivers/Turnip_Gen8_V39/libvulkan_freedreno.so'; self.lib.parent.mkdir(parents=True); self.lib.write_bytes(b'so')
+
+    def tearDown(self): self.tmp.cleanup()
+
+    def found(self, env):
+        (self.data / 'env.txt').write_text(env, encoding='utf-8'); return export_apk.pack_driver(self.data)
+
+    def test_a_row_an_older_export_left_or_none_finds_the_apps_driver(self):
+        self.assertEqual(self.found('DM_VK_DRIVER=libvulkan_freedreno.so\n'), self.lib)
+        self.assertEqual(self.found('DM_LANG=en-US\n'), self.lib)
+
+    def test_the_devices_own_driver_stays_the_players_choice(self):
+        self.assertIsNone(self.found('DM_VK_DRIVER=\n'))
+
+    def test_the_full_path_stays_in_the_apps_row(self):
+        self.found('DM_LANG=en-US\n'); export_apk.set_driver(self.data, self.lib, full=True)
+        self.assertIn(f'DM_VK_DRIVER={self.lib}\n', (self.data / 'env.txt').read_text(encoding='utf-8'))
+
+
 class ExportSizeTest(unittest.TestCase):
     def test_the_apk_stays_within_the_limits_the_app_holds_it_to(self):
         # the limits the App tells the player about: 25 MB without a driver, 35 MB with one

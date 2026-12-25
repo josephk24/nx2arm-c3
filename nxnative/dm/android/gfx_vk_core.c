@@ -219,6 +219,7 @@ void vk_init(void) {
         // launcher, in the app's own folder). adrenotools loads it from that folder, in a linker namespace of its own.
         char drvdir[512] = "", drvname[256] = "";
         const char *slash = strrchr(drv, '/');
+        if (slash && access(drv, R_OK)) { VKLOG("DM_VK_DRIVER %s is not there: %s of the APK's", drv, slash + 1); drv = slash + 1; slash = NULL; }   // (c3esporta2) an exported game: the path was the app's, the library came along
         if (slash) { snprintf(drvdir, sizeof drvdir, "%.*s/", (int)(slash - drv), drv); snprintf(drvname, sizeof drvname, "%s", slash + 1); }
         else { snprintf(drvdir, sizeof drvdir, "%s", dirs); snprintf(drvname, sizeof drvname, "%s", drv); }
         void *at = dlopen("libadrenotools.so", RTLD_NOW | RTLD_LOCAL);

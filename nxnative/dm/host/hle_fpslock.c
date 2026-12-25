@@ -72,7 +72,10 @@ static int imp_values(char *s, int t, uint64_t *out) {   // "1,1": the copies; t
 }
 static void imp_load(const char *build) {
     const char *path = getenv("DM_FPS_LOCKS"); if (!path || !*path) return;
-    FILE *f = fopen(path, "r"); if (!f) { LOG("[RED] DM_FPS_LOCKS=%s: cannot open it; the game keeps its frame limit", path); return; }
+    FILE *f = fopen(path, "r"); char at[600];
+    if (!f) { const char *root = getenv("DM_ROOT"), *name = strrchr(path, '/');   // (c3esporta2) an exported game: the row names the app's folder, the file is in the game's own
+        if (root && name) { snprintf(at, sizeof at, "%s%s", root, name); f = fopen(at, "r"); if (f) path = at; } }
+    if (!f) { LOG("[RED] DM_FPS_LOCKS=%s: cannot open it; the game keeps its frame limit", path); return; }
     char line[1024]; int ln = 0, ok = 0;
     while (fgets(line, sizeof line, f)) {
         ln++; line[strcspn(line, "\r\n")] = 0;
