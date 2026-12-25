@@ -340,6 +340,9 @@ def rebuild(pack, *, jobs=None, emit=print, config_dir=None, prestaged=False):
                 # not in the pack): a rebuild keeps the folder it had, a first migration takes it from the manifest
                 previous = read_marker(target / 'build.json') if (target / 'build.json').is_file() else None
                 romfs = manifest.pop('romfs_at', '') or (previous.get('romfs') if previous else '')
+                if not romfs and (Path(pack) / 'env.txt').is_file():   # (c3romfs1) no marker (a patch deletes it): the place the game itself reads from, or the APK export says the files are gone
+                    for l in (Path(pack) / 'env.txt').read_text(encoding='utf-8', errors='replace').splitlines():
+                        if l.startswith('DM_ROMFS=') and Path(l.split('=', 1)[1].strip()).is_dir(): romfs = l.split('=', 1)[1].strip()
                 write_marker(target / 'build.json', build_marker(chosen, romfs))
                 # (c3kill1) the copies made from the game's finished paks (game_mods pak_without / pak_variants) at every Run too, not only at a
                 # Port. The RomFS: the marker's, else the pack's env.txt DM_ROMFS (a patch that deleted build.json leaves the marker without it)
