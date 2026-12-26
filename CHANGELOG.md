@@ -8,6 +8,20 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v1.0.0 - 2026-12-26
+
+No longer a beta. Thank you for your patience with so many versions in just a few days!
+Aim and move with one thumb: while you hold the aim key, move your finger to walk.
+The weapon you are holding shows beside the ammo count, with bullets for single or automatic fire.
+A weapon on the ground shows its own picture on the pick up key.
+Bars: straight, and they turn red when low. Cloak is light blue, air burst arrows orange.
+The red damage ring is round on wide screens.
+Game hints is back in the menu (HUD tab): turn it off for a clean screen, the keys still blink.
+The action cross needs a smaller swipe and buzzes once. X and B show only with the bow.
+The weapon menu shows the letters the game really uses.
+Coming in 1.1: a more direct camera, the minimap at the top and a start page for the exported APK. I work on this alone and in my free time, so please be patient.
+No new PORT is needed: the first PLAY after the update takes longer. Your saves and settings stay as they are.
+
 ## v0.4.1-beta09 - 2026-12-25
 
 The bow: better pictures for the arrows on the fire key and beside the count, a bow with the arrow in use. They turn grey when you have none left.
