@@ -2136,7 +2136,7 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
                   ov_sprite(cb, SP_SQCAP, b[0], b[1], fw, (pr ? fminf(1.f, ga * 1.5f) : ga) * (1.f - g_ownred));
                   if (g_ownred > 0) ov_c3_rrect(cb, SP_RED, b[0] - fw, b[1] - fw, b[0] + fw, b[1] + fw, cr, 0.6f * g_ownred);
                   ov_sprite(cb, SP_SQRIM, b[0], b[1], fw, 0.24f * op * (1.f - g_ownred)); if (g_ownred > 0) ov_sprite(cb, SP_SQRIMR, b[0], b[1], fw, g_ownred);
-                  ov_sprite(cb, g_ownred > 0.5f ? SP_EYEW : SP_EYEC, b[0], b[1], r * 1.06f, a); if (pr) ov_sprite(cb, SP_GLOW, b[0], b[1], fw / 0.74f, 1.f); }
+                  ov_sprite(cb, SP_EYEW, b[0], b[1], r * 1.06f, a); if (pr) ov_sprite(cb, SP_GLOW, b[0], b[1], fw / 0.74f, 1.f); }
             } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B && dm_c3_jcts && dm_c3_jcts()) {   // (c3jcs3) the old look, measured on the user's screenshot: a rounded frame, TAP, two chevrons up (mint), a thin line, one down (blue), SWIPE
             // (c3unico4) the user: longer, the Nanosuit's without its cut corners too, and an animation that is seen: that part of the key lights and (c3unico5: as the one
@@ -2366,9 +2366,9 @@ static uint32_t ov_c3_wheel_ask(uint64_t btn) {   // (c3wheelask2) the bits a wh
 // in the actions' colours (ov_c3_wheel_dots, with the procedural texture), white in the Nanosuit look
 static struct { int on, sp[4]; float x, y, d, a; } g_wdot;
 static int ov_c3_wheel_col(const char *nm) {   // a control's picture's main colour (Colour look)
-    static const struct { const char *n; int sp; } T[] = {{"a", SP_RED}, {"b", SP_BLUE}, {"x", SP_AMBER}, {"l", SP_GREEN}, {"r", SP_VIOLET}, {"ls", SP_BLUE}, {"rs", SP_BLUE}, {"plus", SP_ACCENT}, {"minus", SP_ACCENT},
+    static const struct { const char *n; int sp; } T[] = {{"a", SP_RED}, {"b", SP_BLUE}, {"x", SP_AMBER}, {"l", SP_GREEN}, {"r", SP_ACCENT}, {"ls", SP_BLUE}, {"rs", SP_BLUE}, {"plus", SP_ACCENT}, {"minus", SP_ACCENT},
         {"grenade", SP_ORANGE}, {"nightvis", SP_GREEN}, {"weaponmenu", SP_BLUE}, {"dpad_up", SP_VIOLET}, {"dpad_down", SP_GREEN}, {"dpad_left", SP_ORANGE}, {"dpad_right", SP_ORANGE}};
-    if (!strcmp(nm, "r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return ov_c3_nano() ? SP_WHITE : SP_ACCENT;   // (c3occhio4, c3occhio7) as the eye
+    if (!strcmp(nm, "r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return SP_WHITE;   // (c3occhio4, c3occhio7) as the eye
     for (unsigned k = 0; k < sizeof T / sizeof *T; k++) if (!strcmp(nm, T[k].n)) return T[k].sp;
     return SP_WHITE;
 }
@@ -2808,7 +2808,7 @@ static void ov_c3_wheel_edit_draw(VkCommandBuffer cb, const ov_theme *t) {
     }
 }
 static void ov_c3_wheel_dots(VkCommandBuffer cb) {   // (c3croce4) (the procedural texture bound) the dots of the wheel's ring (the skin's picture, 140 pixels: dots at 43 from its middle, 13 of radius) in their actions' colours
-    for (; g_weyen > 0; g_weyen--) { const float *q = g_weye[g_weyen - 1]; ov_sprite(cb, ov_c3_nano() ? SP_EYEW : SP_EYEC, q[0], q[1], q[2], q[3]); }   // (c3occhio4, c3occhio7)
+    for (; g_weyen > 0; g_weyen--) { const float *q = g_weye[g_weyen - 1]; ov_sprite(cb, SP_EYEW, q[0], q[1], q[2], q[3]); }   // (c3occhio4, c3occhio7)
     if (!g_wdot.on) return; g_wdot.on = 0; float u = g_wdot.d / 140.f, r = 12.5f * u;
     for (int i = 0; i < 4; i++) { float a = ov_c3_wheel_angle(i, 4), x = g_wdot.x + cosf(a) * 43.f * u, y = g_wdot.y + sinf(a) * 43.f * u; ov_c3_rrect(cb, g_wdot.sp[i], x - r, y - r, x + r, y + r, r, g_wdot.a); }
 }

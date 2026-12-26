@@ -14,7 +14,7 @@ No longer a beta. Thank you for your patience with so many versions in just a fe
 Aim and move with one thumb: while you hold the aim key, move your finger to walk.
 The weapon you are holding shows beside the ammo count, with bullets for single or automatic fire.
 A weapon on the ground shows its own picture on the pick up key.
-Bars: straight, and they turn red when low. Cloak is light blue, air burst arrows orange.
+Bars: straight, and they turn red when low. The classic cloak icon is light blue instead of violet (the eye stays white), air burst arrows are orange.
 The red damage ring is round on wide screens.
 Game hints is back in the menu (HUD tab): turn it off for a clean screen, the keys still blink.
 The action cross needs a smaller swipe and buzzes once. X and B show only with the bow.
