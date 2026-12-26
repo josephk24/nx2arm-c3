@@ -797,7 +797,7 @@ int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in
     if (atomic_load(&g_cset) != 0) return 0;
     { float m[4]; if (!atomic_load(&g_edit) && atomic_load(&g_c3mk) == 0 && OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_BTN_UP && c3_maptap(m)) return 0; }   // (c3hud1) the visor key is on the minimap's corner: shown there although the wheel has it
     if (OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_C3_BTN_GRENADE && dm_c3_gren_x() >= 0) return 1;   // (c3gren1) X does the grenade (double tap)
-    if (!atomic_load(&g_edit) && dm_c3_jcswipe_on()) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_BTN_A) return 1; }   // (c3jcs5) the user: with the cross off the crouch key was back (the cross's rule came first)
+    if (dm_c3_jcswipe_on()) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_BTN_A) return 1; }   // (c3edabb1: in the editor too, the one jump / crouch key has no crouch key to place) (c3jcs5) the user: with the cross off the crouch key was back (the cross's rule came first)
     if (dm_c3_cross_off()) {   // (c3cross1) Action cross: No: the cross is not drawn and what was in it is back on the pad as plain keys (c3cross2: in the editor too, so they can be placed)
         const ov_ctl *c0 = &OV_LAYOUTS[0][ctl]; if (c0->kind == OV_BUTTON && c0->btn == DM_C3_BTN_WHEEL) return 1;
         return c3_gone_named(ctl);
@@ -806,7 +806,6 @@ int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in
         const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_WHEEL) return 1;
         return c3_gone_named(ctl);
     }
-    if (!atomic_load(&g_edit) && dm_c3_jcswipe_on()) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; if (c->kind == OV_BUTTON && c->btn == DM_BTN_A) return 1; }   // (c3jcs1) the jump key's swipe crouches: no key apart for it
     return c3_gone_named(ctl) || whl_has(atomic_load(&g_edit) ? 1 : 0, ctl);
 }
 int dm_c3_ask_armour(void) __attribute__((weak));   // loader.c

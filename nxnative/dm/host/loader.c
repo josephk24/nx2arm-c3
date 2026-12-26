@@ -2,6 +2,7 @@
 // The code area (original text and patch area) is set to read-only+execute as soon as it is copied in, and from then on the loader only writes data: on iOS these two blocks must be embedded as is as signed code segments.
 #include "dm.h"
 #include "dm_pacing.h"   // the frame-pacing policy
+#include <strings.h>
 #include <TargetConditionals.h>
 #include <fcntl.h>
 #include <sys/mman.h>
@@ -840,7 +841,7 @@ static volatile int g_c3x_frozen, g_c3x_ctx; static volatile uint32_t g_c3x_mask
 // g_c3x_grp[key bit] = C3G_*. The weapon comes from CMenuWeaponCustomization::PushData (main+0x1b87de0): the name it passes to the menu's setWeapon
 // (the item's vtable 0x230, x0 at main+0x1b87f18), read by a gate there; "bow" in it = the bow (LIBBRAGGIO on the barrel's key, arrows on the ammo's)
 enum { C3G_SCOPE = 1, C3G_BARREL, C3G_BOTTOM, C3G_AMMO };
-static volatile unsigned char g_c3x_grp[16]; static volatile int g_c3x_bow, g_c3x_wknown;
+static volatile unsigned char g_c3x_grp[16]; static volatile int g_c3x_bow, g_c3x_wknown; static volatile uint32_t g_c3x_wgroups;   // (c3gruppi1) bit C3G_*: the groups the weapon in the menu has
 static int c3_wm_grp_of(const char *act) {
     if (strncmp(act, "menu_toggle_", 12)) return 0;
     const char *g = act + 12;
@@ -852,13 +853,24 @@ static int c3_wm_opt(const char *name) { const char *e = getenv(name); return !(
 static int c3_wm_hidden(int g) {   // a group this weapon has not: the bow has no scope / underbarrel, the guns no ammo (DM_C3_WM_HIDE=0: all four shown)
     static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_WM_HIDE"); en = !(e && !strcmp(e, "0")); }   // (c3arcoxb1) the user: with the bow Y and A do nothing, and four coloured letters look like the kinds of arrow: X and B only
     if (!en || !g_c3x_wknown) return 0;
+    // (c3gruppi1) the user: does the game not know which letters are in use? It does: the groups it has just listed. (c3gruppi2) the ammo's too (the SCAR and the DSG-1 have no choice of
+    // ammo: B did nothing); kept for the bow, and when a group came with a name not known here (bit 0)
+    if (g_c3x_wgroups > 1) return g == C3G_AMMO ? !g_c3x_bow && !(g_c3x_wgroups & (1u | 1u << C3G_AMMO)) : !(g_c3x_wgroups >> g & 1);
     return g_c3x_bow ? (g == C3G_SCOPE || g == C3G_BOTTOM) : 0;   // (patch-c3wmb1: the guns have their ammo too, the user's screenshot of the Marshall: B shown)
 }
 static void c3_wpn_obs(const uint64_t *regs) {
     const char *nm = (const char *)(uintptr_t)regs[0]; if (!nm) return;
     char lo[64]; int i = 0; for (; i < 63 && nm[i]; i++) lo[i] = (char)(nm[i] >= 'A' && nm[i] <= 'Z' ? nm[i] + 32 : nm[i]); lo[i] = 0;
-    int bow = strstr(lo, "bow") != NULL; g_c3x_bow = bow; g_c3x_wknown = 1;
+    int bow = strstr(lo, "bow") != NULL; g_c3x_bow = bow; g_c3x_wknown = 1; g_c3x_wgroups = 0;
     static int n; if (n++ < 200) LOG("[c3wm] weapon menu: weapon '%s'%s", lo, bow ? " (the bow)" : "");
+}
+// (c3gruppi1) main+0x1b88394, in PushData's loop over the accessories the weapon can carry (hidden ones left out): x22 = the accessory, its group's name at [x22 + 0x48]
+// ("scope", "barrel", "bottom"), what the game hands to the menu's film. It comes after the weapon's name, all within one call as the menu opens
+static void c3_wgrp_obs(const uint64_t *regs) {
+    if (regs[22] < 0x10000) return; const char *g = *(const char *const *)(uintptr_t)(regs[22] + 0x48); if ((uint64_t)g < 0x10000) return;
+    int k = !strcasecmp(g, "scope") ? C3G_SCOPE : !strcasecmp(g, "barrel") ? C3G_BARREL : !strcasecmp(g, "bottom") ? C3G_BOTTOM : !strcasecmp(g, "ammo") ? C3G_AMMO : 0;
+    static int n; if (!(g_c3x_wgroups >> k & 1) && n++ < 60) LOG("[c3grp] the weapon has the group '%.24s'%s", g, k ? "" : " (not known)");
+    g_c3x_wgroups |= 1u << k;
 }
 // (patch-c3ctx5) a menu's pad that stayed: the options' legend (menu_back, menu_apply on A / B, title screen and pause) is not released through
 // CControllerButtons (log 122139: from 570.9 s the legend pad stayed through the loading film, whose skip pad never came, and into play). It goes when
@@ -1090,7 +1102,7 @@ int dm_c3_ctx_set(void) {
 // (patch-c3pop4) the hacking minigame (minigame_waveddr_lockon, Y on the wave): the game asks once when it starts and its prompt is gone at once
 // (log 230303), so VIOLA stays DM_C3_HACK_MS (20000) after that request, until another prompt shows or the minigame's button widget is released
 static volatile int64_t g_c3m_t; static volatile uint64_t g_c3m_w;
-static uint64_t g_c3i_tr[138];   // (c3auto: 122..137, the vehicle's keys)   // (c3nano4: up to 105, the Nanosuit look's frames 87..105; c3colmenu1: 106..121 Colour's menu keys)   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
+static uint64_t g_c3i_tr[139];   // (c3occhio7: 138, the Colour look's eye)   // (c3auto: 122..137, the vehicle's keys)   // (c3nano4: up to 105, the Nanosuit look's frames 87..105; c3colmenu1: 106..121 Colour's menu keys)   // (c3wmhex5: 53..56 the weapon menu hexagon letters)   // (patch-c3wm2: 49..52 the weapon menu's groups' colours)   // (patch-c3icon4) per frame 27..48 (48: VIOLA, c3pop2): the stub that returns it
 static int c3_icon_mode(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ICON"); v = e ? atoi(e) : 1; } return v; }
 // (patch-c3icon4) which frame of our Buttons.gfx (patch4.pak, built by layout/ui/mk_buttons2.py from the skin) a prompt shows: by action first
 // (the action buttons, USA / PRENDI), then by key = the icon of the touch button for that key. 0 = the game's own (menus' and films' legends: the
@@ -1136,7 +1148,7 @@ static int c3_icon_for(const char *act, const char *key) {
     if (0) return 46;   // nx2arm-c3 (beta, C3SW_HAND = 9): one hand for every action
     if (strstr(act, "ickup")) return 47;         // the PRENDI pop-up's rifle
     if (!strcmp(act, "visor_hacking") || (!strncmp(act, "minigame_", 9) && !strcmp(key, "nx_y"))) return 48;   // (patch-c3pop2 / c3pop3) the VIOLA pop-up's padlock
-    { int dm_c3_cloakst(void) __attribute__((weak)); if (!strcmp(key, "nx_r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return 57; }   // (c3eye1) the cloak key shows the crossed eye (menu: Cloak key = Eye): the prompt shows it too (frame 57, devtools/c3_buttons_eye.py)
+    { int dm_c3_cloakst(void) __attribute__((weak)); if (!strcmp(key, "nx_r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return nano ? 57 : 138; }   // (c3occhio7) Colour: the light blue one, devtools/c3_eye_colour.py   // (c3eye1) the cloak key shows the crossed eye (menu: Cloak key = Eye): the prompt shows it too (frame 57, devtools/c3_buttons_eye.py)
     { int dm_c3_jcswipe_on(void) __attribute__((weak)); static int ja = -1; if (ja < 0) { const char *e = getenv("DM_C3_JUMP_ARROWS"); ja = !(e && !strcmp(e, "0")); }
       int dm_c3_jcts(void) __attribute__((weak)); if ((!strcmp(key, "nx_b") || !strcmp(key, "nx_a")) && ja && dm_c3_jcswipe_on && dm_c3_jcswipe_on()) return dm_c3_jcts && dm_c3_jcts() ? 59 : 58; }   // (c3jcs2) 59: the old TAP / SWIPE look   // (c3jump1) the jump key drawn as arrows (up: jump, down: crouch): the prompt shows them too (frame 58)   // (c3jcs13) the crouch's prompt (A) too: with the one key on, A has no key of its own on the pad
     { static int fi = -1; if (fi < 0) { const char *e = getenv("DM_C3_FIRE_ICON"); fi = !(e && !strcmp(e, "0")); } if (fi && !strcmp(key, "nx_zr")) return 60; }   // (c3fire1) the fire key's own look (a white ring and bullet): the prompt shows it too (frame 60)
@@ -1611,6 +1623,8 @@ static void c3_hint_install(module_t *m) {
     c3_gate(m, 0x19ca700, w_rel, OBS_C3_REL, c3_rel_obs, "CControllerButtons release (diagnostic)");
     static const uint32_t w_wpn[4] = {0xd10203a8, 0x91006116, 0x32000fe8, 0x381983bf};   // (patch-c3wm1) sub x8, x29, #0x80; add x22, x8, #0x18; mov w8, #15; sturb wzr, [x29, #-0x68]
     c3_gate(m, 0x1b87f18, w_wpn, OBS_C3_WPN, c3_wpn_obs, "CMenuWeaponCustomization::PushData, the weapon's name");
+    { static const uint32_t w_grp[4] = {0xa951a7e2, 0x3952078a, 0xf94097f7, 0x91001c48};   // (c3gruppi1) ldp x2, x9, [sp, #0x118]; ldrb w10, [x28, #0x481]; ldr x23, [sp, #0x128]; add x8, x2, #7
+      c3_gate(m, 0x1b88394, w_grp, OBS_C3_WGRP, c3_wgrp_obs, "CMenuWeaponCustomization::PushData, the weapon's groups"); }
     static const uint32_t w_hp[4] = {0x79418268, 0x321e0108, 0xb900b260, 0x79018268};   // (patch-c3hp2) ldrh w8, [x19, #0xc0]; orr w8, w8, #4; str w0, [x19, #0xb0]; strh w8, [x19, #0xc0]
     c3_gate(m, 0x1a02a8c, w_hp, OBS_C3_HP, c3_hp_obs, "HUD: the player's health changed");
     static const uint32_t w_en[4] = {0xb90002c8, 0x79418008, 0x32000108, 0x93407c35};   // (patch-c3en1) str w8, [x22]; ldrh w8, [x0, #0xc0]; orr w8, w8, #1; sxtw x21, w1

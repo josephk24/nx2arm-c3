@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """nx2arm-c3 (c3arcopic1): the bow with its arrow on the fire key of Crysis 3, by the kind of arrow, and the arrow's tip alone for the counter: each in its colour and in
-grey (none left). Drawn into free cells of the phone skins' sheets (gfx_vk_present.c ov_c3_arrowtex has the same places). Usage: c3_arrow_icon.py <repository> [preview.png]"""
+grey (none left). Drawn into free cells of the phone skins' sheets (gfx_vk_present.c ov_c3_arrowtex has the same places). Usage: c3_arrow_icon.py <repository> [preview.png | --redraw]   (--redraw: over the pictures already there)"""
 import math, sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 Z, N, T = 1024, 168, 84   # the drawing's side; the cells: the bow, the tip
-KINDS = (('n', (80, 220, 100)), ('e', (20, 205, 240)), ('x', (255, 84, 62)), ('a', (186, 112, 255)))
+KINDS = (('n', (80, 220, 100)), ('e', (20, 205, 240)), ('x', (255, 84, 62)), ('a', (255, 160, 30)))
 GREY = (134, 144, 150)
 BOW = (((744, 2456), (912, 2456), (1080, 2456), (1248, 2456)), ((1432, 2280), (1600, 2280), (1604, 1808), (1772, 1808)))   # in colour, in grey
 TIP = ((1872, 0), (972, 1092))   # two cells of four tips each, 2 x 2
@@ -75,10 +75,10 @@ if __name__ == '__main__':
     for f in ('phone.png', 'phone_verde.png'):
         p = f'{sys.argv[1]}/nxnative/dm/android/themes/crysis3/{f}'; im = Image.open(p); assert im.mode == 'RGBA' and im.size == (2048, 2644)
         for c, at in cells:
-            old = im.crop(at + (at[0] + c.width, at[1] + c.height)); assert old.getbbox() is None or old.tobytes() == c.tobytes(), f'{f}: {at} is taken'
+            old = im.crop(at + (at[0] + c.width, at[1] + c.height)); assert old.getbbox() is None or '--redraw' in sys.argv or old.tobytes() == c.tobytes(), f'{f}: {at} is taken'
             im.paste(c, at)
         im.save(p, optimize=True)
-    if len(sys.argv) > 2:
+    if len(sys.argv) > 2 and sys.argv[2] != '--redraw':
         s = Image.new('RGBA', (4 * N + 40, 2 * N + 2 * T + 40), (70, 84, 86, 255))
         for i, (c, _) in enumerate(cells): s.alpha_composite(c, (10 + (i % 4) * N, 10 + (i // 4) * N) if i < 8 else (10 + (i % 4) * N, 10 + 2 * N + (i // 4 - 2) * T))
         s.save(sys.argv[2])

@@ -91,7 +91,7 @@ class PatchActivity : Activity() {
             when (act) {
                 "pick" -> pickZip()
                 "send" -> bg { sendLogs() }
-                "url" -> { val a = (i.getStringExtra(EXTRA_TEXT) ?: "").split("|"); if (a.size == 2) bg { fromUrl(a[0], a[1].toIntOrNull() ?: 0) } }   // (c3upd1) the start page's "Patch available"
+                "url" -> { val a = (i.getStringExtra(EXTRA_TEXT) ?: "").split("|"); if (a.size == 2 && com.nx.android.feature.c3.C3PatchCheck.ours(a[0])) bg { fromUrl(a[0], a[1].toIntOrNull() ?: 0) } }   // (c3upd1) the start page's "Patch available"
             }
             return
         }
@@ -141,7 +141,7 @@ class PatchActivity : Activity() {
                 conn.disconnect(); break
             }
         } catch (e: Exception) { say(t("[!] Download failed: ", "[!] Download non riuscito: ") + e.message); return }
-        if (apply(Uri.fromFile(f)) && n > 0) File(filesDir, "c3patch.txt").writeText("$n\n")
+        if (apply(Uri.fromFile(f)) && n > 0) com.nx.android.feature.c3.C3PatchCheck.setApplied(this, n)
     }
 
     private fun apply(zipUri: Uri): Boolean {

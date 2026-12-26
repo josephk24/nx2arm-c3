@@ -146,7 +146,8 @@ enum { OBS_MOVIE_RING_LINK = 19, OBS_MOVIE_RING_UNLINK = 20,   // Metroid Dread 
        OBS_C3_EN = 28,                                           // (patch-c3en1, NxBridge) Crysis 3: a HUD meter (suit energy?) gets a new value
        OBS_C3_AEV = 29,                                          // (patch-c3hudlog1, NxBridge) Crysis 3: an event comes to the HUD's ammo element (diagnostic)
        OBS_C3_AMMO = 30,                                         // (patch-c3ammo1, NxBridge) Crysis 3: the HUD's ammo element updates (the clip, the ammo name; loader.c c3_ammo_obs)
-       OBS_MAX = 31 };
+       OBS_C3_WGRP = 31,                                         // (c3gruppi1) Crysis 3: CMenuWeaponCustomization::PushData, one accessory the weapon can carry
+       OBS_MAX = 32 };
 void gate_obs_set(int id, void (*fn)(const uint64_t *regs));
 int gate_obs_present(int id);
 uint64_t now_ns(void);

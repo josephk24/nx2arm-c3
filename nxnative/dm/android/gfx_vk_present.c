@@ -585,7 +585,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_CAR0, SP_N = SP_CAR0 + C3_CAR_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_CAR0, SP_N = SP_CAR0 + C3_CAR_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -648,7 +648,7 @@ static uint32_t ov_layout_sprites(uint32_t w, uint32_t h) {   // places the spri
     for (int i = 0; i < OV_N; i++) { ov_box(&OV_CTLS[i], (float)w, (float)h, b); if (OV_CTLS[i].kind == OV_BUTTON && ov_round(&OV_CTLS[i]) && b[2] > disc) disc = b[2]; }
     for (int i = 0; i < SP_N; i++) {
         const ov_ctl *c = i < OV_N ? &OV_CTLS[i] : NULL; float hw = 0, hh = 0;
-        if (!c) hw = hh = i == SP_DISC || i == SP_GDISC || i == SP_RING || i == SP_KEY || i == SP_RDISC || i == SP_GLOW || i == SP_RY || i == SP_RV || i == SP_RG || (i >= SP_EYE && i <= SP_EYEW) || i >= SP_SIGHT ? disc : 6;
+        if (!c) hw = hh = i == SP_DISC || i == SP_GDISC || i == SP_RING || i == SP_KEY || i == SP_RDISC || i == SP_GLOW || i == SP_RY || i == SP_RV || i == SP_RG || (i >= SP_EYE && i <= SP_EYEC) || i >= SP_SIGHT ? disc : 6;
         if (i >= SP_LBL0 && i <= SP_LBL2) { float cp = h * C3H_CAP; hw = ceilf(ui_width(C3H_NAME[i - SP_LBL0], cp, cp * 0.08f) / 2 + 4); hh = ceilf(cp * 0.5f + 5); }   // (c3menutasti1)
         if (i >= SP_TLCAP && i <= SP_TLDN) { hw = disc * 0.95f; hh = hw * C3T_K; }   // (c3unico4)
         if (c) { ov_box(c, (float)w, (float)h, b);
@@ -1473,6 +1473,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
         else if (i == SP_CAP) { static const uint8_t ca[4] = {38, 48, 50, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, ca); }   // (c3fondo1) the theme keys' ground
         else if (i == SP_EYE) cv_eye(&strip, x, y, r, C_WHITE, 1);
         else if (i == SP_EYEW) cv_eye(&strip, x, y, r, C_WHITE, 0);
+        else if (i == SP_EYEC) { static const uint8_t ec[4] = {110, 215, 255, 255}; cv_eye(&strip, x, y, r, ec, 0); }   // (c3occhio7) the user: the Colour look's cloak in a colour too, light blue (white before)
         else if (i >= SP_FRING && i <= SP_CHEVR) cv_shape(&strip, x, y, r, i - SP_FRING, C_WHITE, C_WHITE);
         else if (i == SP_XPC || i == SP_XPG) { static const uint8_t am[4] = {14, 16, 18, 255}, re[4] = {240, 70, 60, 255}, mi[4] = {135, 210, 185, 255}; cv_shape(&strip, x, y, r, CVS_XP, i == SP_XPC ? am : mi, i == SP_XPC ? re : mi); }
         else if (i == SP_KEYR || i == SP_KEYF) { static const uint8_t hc[2][4] = {{110, 235, 190, 255}, {10, 24, 24, 255}}, dk[4] = {4, 12, 12, 255}; cv_shape(&strip, x, y, r, i == SP_KEYR ? CVS_KEYR : CVS_KEYF, hc[i - SP_KEYR], dk); }   // (c3nano1) the Nanosuit look's key: its edge, its ground
@@ -2080,6 +2081,27 @@ static int ov_c3_arrowtex(VkCommandBuffer cb, const char *nm, int tip, int none,
     ov_tsp(cb, t, &m, x, y, d * t->scale / s, a);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL); return 1;
 }
+// (c3armi1) the user: which weapon is in hand cannot be seen while cloaked, and only one top HUD told it, with poor pictures: a ready picture beside the counter in every one, by the kind of
+// weapon. The kind comes from the ammunition's name (the game's own list, AllInOne_HUD_3D_Ammo_*.gfx); a name not known here: no picture rather than a wrong one. -1 none
+// 0 pistol 1 smg 2 rifle 3 shotgun 4 sniper 5 heavy 6 rockets 7 launcher 8 charge 9 alien 10 grenade (devtools/c3_weapon_icons.py: the same order and places)
+static int ov_c3_wkind(const char *nm) {
+    static const struct { const char *n; signed char k; } T[] = {{"Lightning", 9}, {"Pinger_", 9}, {"Grunt_", 9}, {"Stalker_", 9}, {"plasma", 9}, {"Heavy_m", 9}, {"FY71alien", 9}, {"Pistol", 0}, {"SMGBullet", 1},
+        {"kvolt", 1}, {"KVolt", 1}, {"typhoon", 1}, {"Scar", 2}, {"Grendel", 2}, {"FY71", 2}, {"shotgun", 3}, {"ShotgunShell", 3}, {"Sniper", 4}, {"Gauss", 4}, {"gauss", 4}, {"HeavyBullet", 5}, {"heavy_semi", 5},
+        {"HMGBullet", 5}, {"rocket", 6}, {"swarmer", 6}, {"LTagGrenade", 7}, {"AGLGrenade", 7}, {"GrenadeLauncher", 7}, {"c4explosive", 8}, {"explosivegrenade", 10}, {"smokegrenade", 10}, {"flashbang", 10}};
+    if (!nm[0] || strstr(nm, "Arrow")) return -1;
+    for (unsigned i = 0; i < sizeof T / sizeof *T; i++) if (strstr(nm, T[i].n)) return T[i].k;
+    return -1;
+}
+static int ov_c3_weapontex(VkCommandBuffer cb, int k, float x, float y, float w) {   // the picture, its middle at x, y, w the side of a long one on screen. cb NULL: only whether it can be drawn
+    static const short P[11][2] = {{1136, 1144}, {1348, 1144}, {1560, 1144}, {1772, 1144}, {1600, 1972}, {1812, 1972}, {1064, 2000}, {1276, 2000}, {1764, 2276}, {360, 2332}, {1900, 318}};
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_HUD_WEAPON"); on = !(e && !strcmp(e, "0")); }
+    const ov_theme *t = g_tt[g_ov.lay].ready == 1 ? g_tt[g_ov.lay].t : NULL; if (!on || k < 0 || k > 10 || !t || t->layout != 1 || t->w != 2048 || t->h < 2640) return 0;
+    if (!cb) return 1;
+    float sw = k == 10 ? 110.f : 212.f; ov_tsprite m = {0, -1, OVT_IDLE, P[k][0], P[k][1], sw, 86, 0, 0}; m.ox = -sw / 2 / t->scale; m.oy = -43.f / t->scale;
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL);
+    ov_tsp(cb, t, &m, x, y, w * t->scale / 212.f, 1.f);
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL); return 1;
+}
 static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
     if (!t) return; g_c3_drawedit = edit;
     const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height, op = dm_overlay_opacity();
@@ -2105,7 +2127,7 @@ static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
                   ov_sprite(cb, SP_SQCAP, b[0], b[1], fw, (pr ? fminf(1.f, ga * 1.5f) : ga) * (1.f - g_ownred));
                   if (g_ownred > 0) ov_c3_rrect(cb, SP_RED, b[0] - fw, b[1] - fw, b[0] + fw, b[1] + fw, cr, 0.6f * g_ownred);
                   ov_sprite(cb, SP_SQRIM, b[0], b[1], fw, 0.24f * op * (1.f - g_ownred)); if (g_ownred > 0) ov_sprite(cb, SP_SQRIMR, b[0], b[1], fw, g_ownred);
-                  ov_sprite(cb, SP_EYEW, b[0], b[1], r * 1.06f, a); if (pr) ov_sprite(cb, SP_GLOW, b[0], b[1], fw / 0.74f, 1.f); }
+                  ov_sprite(cb, g_ownred > 0.5f ? SP_EYEW : SP_EYEC, b[0], b[1], r * 1.06f, a); if (pr) ov_sprite(cb, SP_GLOW, b[0], b[1], fw / 0.74f, 1.f); }
             } else { ov_sprite(cb, SP_RING, b[0], b[1], R * k, a); if (pr) ov_sprite(cb, SP_RING, b[0], b[1], R * k * 0.55f, a); }
         } else if (c->btn == DM_BTN_B && dm_c3_jcts && dm_c3_jcts()) {   // (c3jcs3) the old look, measured on the user's screenshot: a rounded frame, TAP, two chevrons up (mint), a thin line, one down (blue), SWIPE
             // (c3unico4) the user: longer, the Nanosuit's without its cut corners too, and an animation that is seen: that part of the key lights and (c3unico5: as the one
@@ -2324,7 +2346,7 @@ static struct { int on, sp[4]; float x, y, d, a; } g_wdot;
 static int ov_c3_wheel_col(const char *nm) {   // a control's picture's main colour (Colour look)
     static const struct { const char *n; int sp; } T[] = {{"a", SP_RED}, {"b", SP_BLUE}, {"x", SP_AMBER}, {"l", SP_GREEN}, {"r", SP_VIOLET}, {"ls", SP_BLUE}, {"rs", SP_BLUE}, {"plus", SP_ACCENT}, {"minus", SP_ACCENT},
         {"grenade", SP_ORANGE}, {"nightvis", SP_GREEN}, {"weaponmenu", SP_BLUE}, {"dpad_up", SP_VIOLET}, {"dpad_down", SP_GREEN}, {"dpad_left", SP_ORANGE}, {"dpad_right", SP_ORANGE}};
-    if (!strcmp(nm, "r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return SP_WHITE;   // (c3occhio4) the eye is white
+    if (!strcmp(nm, "r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return ov_c3_nano() ? SP_WHITE : SP_ACCENT;   // (c3occhio4, c3occhio7) as the eye
     for (unsigned k = 0; k < sizeof T / sizeof *T; k++) if (!strcmp(nm, T[k].n)) return T[k].sp;
     return SP_WHITE;
 }
@@ -2411,8 +2433,8 @@ static void ov_c3_wheel_draw(VkCommandBuffer cb, const ov_theme *t, float op) { 
 // crosshair. Colours have a soft glow. DM_C3_HUD=0 off, DM_C3_HUD_Y (0..1 of the height, the arcs' top, default 0.025), DM_C3_HUD_AMMO=0 / DM_C3_HUD_RING=0 off.
 int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon) __attribute__((weak));   // (patch-c3ammo2) loader.c: what the game's ammo element shows
 void dm_c3_ammo_name(char *out, int n) __attribute__((weak));   // (patch-c3ammo5) loader.c: the ammo element's "<ammo>_<mode>" text
-static int ov_c3_ammo_col(const char *nm) {   // the arrow's kind as a colour: normal green, explosive red, electric cyan, air burst violet (-1: not an arrow)
-    if (strstr(nm, "ExplosiveArrow")) return SP_RED; if (strstr(nm, "ElectricArrow")) return SP_ACCENT; if (strstr(nm, "AirBurstArrow")) return SP_VIOLET; if (strstr(nm, "Arrow")) return SP_GREEN; return -1;
+static int ov_c3_ammo_col(const char *nm) {   // the arrow's kind as a colour: normal green, explosive red, electric cyan, air burst orange (-1: not an arrow)
+    if (strstr(nm, "ExplosiveArrow")) return SP_RED; if (strstr(nm, "ElectricArrow")) return SP_ACCENT; if (strstr(nm, "AirBurstArrow")) return SP_ORANGE;   /* (c3arancio1) the user: orange (violet before) */ if (strstr(nm, "Arrow")) return SP_GREEN; return -1;
 }
 static int ov_c3_ammo_bullets(const char *nm) {   // the fire mode as bullets: single 1, burst / auto 3, else 0 (the bow, C4: none)
     if (strstr(nm, "Arrow") || strstr(nm, "Plant")) return 0; const char *u = strrchr(nm, '_'); if (!u) return 0; u++;
@@ -2448,30 +2470,22 @@ static void ov_c3_arc_curved(VkCommandBuffer cb, int s, float cx, float W, float
         ov_block(cb, SP_MINT, xt - (s > 0 ? 0.0f : H * 0.006f), yt + th * 0.6f, xt + (s > 0 ? H * 0.006f : 0.0f), yt + th + pad + ln, 0.30f);
     }
 }
+static void ov_c3_bar(VkCommandBuffer cb, int s, float cx, float W, float H, float ytop, float frac, int c) {   // s -1 left, +1 right; tick 0 at the inner end
+    // (c3dritte1) the user: the Bars as the Arcs, only straight: the dark band with its two thin edges and the narrow upright ticks with their soft light (slanted ticks in a frame with cut corners
+    // before). Whole pixels: every tick and every gap the same. Nearly gone (c red): as the tab, the ground turns red and beats, the ticks stay pale
+    float th = H * 0.016f, pad = H * 0.006f, g = H * 0.0018f, ln = fmaxf(1.5f, H * 0.0014f), st = fmaxf(4.f, roundf(H * 0.0101f)), tw = fmaxf(2.f, roundf(st * 0.62f)), x_in = roundf(0.045f * W); int n = (int)((0.19f * W - 0.045f * W) / st);
+    float xi = roundf(cx) + s * x_in, x0 = s > 0 ? xi : xi - n * st, x1 = x0 + n * st, y0 = roundf(ytop), y1 = y0 + roundf(th); int low = c == SP_RED;
+    ov_block(cb, SP_BLACK, x0, y0 - pad, x1, y1 + pad, 0.38f);
+    if (low) { struct timespec tb; clock_gettime(CLOCK_MONOTONIC, &tb); float beat = 0.2f + 0.8f * (0.5f + 0.5f * cosf((float)(fmod((double)tb.tv_sec + tb.tv_nsec / 1e9, 0.8) / 0.8 * 6.2831853f))); ov_block(cb, SP_RED, x0, y0 - pad, x1, y1 + pad, 0.75f * beat); c = SP_PALE; }
+    ov_block(cb, SP_MINT, x0, y0 - pad - ln, x1, y0 - pad, 0.55f); ov_block(cb, SP_MINT, x0, y1 + pad, x1, y1 + pad + ln, 0.55f);
+    float o = roundf((st - tw) / 2);
+    for (int k = 0; k < n; k++) { float f = fminf(1.f, fmaxf(0.f, frac * n - k)), l = s > 0 ? x0 + k * st + o : x1 - (k + 1) * st + o;   // the last lit one fades with what is left of it
+        if (f < 1.f) ov_block(cb, SP_MINT, l, y0, l + tw, y1, 0.16f * (1.f - f));
+        if (f > 0.f) ov_c3_glow(cb, c, l, y0, l + tw, y1, 0.92f * f, g); }
+}
 static void ov_c3_arc(VkCommandBuffer cb, int s, float cx, float W, float H, float ytop, float frac, int c, int lit_all) {   // s -1 left, +1 right; tick 0 at the inner end
-    // (c3barre1) as the new menu: a dark band with a thin edge, its outer top and inner bottom corners cut, slanted ticks; the edge and the energy cyan, mint with the
-    // Nanosuit look. The places are the old ones (patch-c3hud5): straight beside the gear (Bars), curved (Arcs)
-    if (dm_c3_hstyle && dm_c3_hstyle() != 0) { ov_c3_arc_curved(cb, s, cx, W, H, ytop, frac, c, lit_all); return; }   // (c3arco1) Arcs
-    int flat = dm_c3_hstyle ? dm_c3_hstyle() == 0 : 1, ac = SP_MINT;
-    enum { NT = 24 }; float x_in = (flat ? 0.045f : 0.05f) * W, x_out = (flat ? 0.19f : 0.25f) * W, len = x_out - x_in, drop = flat ? 0.0f : H * 0.085f, th = H * 0.016f, pad = H * 0.006f, ln = fmaxf(1.5f, H * 0.0018f), cut = H * 0.013f;
-    #define AY(d) (ytop + drop * (1.f - (d) / len * ((d) / len)))   // the ticks' top at d from the inner end
-    for (float d = 0; d < len; ) {   // the band, column by column: fine ones at the cut corners and along the curve, one for the straight part
-        int corner = d < cut || d >= len - cut; float n = corner ? 1.5f : flat ? len - cut - d : 8.f, e = fminf(d + n, d < cut ? cut : d < len - cut ? len - cut : len);
-        float m0 = fmaxf(0, cut - d), m1 = fmaxf(0, cut - e), o0 = fmaxf(0, d - (len - cut)), o1 = fmaxf(0, e - (len - cut));   // how much the corners take, here and at the column's end
-        float t0 = AY(d) - pad + o0, t1 = AY(e) - pad + o1, b0 = AY(d) + th + pad - m0, b1 = AY(e) + th + pad - m1, xa = cx + s * d + s * x_in, xb = cx + s * e + s * x_in, x0 = fminf(xa, xb), x1 = fmaxf(xa, xb);
-        ov_block(cb, SP_BLACK, x0, fminf(t0, t1), x1, fmaxf(b0, b1), 0.46f);
-        ov_block(cb, ac, x0, fminf(t0, t1) - ln, x1, fmaxf(t0, t1), 0.85f); ov_block(cb, ac, x0, fminf(b0, b1), x1, fmaxf(b0, b1) + ln, 0.85f);
-        d = e;
-    }
-    { float xi = cx + s * x_in, xo = cx + s * x_out; ov_block(cb, ac, xi - ln / 2, AY(0) - pad - ln, xi + ln / 2, AY(0) + th + pad - cut + ln, 0.85f); ov_block(cb, ac, xo - ln / 2, AY(len) - pad + cut - ln, xo + ln / 2, AY(len) + th + pad + ln, 0.85f); }
-    float in = H * 0.009f, sl = th * 0.42f, step = (len - 2 * in - sl) / NT;
-    for (int k = 0; k < NT; k++) {   // the ticks lean outwards at the top; the last lit one fades with what is left of it
-        float f = lit_all ? 1.f : fminf(1.f, fmaxf(0.f, frac * NT - k)), d = in + step * (k + 0.16f), w = step * 0.68f; int R = flat ? 6 : 4;
-        for (int r = 0; r < R; r++) { float o = sl * (1.f - (r + 0.5f) / R), xa = cx + s * (x_in + d + o), xb = xa + s * w, y = AY(d + w / 2), x0 = fminf(xa, xb), x1 = fmaxf(xa, xb);
-            if (f < 1.f) ov_block(cb, ac, x0, y + th * r / R, x1, y + th * (r + 1) / R, 0.17f);
-            if (f > 0.f) ov_block(cb, c, x0, y + th * r / R, x1, y + th * (r + 1) / R, 0.30f + 0.66f * f); }
-    }
-    #undef AY
+    if (dm_c3_hstyle && dm_c3_hstyle() != 0) ov_c3_arc_curved(cb, s, cx, W, H, ytop, frac, c, lit_all);   // (c3arco1) Arcs
+    else ov_c3_bar(cb, s, cx, W, H, ytop, lit_all ? 1.f : frac, c);   // Bars
 }
 static void ov_c3_line(VkCommandBuffer cb, int sp, float x0, float y0, float x1, float y1, float lw, float a) {   // a thin line of small blocks (c3tab1)
     float dx = x1 - x0, dy = y1 - y0, len = sqrtf(dx * dx + dy * dy); int n = (int)(len / (lw * 0.5f)) + 1;
@@ -2628,6 +2642,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (sz > 0) { snprintf(a, sizeof a, "%d", cl); snprintf(b2, sizeof b2, " / %d", rs); } else { a[0] = 0; snprintf(b2, sizeof b2, "%d", rs); }
                 float wa = ov_c3_seg(cb, 0, 0, 0, h, a, 0), wb = ov_c3_seg(cb, 0, 0, 0, h, b2, 0), x = cx - (wa + wb) / 2;
                 int top = dm_c3_top ? dm_c3_top() : 0, bow = strstr(nm, "Arrow") ? 1 : strstr(nm, "Pistol") ? 2 : (strstr(nm, "grenade") || strstr(nm, "Grenade")) ? 3 : 0;   // (c3menu4: names from log 163747: HPistolBullet, SMGBullet, ScarBullet, explosivegrenade)   // (c3menu3) Bars: the weapon's icon and the counter left of the gear; Bars + health: under the health bar
+                int wk = ov_c3_wkind(nm), wt = ov_c3_weapontex(NULL, wk, 0, 0, 0), arcs = dm_c3_hstyle && dm_c3_hstyle() == 1; float ww = h * 2.7f;   // (c3armi1)
+                if (wt && !arcs && top != 1 && top != 2) x += ww / 2 + h * 0.1f;   // the weapon left of the count, the two centred together
                 float ho = fmaxf(1.5f, H * 0.0020f), xs = x;   // (c3bordo1) the user: the counter was lost on a bright scene: everything of it twice, first black and a little wider
                 for (int ps = 0; ps < 2; ps++) { g_halo = ps ? 0 : ho; x = xs;
                 if (top == 1 || top == 2) {
@@ -2636,11 +2652,12 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                     else { ix = cx - W * 0.19f; x = ix + iw + h * 0.3f; ty = ytop + H * 0.016f + H * 0.014f; }
                     if (bow == 1) { int ac = (sz > 0 ? cl : 0) + rs > 0 ? ov_c3_ammo_col(nm) : -1; float ax = ix + iw / 2, ay = ty + h / 2;   // (c3frecce1)
                         if (ov_c3_arrowtex(NULL, nm, 1, 0, 0, 0, 0, 0)) { if (ps) ov_c3_arrowtex(cb, nm, 1, ac < 0, ax, ay, h * 1.50f, 1.f); } else if (!ps) { for (int q = 0; q < 4; q++) ov_c3_arrowpic(cb, SP_BLACK, nm, ax + (q & 1 ? ho : -ho), ay + (q & 2 ? ho : -ho), h * 0.72f, 0.5f); } else ov_c3_arrowpic(cb, ac >= 0 ? ac : SP_MINT, nm, ax, ay, h * 0.72f, 1.f); }
-                    else ov_c3_wicon(cb, ix, ty, iw, h, bow);
+                    else if (wt) { if (ps) ov_c3_weapontex(cb, wk, ix + iw / 2, ty + h / 2, ww); }
                 }
                 else if (dm_c3_hstyle && dm_c3_hstyle() != 0) {   // (c3colpi2) the curved bars: the count lay over the game's objective line; up between the gear and that line, centred with its bullets between the bars' tips
                     ty = H * 0.088f; if (nb) x -= (h * 0.45f + (float)nb * H * 0.0125f) / 2.f; }
                 float bcx = x + (wa + wb) / 2;
+                if (wt && ps && top != 1 && top != 2) { if (arcs) ov_c3_weapontex(cb, wk, cx - W * 0.049f, H * 0.066f, ww); else ov_c3_weapontex(cb, wk, x - ww / 2 - h * 0.2f, ty + h / 2, ww); }   // (c3armi1) the arcs: left of the gear, over the left arc's end (beside the count there is no room, under it is the game's objective)
                 if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
                 ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
                 float by = ty + h + H * 0.012f, lw = fmaxf(1.5f, h * 0.07f);
@@ -2766,7 +2783,7 @@ static void ov_c3_wheel_edit_draw(VkCommandBuffer cb, const ov_theme *t) {
     }
 }
 static void ov_c3_wheel_dots(VkCommandBuffer cb) {   // (c3croce4) (the procedural texture bound) the dots of the wheel's ring (the skin's picture, 140 pixels: dots at 43 from its middle, 13 of radius) in their actions' colours
-    for (; g_weyen > 0; g_weyen--) { const float *q = g_weye[g_weyen - 1]; ov_sprite(cb, SP_EYEW, q[0], q[1], q[2], q[3]); }   // (c3occhio4)
+    for (; g_weyen > 0; g_weyen--) { const float *q = g_weye[g_weyen - 1]; ov_sprite(cb, ov_c3_nano() ? SP_EYEW : SP_EYEC, q[0], q[1], q[2], q[3]); }   // (c3occhio4, c3occhio7)
     if (!g_wdot.on) return; g_wdot.on = 0; float u = g_wdot.d / 140.f, r = 12.5f * u;
     for (int i = 0; i < 4; i++) { float a = ov_c3_wheel_angle(i, 4), x = g_wdot.x + cosf(a) * 43.f * u, y = g_wdot.y + sinf(a) * 43.f * u; ov_c3_rrect(cb, g_wdot.sp[i], x - r, y - r, x + r, y + r, r, g_wdot.a); }
 }
