@@ -1403,7 +1403,7 @@ int dm_c3_visor_on(void) { return g_c3v_on > 0 && g_c3v_visor; }
 // (c3raccogli1) the class of what the pick up prompt is on, at entry+0x490 ("CellSCAR", "Jackal", "Mk60"; log): the USA button shows that weapon
 static char g_c3v_pick[32]; static volatile int64_t g_c3v_pick_t;
 void dm_c3_pick_name(char *o, int n);
-void dm_c3_pick_name(char *o, int n) { o[0] = 0; if (g_c3v_on > 0 && now_ns() - g_c3v_pick_t < 500000000) snprintf(o, (size_t)n, "%s", g_c3v_pick); }
+void dm_c3_pick_name(char *o, int n) { o[0] = 0; if (g_c3v_pick_t && now_ns() - g_c3v_pick_t < 500000000) snprintf(o, (size_t)n, "%s", g_c3v_pick); }
 static void c3_vis_obs(const uint64_t *regs) {
     int on = (int)(regs[20] & 1), was = g_c3v_on; g_c3v_t = now_ns(); g_c3v_on = on;
     if (!on) { g_c3v_visor = 0; g_c3v_gun = 0; }
@@ -1416,7 +1416,7 @@ static void c3_vis_obs(const uint64_t *regs) {
           if (nu && (!strcmp(a, "visor_hacking") || !strncmp(a, "minigame_", 9))) g_c3v_hack_t = now_ns();   // (c3lucch1)
           static int nl; if (nu && !g_c3v_notuse && nl < 100) { nl++; LOG("[c3hint] the prompt is the hint '%s': no USA / PRENDI pop-up for it", a); } }
       g_c3v_notuse = nu;
-      if (on && e0 >= 0x10000 && !strcmp((const char *)e0 + 0x4d8, "itemPickup")) { const char *c = (const char *)e0 + 0x490; int i = 0; while (i < 31 && c[i] > 32 && c[i] < 127) { g_c3v_pick[i] = c[i]; i++; } g_c3v_pick[i] = 0; g_c3v_pick_t = now_ns(); } else g_c3v_pick_t = 0;
+      if (on && e0 >= 0x10000 && !strcmp((const char *)e0 + 0x4d8, "itemPickup")) { const char *c = (const char *)e0 + 0x490; int i = 0; while (i < 31 && c[i] > 32 && c[i] < 127) { g_c3v_pick[i] = c[i]; i++; } g_c3v_pick[i] = 0; g_c3v_pick_t = now_ns(); } else if (on && e0 >= 0x10000 && !strcmp((const char *)e0 + 0x4d8, "use")) { strcpy(g_c3v_pick, "use"); g_c3v_pick_t = now_ns(); }   // (c3raccogli2) something else to use now: the hand
       { static uint32_t was_h; uint32_t h = 5381; if (on && e0 >= 0x10000) for (int q = 0; q < 2; q++) { const char *x = (const char *)e0 + (q ? 0x4d8 : 0x438); for (int k = 0; k < 48 && x[k] > 32 && x[k] < 127; k++) h = h * 33 + (unsigned char)x[k]; }
         if (h != was_h) { was_h = h; for (int i = 0; i < 24; i++) g_c3h_re[i] = 0; } }   // (c3lampre1) another message
       int ml = 0, bm = 0; if (on && e0 >= 0x10000) { const char *lb = (const char *)e0 + 0x438; char b[64]; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { b[k] = lb[k]; k++; } b[k] = 0;

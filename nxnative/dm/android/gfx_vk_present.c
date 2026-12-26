@@ -2245,9 +2245,15 @@ static int ov_c3_use_cap(VkCommandBuffer cb, const ov_theme *t, float x, float y
 static int ov_c3_picktex(VkCommandBuffer cb, const ov_theme *t, float x, float y, float k, float a) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_PICK_WEAPON"); on = !(e && !strcmp(e, "0")); }
     void dm_c3_pick_name(char *, int) __attribute__((weak)); if (!on || !dm_c3_pick_name || !t || t->layout != 1 || t->w != 2048 || t->h < 3060) return 0;
-    char wn[32]; dm_c3_pick_name(wn, sizeof wn); if (!wn[0]) return 0;
-    int w = ov_c3_wkind("x", wn); { static char was[32]; if (strcmp(was, wn)) { snprintf(was, sizeof was, "%s", wn); static int nl; if (nl++ < 100) VKLOG("[c3racc] on the ground: '%s', picture %d", wn, w); } }
-    if (w < 0 || w > 10) return 0;
+    char wn[32]; dm_c3_pick_name(wn, sizeof wn);
+    static int64_t seen, from; struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); int64_t ms = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000; static int last = -1; if (ms - seen > 100) { from = ms; last = -1; } seen = ms;
+    if (!wn[0] && last < 0) return ms - from < 150;   // the button just came and the prompt is not read yet: an empty key for a moment, not the hand flashing before the weapon
+    int w = wn[0] && strcmp(wn, "None") ? ov_c3_wkind("x", wn) : last;   // ("None": the prompt closing)   // (c3raccogli2) the prompt is going: the weapon stays until the button goes, no hand after it
+    if (wn[0]) { static char was[32]; if (strcmp(was, wn)) { snprintf(was, sizeof was, "%s", wn); static int nl; if (nl++ < 100) VKLOG("[c3racc] on the ground: '%s', picture %d", wn, w); } }
+    static int64_t other; if (w >= 0 && w <= 10 && (!wn[0] || strcmp(wn, "use"))) other = 0;
+    if (wn[0] && !strcmp(wn, "use") && last >= 0) { if (!other) other = ms; if (ms - other < 400) w = last; }   // something else for 0.4 s: only then the hand
+    if (w < 0 || w > 10) { last = -1; return 0; }
+    last = w;
     ov_tsprite m = {0, -1, OVT_IDLE, w % 9 * 208, 2644 + w / 9 * 208, 208, 208, 0, 0}; m.ox = -104.f / t->scale; m.oy = -104.f / t->scale;
     ov_tsp(cb, t, &m, x, y, k * 184.f * 0.94f / 208.f, a); return 1;
 }
