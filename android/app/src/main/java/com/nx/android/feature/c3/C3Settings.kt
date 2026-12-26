@@ -159,6 +159,9 @@ object C3Rows {
             steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Melee key" to "Tasto pugno", "Hand" to "Mano"),
                 "Where you press for the silent kill: the melee key, which blinks, or the Use button's hand, pop-up or fixed as you set it there.",
                 "Dove premi per l'uccisione silenziosa: il tasto pugno, che lampeggia, o la mano del Tasto usa, a comparsa o fissa come l'hai scelta lì."),
+            flag("Game hints (beta)", "Suggerimenti (beta)", "c3hints", 1,
+                "The game's written hints on screen, the tutorial's too. Off: they are hidden and the touch keys still blink. From the next start.",
+                "Le scritte di aiuto del gioco, anche quelle del tutorial. No: sono nascoste e i tasti touch lampeggiano lo stesso. Dal prossimo avvio."),
         )),
     )
 }

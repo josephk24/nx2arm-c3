@@ -862,15 +862,31 @@ static void c3_wpn_obs(const uint64_t *regs) {
     const char *nm = (const char *)(uintptr_t)regs[0]; if (!nm) return;
     char lo[64]; int i = 0; for (; i < 63 && nm[i]; i++) lo[i] = (char)(nm[i] >= 'A' && nm[i] <= 'Z' ? nm[i] + 32 : nm[i]); lo[i] = 0;
     int bow = strstr(lo, "bow") != NULL; g_c3x_bow = bow; g_c3x_wknown = 1; g_c3x_wgroups = 0;
-    static int n; if (n++ < 200) LOG("[c3wm] weapon menu: weapon '%s'%s", lo, bow ? " (the bow)" : "");
+    static int n; if (n++ < 200) LOG("[c3grp] weapon menu: weapon '%s'%s", lo, bow ? " (the bow)" : "");
 }
 // (c3gruppi1) main+0x1b88394, in PushData's loop over the accessories the weapon can carry (hidden ones left out): x22 = the accessory, its group's name at [x22 + 0x48]
 // ("scope", "barrel", "bottom"), what the game hands to the menu's film. It comes after the weapon's name, all within one call as the menu opens
 static void c3_wgrp_obs(const uint64_t *regs) {
     if (regs[22] < 0x10000) return; const char *g = *(const char *const *)(uintptr_t)(regs[22] + 0x48); if ((uint64_t)g < 0x10000) return;
     int k = !strcasecmp(g, "scope") ? C3G_SCOPE : !strcasecmp(g, "barrel") ? C3G_BARREL : !strcasecmp(g, "bottom") ? C3G_BOTTOM : !strcasecmp(g, "ammo") ? C3G_AMMO : 0;
-    static int n; if (!(g_c3x_wgroups >> k & 1) && n++ < 60) LOG("[c3grp] the weapon has the group '%.24s'%s", g, k ? "" : " (not known)");
+    static int n; const char *it = regs[29] > 0x10000 ? *(const char *const *)(uintptr_t)(regs[29] - 0xd8) : NULL; const uint8_t *e = (const uint8_t *)(uintptr_t)regs[22];   // the accessory's name, as the code around keeps it for the film
+    if (n++ < 400) LOG("[c3grp] group '%.24s'%s: '%.40s' b4 %d b5 %d b6 %d b7 %d", g, k ? "" : " (not known)", (uint64_t)it >= 0x10000 ? it : "?", e[0xb4], e[0xb5], e[0xb6], e[0xb7]);
     g_c3x_wgroups |= 1u << k;
+}
+// The red ring of a fall or a death, and the red arcs that show where a shot came from (NewDamageIndicator, drawn at main+0x1d018e0): the game shapes them
+// for its own 16:10 target, so on a 20:9 screen the ring is an oval, 1.39 times as wide as it is high. main+0x1cfee78 is the end of the HUD's layout helper
+// (x22 -> x, x21 -> y, x20 -> width, x19 -> height, on the 800 x 600 grid that covers the whole picture; x29 = its frame). For that one caller the width
+// becomes what is round on the picture's real shape, about the same centre; every other caller is left alone. DM_C3_RING=0: as the game does
+int dm_c3_pic_aspect(void) __attribute__((weak));   // gfx_vk_present.c: width / height * 10000 of the picture on the screen
+static void c3_ring_obs(const uint64_t *regs) {
+    if (regs[29] < 0x10000) return;
+    uint64_t lr = *(const uint64_t *)(uintptr_t)(regs[29] + 8) - g_c3h_base; if (lr < 0x1d01b3c || lr > 0x1d01f9c) return;
+    if (regs[19] < 0x10000 || regs[20] < 0x10000 || regs[22] < 0x10000) return;
+    int a = dm_c3_pic_aspect ? dm_c3_pic_aspect() : 0; if (a < 10000 || a > 40000) return;
+    float *x = (float *)(uintptr_t)regs[22], *w = (float *)(uintptr_t)regs[20], h = *(const float *)(uintptr_t)regs[19], was = *w, now = h * (800.0f / 600.0f) * 10000.0f / (float)a;
+    if (!(was > 0) || !(h > 0)) return;
+    *x += (was - now) * 0.5f; *w = now;
+    static int n; if (n++ < 3) LOG("[c3ring] the damage ring: width %.1f -> %.1f, height %.1f, picture %d.%04d", was, now, h, a / 10000, a % 10000);
 }
 // (patch-c3ctx5) a menu's pad that stayed: the options' legend (menu_back, menu_apply on A / B, title screen and pause) is not released through
 // CControllerButtons (log 122139: from 570.9 s the legend pad stayed through the loading film, whose skip pad never came, and into play). It goes when
@@ -1384,6 +1400,10 @@ static void c3_dump_entry(uint64_t e, uint64_t hud) {
 // the prompt on screen is the hint 'nanosuit_visor': the visor is on (log 090549: up, prompt shown; up again, gone)
 int dm_c3_visor_on(void);
 int dm_c3_visor_on(void) { return g_c3v_on > 0 && g_c3v_visor; }
+// (c3raccogli1) the class of what the pick up prompt is on, at entry+0x490 ("CellSCAR", "Jackal", "Mk60"; log): the USA button shows that weapon
+static char g_c3v_pick[32]; static volatile int64_t g_c3v_pick_t;
+void dm_c3_pick_name(char *o, int n);
+void dm_c3_pick_name(char *o, int n) { o[0] = 0; if (g_c3v_on > 0 && now_ns() - g_c3v_pick_t < 500000000) snprintf(o, (size_t)n, "%s", g_c3v_pick); }
 static void c3_vis_obs(const uint64_t *regs) {
     int on = (int)(regs[20] & 1), was = g_c3v_on; g_c3v_t = now_ns(); g_c3v_on = on;
     if (!on) { g_c3v_visor = 0; g_c3v_gun = 0; }
@@ -1396,6 +1416,7 @@ static void c3_vis_obs(const uint64_t *regs) {
           if (nu && (!strcmp(a, "visor_hacking") || !strncmp(a, "minigame_", 9))) g_c3v_hack_t = now_ns();   // (c3lucch1)
           static int nl; if (nu && !g_c3v_notuse && nl < 100) { nl++; LOG("[c3hint] the prompt is the hint '%s': no USA / PRENDI pop-up for it", a); } }
       g_c3v_notuse = nu;
+      if (on && e0 >= 0x10000 && !strcmp((const char *)e0 + 0x4d8, "itemPickup")) { const char *c = (const char *)e0 + 0x490; int i = 0; while (i < 31 && c[i] > 32 && c[i] < 127) { g_c3v_pick[i] = c[i]; i++; } g_c3v_pick[i] = 0; g_c3v_pick_t = now_ns(); } else g_c3v_pick_t = 0;
       { static uint32_t was_h; uint32_t h = 5381; if (on && e0 >= 0x10000) for (int q = 0; q < 2; q++) { const char *x = (const char *)e0 + (q ? 0x4d8 : 0x438); for (int k = 0; k < 48 && x[k] > 32 && x[k] < 127; k++) h = h * 33 + (unsigned char)x[k]; }
         if (h != was_h) { was_h = h; for (int i = 0; i < 24; i++) g_c3h_re[i] = 0; } }   // (c3lampre1) another message
       int ml = 0, bm = 0; if (on && e0 >= 0x10000) { const char *lb = (const char *)e0 + 0x438; char b[64]; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { b[k] = lb[k]; k++; } b[k] = 0;
@@ -1497,6 +1518,8 @@ static void c3_ammo_dump(const uint8_t *o) {
 }
 static char g_c3_am_nm[2][48]; static _Atomic int g_c3_am_ni;   // (patch-c3ammo5) the "<ammo>_<mode>" text the element keeps inline at +0x68 (length at +0x50): a double buffer
 void dm_c3_ammo_name(char *out, int n) { int i = atomic_load(&g_c3_am_ni); snprintf(out, (size_t)n, "%s", g_c3_am_nm[i]); }
+static char g_c3_wp_nm[2][32]; static _Atomic int g_c3_wp_ni;   // (c3armi2) the weapon's own name ("CellSCAR", "Grendel", "Jackal", ...), inline at +0xf8, its length at +0xe0
+void dm_c3_weapon_name(char *out, int n); void dm_c3_weapon_name(char *out, int n) { snprintf(out, (size_t)n, "%s", g_c3_wp_nm[atomic_load(&g_c3_wp_ni)]); }
 static void c3_ammo_obs(const uint64_t *regs) {
     static int on = -1, n; static int64_t last[16]; if (on < 0) { const char *d = getenv("DM_C3_AMMOLOG"); on = d && atoi(d) > 0; }
     uint64_t t = regs[0]; if (t < 0x10000 || (t & 7)) return;
@@ -1505,6 +1528,9 @@ static void c3_ammo_obs(const uint64_t *regs) {
     { void dm_c3_aim_drop(void) __attribute__((weak)); static int pw = -1; int w = (int)*(const uint32_t *)(o + 0x138); if (pw >= 0 && w != pw && dm_c3_aim_drop) dm_c3_aim_drop(); pw = w; }   // (c3aim1)
     { uint64_t len = *(const uint64_t *)(o + 0x50), cap = *(const uint64_t *)(o + 0x58);   // inline text only (a longer one lives on the heap: left alone)
       if (len > 0 && len < 0x30 && cap == 0x3f) { int w = atomic_load(&g_c3_am_ni) ^ 1; int j = 0; for (; j < (int)len && o[0x68 + j] >= 0x20 && o[0x68 + j] < 0x7f; j++) g_c3_am_nm[w][j] = (char)o[0x68 + j]; g_c3_am_nm[w][j] = 0; atomic_store(&g_c3_am_ni, w); } }
+    { uint64_t len = *(const uint64_t *)(o + 0xe0), at = *(const uint64_t *)(o + 0xf0); int i = atomic_load(&g_c3_wp_ni), w = i ^ 1, j = 0;
+      if (len < 32 && at == t + 0xf8) { for (; j < (int)len && o[0xf8 + j] > 0x20 && o[0xf8 + j] < 0x7f; j++) g_c3_wp_nm[w][j] = (char)o[0xf8 + j]; g_c3_wp_nm[w][j] = 0;
+          if (strcmp(g_c3_wp_nm[w], g_c3_wp_nm[i])) atomic_store(&g_c3_wp_ni, w); } }
     { int c4 = *(const uint64_t *)(o + 0xe0) == 2 && o[0xf8] == 'C' && o[0xf9] == '4';   // (c3det2) the weapon's name, inline at +0xf8 (its length at +0xe0): "C4" = the charges and their detonator (log 214918)
       if (c4 != g_c3_c4) { g_c3_c4 = c4; static int nc; if (nc++ < 200) LOG("[c3det] %s", c4 ? "the C4 in hand: the aim button fires the charges" : "the C4 put away"); } }
     c3_ammo_dump(o);
@@ -1625,6 +1651,8 @@ static void c3_hint_install(module_t *m) {
     c3_gate(m, 0x1b87f18, w_wpn, OBS_C3_WPN, c3_wpn_obs, "CMenuWeaponCustomization::PushData, the weapon's name");
     { static const uint32_t w_grp[4] = {0xa951a7e2, 0x3952078a, 0xf94097f7, 0x91001c48};   // (c3gruppi1) ldp x2, x9, [sp, #0x118]; ldrb w10, [x28, #0x481]; ldr x23, [sp, #0x128]; add x8, x2, #7
       c3_gate(m, 0x1b88394, w_grp, OBS_C3_WGRP, c3_wgrp_obs, "CMenuWeaponCustomization::PushData, the weapon's groups"); }
+    { const char *r = getenv("DM_C3_RING"); static const uint32_t w_ring[4] = {0x6d4423e9, 0x6d432beb, 0x6d4233ed, 0x6d413bef};   // ldp d9, d8 / d11, d10 / d13, d12 / d15, d14, [sp, ...]
+      if (!r || atoi(r)) c3_gate(m, 0x1cfee78, w_ring, OBS_C3_RING, c3_ring_obs, "HUD layout helper: the damage ring made round (DM_C3_RING=0 off)"); }
     static const uint32_t w_hp[4] = {0x79418268, 0x321e0108, 0xb900b260, 0x79018268};   // (patch-c3hp2) ldrh w8, [x19, #0xc0]; orr w8, w8, #4; str w0, [x19, #0xb0]; strh w8, [x19, #0xc0]
     c3_gate(m, 0x1a02a8c, w_hp, OBS_C3_HP, c3_hp_obs, "HUD: the player's health changed");
     static const uint32_t w_en[4] = {0xb90002c8, 0x79418008, 0x32000108, 0x93407c35};   // (patch-c3en1) str w8, [x22]; ldrh w8, [x0, #0xc0]; orr w8, w8, #1; sxtw x21, w1

@@ -126,6 +126,8 @@ __attribute__((weak)) int dm_overlay_sr(void) { return 0; }   // front_android.c
 static int c3_hub_blink_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_HUB_BLINK"); v = !(e && atoi(e) == 0); } uint32_t dm_c3_ctx_mask(void); return v && dm_c3_ctx_mask() == ~0u; }   // (c3noblink2) the gear / tab blink for + and - only on the game's own pad, not inside a game menu (the objectives screen asks again from its gamepad hints); DM_C3_HUB_BLINK=0 turns the blink off
 static int c3_blink_start_ok(int64_t nowns, uint32_t hm) { static int64_t last = -1000000000000LL; (void)last; last = nowns; LOG("[c3blink] the game asked for %s%s: the gear / tab blink", (hm & DM_BTN_PLUS) ? "+" : "", (hm & DM_BTN_MINUS) ? "-" : ""); return 1; }   // (c3noblink3) the game decides when to ask (no cooldown); each blink is logged
 __attribute__((weak)) int dm_overlay_stretch(void) { return 0; }
+static _Atomic int g_c3_pic_aspect;   // nx2arm-c3: the shape of the picture on the screen, width / height * 10000 (0 before the first frame)
+int dm_c3_pic_aspect(void) { return atomic_load(&g_c3_pic_aspect); }
 int dm_c3_aspect(void) __attribute__((weak));   // nx2arm-c3: front_android.c   // front_android.c: the pause menu's Fill screen (settings.txt stretch=, the env.txt DM_VK_STRETCH default)
 __attribute__((weak)) int dm_overlay_sharp(void) { return 0; }   // front_android.c: and its Sharpness (settings.txt sharpness=, percent)
 __attribute__((weak)) int dm_save_note(char *out, int cap) { if (cap > 0) out[0] = 0; return OVX_IDLE; }   // front_android.c: the save manager's rows
@@ -2084,11 +2086,18 @@ static int ov_c3_arrowtex(VkCommandBuffer cb, const char *nm, int tip, int none,
 // (c3armi1) the user: which weapon is in hand cannot be seen while cloaked, and only one top HUD told it, with poor pictures: a ready picture beside the counter in every one, by the kind of
 // weapon. The kind comes from the ammunition's name (the game's own list, AllInOne_HUD_3D_Ammo_*.gfx); a name not known here: no picture rather than a wrong one. -1 none
 // 0 pistol 1 smg 2 rifle 3 shotgun 4 sniper 5 heavy 6 rockets 7 launcher 8 charge 9 alien 10 grenade (devtools/c3_weapon_icons.py: the same order and places)
-static int ov_c3_wkind(const char *nm) {
+static int ov_c3_wkind(const char *nm, const char *wn) {   // nm the ammunition, wn the weapon
     static const struct { const char *n; signed char k; } T[] = {{"Lightning", 9}, {"Pinger_", 9}, {"Grunt_", 9}, {"Stalker_", 9}, {"plasma", 9}, {"Heavy_m", 9}, {"FY71alien", 9}, {"Pistol", 0}, {"SMGBullet", 1},
         {"kvolt", 1}, {"KVolt", 1}, {"typhoon", 1}, {"Scar", 2}, {"Grendel", 2}, {"FY71", 2}, {"shotgun", 3}, {"ShotgunShell", 3}, {"Sniper", 4}, {"Gauss", 4}, {"gauss", 4}, {"HeavyBullet", 5}, {"heavy_semi", 5},
         {"HMGBullet", 5}, {"rocket", 6}, {"swarmer", 6}, {"LTagGrenade", 7}, {"AGLGrenade", 7}, {"GrenadeLauncher", 7}, {"c4explosive", 8}, {"explosivegrenade", 10}, {"smokegrenade", 10}, {"flashbang", 10}};
-    if (!nm[0] || strstr(nm, "Arrow")) return -1;
+    // (c3armi2) the user: they did not all match: the Grendel fires its own bullets or heavy ones, so the ammunition alone does not tell. The weapon's own name first; what is under the barrel by its ammunition
+    static const struct { const char *n; signed char k; } N[] = {{"FY71alien", 9}, {"Pinger", 9}, {"Heavy_m", 9}, {"Stalker", 9}, {"Grunt", 9}, {"Lightning", 9}, {"plasma", 9}, {"Hammer", 0}, {"Nova", 0}, {"Revolver", 0},
+        {"ajestic", 0}, {"Pistol", 0}, {"Feline", 1}, {"AY69", 1}, {"ay69", 1}, {"Volt", 1}, {"volt", 1}, {"Typhoon", 1}, {"SCAR", 2}, {"Grendel", 2}, {"FY71", 2}, {"Jackal", 3}, {"Marshall", 3}, {"DSG", 4}, {"Gauss", 4},
+        {"60", 5}, {"70", 5}, {"HMG", 5}, {"JAW", 6}, {"warmer", 6}, {"LTag", 7}, {"ltag", 7}, {"AGL", 7}, {"C4", 8}, {"Detonator", 8}, {"FragGrenades", 10}, {"FlashBang", 10}, {"Flashbang", 10}, {"moke", 10}, {"EMP", 10}};
+    if (wn[0] && strstr(wn, "Bow")) return -1; if (!nm[0] || strstr(nm, "Arrow")) return -1;
+    if (strstr(nm, "_GrenadeLauncher")) return 7;
+    int k = -1; for (unsigned i = 0; k < 0 && i < sizeof N / sizeof *N; i++) if (strstr(wn, N[i].n)) k = N[i].k;
+    if (k >= 0) return (k == 1 || k == 2 || k == 5) && strncmp(nm, "typhoon", 7) && strstr(nm, "hotgun") ? 3 : k;
     for (unsigned i = 0; i < sizeof T / sizeof *T; i++) if (strstr(nm, T[i].n)) return T[i].k;
     return -1;
 }
@@ -2231,6 +2240,17 @@ static int ov_c3_use_cap(VkCommandBuffer cb, const ov_theme *t, float x, float y
         for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { ov_tsp(cb, t, &t->sp[j], x, y, k, a); return 1; }
     return 0;
 }
+// (c3raccogli1) the weapon on the ground in place of the hand, tilted, muzzle up and left (devtools/c3_pickup_icons.py: two rows of 208 px cells under the sheet). 0: not a
+// weapon, or a sheet without them: the hand as before. DM_C3_PICK_WEAPON=0 off
+static int ov_c3_picktex(VkCommandBuffer cb, const ov_theme *t, float x, float y, float k, float a) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_PICK_WEAPON"); on = !(e && !strcmp(e, "0")); }
+    void dm_c3_pick_name(char *, int) __attribute__((weak)); if (!on || !dm_c3_pick_name || !t || t->layout != 1 || t->w != 2048 || t->h < 3060) return 0;
+    char wn[32]; dm_c3_pick_name(wn, sizeof wn); if (!wn[0]) return 0;
+    int w = ov_c3_wkind("x", wn); { static char was[32]; if (strcmp(was, wn)) { snprintf(was, sizeof was, "%s", wn); static int nl; if (nl++ < 100) VKLOG("[c3racc] on the ground: '%s', picture %d", wn, w); } }
+    if (w < 0 || w > 10) return 0;
+    ov_tsprite m = {0, -1, OVT_IDLE, w % 9 * 208, 2644 + w / 9 * 208, 208, 208, 0, 0}; m.ox = -104.f / t->scale; m.oy = -104.f / t->scale;
+    ov_tsp(cb, t, &m, x, y, k * 184.f * 0.94f / 208.f, a); return 1;
+}
 static void ov_c3_use_theme(VkCommandBuffer cb, const ov_theme *t, const ov_tsprite *const c3s[5]) {   // (patch-c3use2; the theme's texture bound)
     int dm_c3_use_state(void), dm_c3_grab_state(void), dm_c3_use_fixed(void); int us = c3s[0] ? dm_c3_use_state() : 0, gs = c3s[2] ? dm_c3_grab_state() : 0; float p0 = ov_c3_pulse(0, us);
     int fx = c3s[0] && dm_c3_use_fixed() && dm_c3_ctx_mask() == ~0u;   // (patch-c3fixy2) the button stays, dimmed, with no prompt
@@ -2245,7 +2265,9 @@ static void ov_c3_use_theme(VkCommandBuffer cb, const ov_theme *t, const ov_tspr
       else {
       int cap = ov_c3_use_cap(cb, t, u[0], u[1], k, us ? 0.9f : 0.35f);
       if (fx && us && soft && cap && ov_c3_redcap(cb, t, u[0], u[1], 184.f / t->scale * k, (p0 - 0.4f) / 0.6f)) p0 = 1.f;   // (c3rosso3) Fixed: always there, so with something to use it beats in red as the other asked keys. The pop-up (there only then) as before
-      ov_tsp(cb, t, c3s[us == 3 && c3s[4] ? 4 : us == 2 && c3s[1] && !(dm_c3_sw && dm_c3_sw(C3SW_HAND)) ? 1 : 0], u[0], u[1], k * (cap ? 0.76f : 1.f), !us ? 0.35f : soft ? p0 : on0 ? 1.f : 0.25f); } }   // (c3pop2: 3 = VIOLA; c3fixy2: 0.35 = no prompt)
+      float ha = !us ? 0.35f : soft ? p0 : on0 ? 1.f : 0.25f;
+      if (!(cap && (us == 1 || us == 2) && ov_c3_picktex(cb, t, u[0], u[1], k, ha)))   // (c3raccogli1)
+      ov_tsp(cb, t, c3s[us == 3 && c3s[4] ? 4 : us == 2 && c3s[1] && !(dm_c3_sw && dm_c3_sw(C3SW_HAND)) ? 1 : 0], u[0], u[1], k * (cap ? 0.76f : 1.f), ha); } }   // (c3pop2: 3 = VIOLA; c3fixy2: 0.35 = no prompt)
     // (patch-c3grab1) AFFERRA (by ZR; c3use8: "Y" on a person) is there only a moment: bigger (DM_C3_GRAB_SCALE, default 1.35 x), it pops in (1.6 x shrinking
     // to its size in 0.25 s) and beats twice a second, a little bigger and brighter at each beat
     static float gsc = -1; if (gsc < 0) { const char *e = getenv("DM_C3_GRAB_SCALE"); gsc = e && atof(e) > 0 ? (float)atof(e) : 1.35f; }
@@ -2436,9 +2458,11 @@ void dm_c3_ammo_name(char *out, int n) __attribute__((weak));   // (patch-c3ammo
 static int ov_c3_ammo_col(const char *nm) {   // the arrow's kind as a colour: normal green, explosive red, electric cyan, air burst orange (-1: not an arrow)
     if (strstr(nm, "ExplosiveArrow")) return SP_RED; if (strstr(nm, "ElectricArrow")) return SP_ACCENT; if (strstr(nm, "AirBurstArrow")) return SP_ORANGE;   /* (c3arancio1) the user: orange (violet before) */ if (strstr(nm, "Arrow")) return SP_GREEN; return -1;
 }
-static int ov_c3_ammo_bullets(const char *nm) {   // the fire mode as bullets: single 1, burst / auto 3, else 0 (the bow, C4: none)
-    if (strstr(nm, "Arrow") || strstr(nm, "Plant")) return 0; const char *u = strrchr(nm, '_'); if (!u) return 0; u++;
-    if (!strcmp(u, "Single")) return 1; if (!strcmp(u, "Rapid") || !strcmp(u, "Auto") || !strcmp(u, "Burst")) return 3; return 0;
+static int ov_c3_ammo_bullets(const char *nm) {   // the fire mode as bullets: single 1, burst / auto 3, else 0 (the bow, C4, grenades, rockets: none)
+    // (c3raffica1) the user: none for the Jackal (an automatic shotgun): the modes that are not named Single / Rapid too (FullAutoShotgun, Shotgun, Sniper, Gauss, KVolt, a mounted gun's Rapid_Mounted)
+    if (strstr(nm, "Arrow") || strstr(nm, "Plant") || strstr(nm, "renade") || strstr(nm, "rocket") || strstr(nm, "missile")) return 0; const char *u = strchr(nm, '_'); if (!u) return 0;
+    if (strstr(u, "FullAuto") || strstr(u, "Rapid") || strstr(u, "Auto") || strstr(u, "Burst") || strstr(u, "KVolt")) return 3;
+    return strstr(u, "Single") || strstr(u, "Shotgun") || strstr(u, "Sniper") || strstr(u, "Gauss") ? 1 : 0;
 }
 static void ov_c3_glow(VkCommandBuffer cb, int c, float x0, float y0, float x1, float y1, float a, float g) {   // a block with a soft halo (two wider, fainter layers)
     ov_block(cb, c, x0 - 2 * g, y0 - 2 * g, x1 + 2 * g, y1 + 2 * g, a * 0.14f); ov_block(cb, c, x0 - g, y0 - g, x1 + g, y1 + g, a * 0.28f); ov_block(cb, c, x0, y0, x1, y1, a);
@@ -2642,7 +2666,8 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (sz > 0) { snprintf(a, sizeof a, "%d", cl); snprintf(b2, sizeof b2, " / %d", rs); } else { a[0] = 0; snprintf(b2, sizeof b2, "%d", rs); }
                 float wa = ov_c3_seg(cb, 0, 0, 0, h, a, 0), wb = ov_c3_seg(cb, 0, 0, 0, h, b2, 0), x = cx - (wa + wb) / 2;
                 int top = dm_c3_top ? dm_c3_top() : 0, bow = strstr(nm, "Arrow") ? 1 : strstr(nm, "Pistol") ? 2 : (strstr(nm, "grenade") || strstr(nm, "Grenade")) ? 3 : 0;   // (c3menu4: names from log 163747: HPistolBullet, SMGBullet, ScarBullet, explosivegrenade)   // (c3menu3) Bars: the weapon's icon and the counter left of the gear; Bars + health: under the health bar
-                int wk = ov_c3_wkind(nm), wt = ov_c3_weapontex(NULL, wk, 0, 0, 0), arcs = dm_c3_hstyle && dm_c3_hstyle() == 1; float ww = h * 2.7f;   // (c3armi1)
+                char wn[32] = ""; { void dm_c3_weapon_name(char *, int) __attribute__((weak)); if (dm_c3_weapon_name) dm_c3_weapon_name(wn, sizeof wn); } int wk = ov_c3_wkind(nm, wn), wt = ov_c3_weapontex(NULL, wk, 0, 0, 0), arcs = dm_c3_hstyle && dm_c3_hstyle() == 1; float ww = h * 2.7f;   // (c3armi1)
+                { static char wasw[84]; char now[84]; snprintf(now, sizeof now, "%s / %s", wn, nm); if (strcmp(wasw, now)) { snprintf(wasw, sizeof wasw, "%s", now); static int nl; if (nl++ < 150) VKLOG("[c3arma] %s: picture %d, bullets %d", now, wk, nb); } }
                 if (wt && !arcs && top != 1 && top != 2) x += ww / 2 + h * 0.1f;   // the weapon left of the count, the two centred together
                 float ho = fmaxf(1.5f, H * 0.0020f), xs = x;   // (c3bordo1) the user: the counter was lost on a bright scene: everything of it twice, first black and a little wider
                 for (int ps = 0; ps < 2; ps++) { g_halo = ps ? 0 : ho; x = xs;
@@ -2661,7 +2686,7 @@ static void ov_c3_hud(VkCommandBuffer cb) {
                 if (a[0]) ov_c3_seg(cb, low ? SP_RED : SP_MINT, x, ty, h, a, 1);
                 ov_c3_seg(cb, !a[0] && low ? SP_RED : SP_MINT, x + wa + (a[0] ? h * 0.10f : 0), ty, h, b2, 1);
                 float by = ty + h + H * 0.012f, lw = fmaxf(1.5f, h * 0.07f);
-                if (top != 1 && top != 2) { bcx = x + wa + wb + h * 0.45f + (float)nb * H * 0.0125f / 2.f; by = ty + h * 0.5f - H * 0.0106f; }   // (c3colpi1) the user: under the count the bullets lay over the game's writings: beside it, as the bow's arrow
+                { bcx = x + wa + wb + h * 0.45f + (float)nb * H * 0.0125f / 2.f; by = ty + h * 0.5f - H * 0.0106f; }   // (c3colpi1) the user: under the count the bullets lay over the game's writings: beside it, as the bow's arrow (the bars too)
                 for (int k = 0; k < nb; k++) {   // (c3hudbullet1) the fire mode as the sheet's bullets (orange): a body, a pointed tip, a base line; 1 or 3
                     float bx = bcx + (k - (nb - 1) / 2.f) * H * 0.0125f, hw = H * 0.0042f, u = H * 0.0036f;
                     ov_block(cb, SP_AMBER, bx - hw, by + u * 2.4f, bx + hw, by + u * 5.2f, 1.f);   // the case
@@ -3405,6 +3430,7 @@ static enum present_result present_window(vkimg_t *im, const int crop[4], double
     { float y0, bh; if (!stretch && dm_overlay_visible() == 1 && ov_band((float)g_sext.width, (float)g_sext.height, &y0, &bh)) {   // the picture across the top, the gamepad under it (ov_band: never on an external display, whose gamepad stays on the phone)
           s = fmin((double)g_sext.width / cw, (double)y0 / ch); dw = (int)(cw * s); dh = (int)(ch * s); dx = ((int)g_sext.width - dw) / 2; dy = ((int)y0 - dh) / 2; } }
     vk_pic_set((float)dx / g_sext.width, (float)dy / g_sext.height, (float)dw / g_sext.width, (float)dh / g_sext.height);
+    if (dh > 0) atomic_store(&g_c3_pic_aspect, (int)(dw * 10000.0 / dh));
     int external = dm_external_active();
     int ovm = external ? 0 : dm_overlay_visible(), menu = external ? -1 : dm_menu_state(), fps = dm_overlay_fps();
     int ui = dmui_wants_frame ? dmui_wants_frame() : 0;   // the shared menu's pixels are wanted this frame (menu open)

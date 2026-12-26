@@ -73,7 +73,7 @@ if __name__ == '__main__':
     cells = [(icon(k, GREY if g else c, N), BOW[g][i]) for g in (0, 1) for i, (k, c) in enumerate(KINDS)]
     cells += [(icon(k, GREY if g else c, T, True), (TIP[g][0] + T * (i & 1), TIP[g][1] + T * (i >> 1))) for g in (0, 1) for i, (k, c) in enumerate(KINDS)]
     for f in ('phone.png', 'phone_verde.png'):
-        p = f'{sys.argv[1]}/nxnative/dm/android/themes/crysis3/{f}'; im = Image.open(p); assert im.mode == 'RGBA' and im.size == (2048, 2644)
+        p = f'{sys.argv[1]}/nxnative/dm/android/themes/crysis3/{f}'; im = Image.open(p); assert im.mode == 'RGBA' and im.width == 2048 and im.height >= 2644
         for c, at in cells:
             old = im.crop(at + (at[0] + c.width, at[1] + c.height)); assert old.getbbox() is None or '--redraw' in sys.argv or old.tobytes() == c.tobytes(), f'{f}: {at} is taken'
             im.paste(c, at)

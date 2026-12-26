@@ -54,7 +54,7 @@ def icon(m, c=PALE):
 if __name__ == '__main__':
     pics = [icon(k()) for k in KINDS]; pics[-1] = pics[-1].crop((51, 0, 161, CH))
     for f in ('phone.png', 'phone_verde.png'):
-        p = f'{sys.argv[1]}/nxnative/dm/android/themes/crysis3/{f}'; im = Image.open(p); assert im.mode == 'RGBA' and im.size == (2048, 2644)
+        p = f'{sys.argv[1]}/nxnative/dm/android/themes/crysis3/{f}'; im = Image.open(p); assert im.mode == 'RGBA' and im.width == 2048 and im.height >= 2644
         for c, (x, y) in zip(pics, CELLS):
             old = im.crop((x, y, x + c.width, y + c.height)); assert old.getbbox() is None or '--redraw' in sys.argv or old.tobytes() == c.tobytes(), f'{f}: {x}, {y} is taken'; im.paste(c, (x, y))
         im.save(p, optimize=True)
