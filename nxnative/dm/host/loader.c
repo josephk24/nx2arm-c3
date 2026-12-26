@@ -850,7 +850,7 @@ static int c3_wm_grp_of(const char *act) {
 static int c3_wm_icon(int g) { return g == C3G_SCOPE ? 1 : g == C3G_BARREL ? (g_c3x_bow ? 6 : 2) : g == C3G_BOTTOM ? 3 : g == C3G_AMMO ? (g_c3x_bow ? 5 : 4) : 0; }
 static int c3_wm_opt(const char *name) { const char *e = getenv(name); return !(e && !strcmp(e, "0")); }
 static int c3_wm_hidden(int g) {   // a group this weapon has not: the bow has no scope / underbarrel, the guns no ammo (DM_C3_WM_HIDE=0: all four shown)
-    static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_WM_HIDE"); en = e && !strcmp(e, "1"); }   // nx2arm-c3: all four letters shown unless DM_C3_WM_HIDE=1 (the player wants them all)
+    static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_WM_HIDE"); en = !(e && !strcmp(e, "0")); }   // (c3arcoxb1) the user: with the bow Y and A do nothing, and four coloured letters look like the kinds of arrow: X and B only
     if (!en || !g_c3x_wknown) return 0;
     return g_c3x_bow ? (g == C3G_SCOPE || g == C3G_BOTTOM) : 0;   // (patch-c3wmb1: the guns have their ammo too, the user's screenshot of the Marshall: B shown)
 }

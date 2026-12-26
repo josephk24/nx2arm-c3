@@ -2143,6 +2143,10 @@ static int8_t g_jc[32];
 // nx2arm-c3 (test, DM_C3_ZLSWIPE=0 turns it off): on the game's pad the aim button (ZL) also does the wheel's actions: a swipe up/right/down/left picks the wheel's
 // place in that direction (as the wheel does) and does it; a touch held DM_C3_JC_MS is the aim held as before, a shorter tap a short aim press. 0 undecided, 1 aim, 2 swiped
 static int8_t g_zs[32];
+// (c3miramuovi1) the user: the aim is held with the thumb that moves, so aiming stood still. The finger that holds the aim (the held aim only, a key in the left half) and slides
+// DM_C3_AIM_MOVE_AT of the height (0.03, about 2 mm) from where it went down is the left stick too, its middle there; a finger on the stick itself comes first. DM_C3_AIM_MOVE=0 off
+static int8_t g_zm[32];
+static float c3_aim_move(void) { static float v = -1; if (v < 0) { const char *e = getenv("DM_C3_AIM_MOVE"), *a = getenv("DM_C3_AIM_MOVE_AT"); v = e && !strcmp(e, "0") ? 0.f : a && atof(a) > 0.005 && atof(a) < 0.3 ? (float)atof(a) : 0.03f; } return v; }
 // nx2arm-c3 (c3zr1, DM_C3_ZRSWIPE=0 off): firing (ZR) on the game's pad: the finger pushed up from where it went down turns the aim on, a signal grows above the button
 // (dm_c3_zr: progress 0..1); at 1 the aim is on (the switch mode: latched on; else ZL held while the finger stays)
 static int8_t g_zr_on[32]; static _Atomic int g_zr_prog;
@@ -2352,7 +2356,7 @@ static void c3_wheel_buzz(void) {
 static struct { int id, moved, sel, last; } g_wh = {-1, 0, -1, -1};
 static _Atomic int g_wh_moved, g_wh_sel = -1, g_wh_last = -1;
 static int c3_wheel_ms(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_WHEEL_MS"); v = e && atoi(e) >= 0 ? atoi(e) : 180; } return v; }
-static float c3_wheel_dead(void) { static float v = -1; if (v < 0) { const char *e = getenv("DM_C3_WHEEL_DEAD"); v = e && atof(e) > 0.005 && atof(e) < 0.3 ? (float)atof(e) : 0.05f; } return v; }
+static float c3_wheel_dead(void) { static float v = -1; if (v < 0) { const char *e = getenv("DM_C3_WHEEL_DEAD"); v = e && atof(e) > 0.005 && atof(e) < 0.3 ? (float)atof(e) : 0.03f; } return v; }   // (c3croceswipe1) the user wanted the shortest swipe: 0.03 of the height, about 2 mm (was 0.05), still above a tap's own wobble
 static int c3_wheel_holdopen(void) {   // (c3wheeldrag1) the user: the wheel opens only when the finger drags, not when it stays on it. DM_C3_WHEEL_HOLDOPEN=1: also after the hold, as before
     static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_WHEEL_HOLDOPEN"); v = e && atoi(e) > 0; } return v; }
 static int c3_wheel_open_at(int64_t now) { int64_t t0 = atomic_load(&g_wh_t0); return t0 && (atomic_load(&g_wh_moved) || (c3_wheel_holdopen() && now - t0 >= (int64_t)c3_wheel_ms() * 1000000)); }
@@ -2393,7 +2397,7 @@ static void c3_wheel_reset(void) { g_wh.id = -1; g_wh.moved = 0; g_wh.sel = -1; 
 static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel) {   // the finger id on the wheel at (x, y); up: lifted
     if (dm_c3_cross_off()) { c3_wheel_reset(); return; }   // (c3cross3) the cross off: the wheel does nothing
     int64_t now = mono_ns();
-    if (g_wh.id != id) { c3_wheel_reset(); g_wh.id = id; atomic_store(&g_wh_t0, g_dt_down[id] ? g_dt_down[id] : now); if (!up) c3_wheel_buzz();   // (c3vibra1) at the touch, as every key; no more at the release of a quick tap
+    if (g_wh.id != id) { c3_wheel_reset(); g_wh.id = id; atomic_store(&g_wh_t0, g_dt_down[id] ? g_dt_down[id] : now);   // (c3vibra2) the user: the touch and the pick were two buzzes run together: none at the touch, one at the pick, or when a quick tap does the last one again
         if (!up && c3_wheel_holdopen()) { pthread_t t; if (!pthread_create(&t, NULL, c3_wheel_holdbuzz, (void *)(intptr_t)atomic_load(&g_wh_t0))) pthread_detach(t); } }   // (c3wheeldrag1: no hold, no buzz for it)
     float dx = x - g_ptr_origin[id][0], dy = y - g_ptr_origin[id][1], dead = c3_wheel_dead() * H;
     if (!g_wh.moved && hypotf(dx, dy) >= dead) { g_wh.moved = 1; atomic_store(&g_wh_moved, 1); }
@@ -2405,7 +2409,7 @@ static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel
     int s = g_wh.sel, last = g_wh.last; c3_wheel_reset();
     if (cancel || dm_c3_ctx_mask() != ~0u) return;
     if (open) { if (s >= 0 && s < ni) c3_wheel_do(items[s]); }   // (the control at that place, patch-c3wsel1; s < 0, the middle: nothing)
-    else if (last >= 0 && whl_has(0, last)) c3_wheel_do(last);   // a quick tap: the last one again (if still in the wheel)
+    else if (last >= 0 && whl_has(0, last)) { c3_wheel_buzz(); c3_wheel_do(last); }   // a quick tap: the last one again (if still in the wheel)
 }
 // patch-c3hub1 (NxBridge, Crysis 3): the gear's row (overlay_layout.h ov_c3_hub_*). g_hub_open: the row is up (since g_hub_t0); g_hub_id, g_hub_item: the finger on one
 // of its icons and which. gfx_vk_present.c reads it (dm_c3_hub)
@@ -2512,7 +2516,7 @@ static void touch_event(const struct dm_front_input *in) {
         g_ptr_ctl[id] = c + 1;
         g_ptr_origin[id][0] = in->p[i].x; g_ptr_origin[id][1] = in->p[i].y;
         g_dt_down[id] = mono_ns();   // (patch-c3run10: doppio tocco = salto)
-        g_jc[id] = 0; g_zs[id] = 0; g_zr_on[id] = 0; g_ps[id] = 0;
+        g_jc[id] = 0; g_zs[id] = 0; g_zm[id] = 0; g_zr_on[id] = 0; g_ps[id] = 0;
         if (c < 0 && dm_c3_jcswipe_on()) for (int q = 0; q < OV_N; q++) if (OV_CTLS[q].kind == OV_BUTTON && OV_CTLS[q].btn == DM_BTN_B && !ov_off(&OV_CTLS[q])) {   // (c3unico1, diagnostic) a touch that just missed the one jump / crouch key
             float jb[4]; ov_box(&OV_CTLS[q], W, H, jb); float ex = (in->p[i].x - jb[0]) / jb[2], ey = (in->p[i].y - jb[1]) / jb[2]; static int nm;
             if (fabsf(ex) < 3.f && fabsf(ey) < 3.5f && nm++ < 200) LOG("[c3unico] missed: %+.2f %+.2f of the key", ex, ey); break; }
@@ -2521,7 +2525,7 @@ static void touch_event(const struct dm_front_input *in) {
         if (c >= 0 && OV_CTLS[c].kind == OV_MENU) { atomic_store(&g_menu_t, mono_ns()); dm_haptics_android_tap(); menu_grab(id, &OV_CTLS[c], in->p[i].x, in->p[i].y, W, H); }
         if (!atomic_exchange(&g_overlay, 1) && !atomic_load(&g_pads)) dm_haptics_android_device(-1);   // keep vibration on a used controller that is still attached
     }
-    uint64_t btn = 0, pop = 0; int32_t lx = 0, ly = 0, rx = 0, ry = 0; float kn[2][2] = {{0, 0}, {0, 0}}, at[2][2] = {{-1, -1}, {-1, -1}}; int open = 0, held[2] = {0, 0};
+    uint64_t btn = 0, pop = 0; int32_t lx = 0, ly = 0, rx = 0, ry = 0; float kn[2][2] = {{0, 0}, {0, 0}}, at[2][2] = {{-1, -1}, {-1, -1}}; int open = 0, held[2] = {0, 0}; int zmv = 0; float zmx = 0, zmy = 0;
     dm_touch t[16]; int n = 0;
     float tlx = 0, tly = 0; int tlo = tl_on();
     static int g_run = 0;   // left stick pushed all the way forward = L3 (sprint), with a little hysteresis
@@ -2597,6 +2601,11 @@ static void touch_event(const struct dm_front_input *in) {
                 if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000) g_zs[id] = 1;
                 else if (!dm_c3_sw(C3SW_ZL)) btn |= DM_BTN_ZL;   // (c3zl1) the held aim (the switch off): pressed at once, not after the tap/hold wait; a short tap still gets its 90 ms pulse on lift
             }
+            if (c3_aim_move() > 0 && !dm_c3_sw(C3SW_ZL) && !c3_det() && b[0] < W * 0.5f) {   // (c3miramuovi1)
+                float mx = x - g_ptr_origin[id][0], my = y - g_ptr_origin[id][1];
+                if (!g_zm[id] && hypotf(mx, my) >= c3_aim_move() * H) { g_zm[id] = 1; g_zs[id] = 1; static int nm; if (nm++ < 100) LOG("[c3mira] the aim's finger moves too"); }
+                if (g_zm[id]) { zmv = 1; zmx = mx; zmy = my; }
+            }
             if (g_zs[id] == 1) btn |= DM_BTN_ZL;
         } else         if (k->kind == OV_BUTTON && k->btn == DM_BTN_B && c3_jcswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: jump button: swipe down = crouch
             static unsigned jcms = 0; if (!jcms) { const char *e = getenv("DM_C3_JC_MS"); jcms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 180; }   // (c3giro1) 180 ms (was 100: a slow swipe down jumped)
@@ -2626,6 +2635,9 @@ static void touch_event(const struct dm_front_input *in) {
         }
     }
     if (!held[0]) g_run = 0;
+    if (zmv && !held[0]) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_STICK_L) {   // (c3miramuovi1) as the stick itself, with its own radius; never the run
+        float b[4], dx, dy; ov_box(&OV_CTLS[i], W, H, b); ov_touch_stick(zmx, zmy, b[2], 0, &dx, &dy);
+        kn[0][0] = dx; kn[0][1] = dy; held[0] = 1; lx = (int32_t)(dx * DM_STICK_MAX); ly = (int32_t)(-dy * DM_STICK_MAX); break; }
     atomic_store(&g_c3_run, g_run);   // (patch-c3skin3)
     if (c3_det() && g_zl_latched) { g_zl_latched = 0; LOG("[c3det] detonator in hand: aim switch off"); }   // (c3det1) the detonator: the aim button is a plain button (it fires the charges)
     if (g_zl_latched && dm_c3_car_pad()) g_zl_latched = 0;   // (c3auto) ZL is the brake there: held, never a switch
