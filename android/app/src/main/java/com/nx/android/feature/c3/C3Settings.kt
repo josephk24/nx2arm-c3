@@ -160,8 +160,8 @@ object C3Rows {
                 "Where you press for the silent kill: the melee key, which blinks, or the Use button's hand, pop-up or fixed as you set it there.",
                 "Dove premi per l'uccisione silenziosa: il tasto pugno, che lampeggia, o la mano del Tasto usa, a comparsa o fissa come l'hai scelta lì."),
             flag("Game hints (beta)", "Suggerimenti (beta)", "c3hints", 1,
-                "The game's written hints on screen, the tutorial's too. Off: they are hidden and the touch keys still blink. From the next start.",
-                "Le scritte di aiuto del gioco, anche quelle del tutorial. No: sono nascoste e i tasti touch lampeggiano lo stesso. Dal prossimo avvio."),
+                "The game's help messages on screen, such as \"Hold ... to pick up\", the tutorial's too. On: you read them, and the Use button shows the hand. Off: a clean screen. The messages are hidden, the key to press still blinks, and near a weapon on the ground the Use button shows that weapon's picture. Best once you know the game. From the next start.",
+                "Le scritte di aiuto del gioco, come \"Mantieni ... per raccogliere\", anche quelle del tutorial. Sì: le leggi, e il Tasto usa mostra la mano. No: schermo pulito. Le scritte sono nascoste, il tasto da premere lampeggia lo stesso e, vicino a un'arma a terra, il Tasto usa mostra il disegno di quell'arma. Consigliato quando conosci già il gioco. Dal prossimo avvio."),
         )),
     )
 }

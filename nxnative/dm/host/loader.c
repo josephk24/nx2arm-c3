@@ -814,6 +814,7 @@ static volatile int64_t g_c3g_last;   // (patch-c3use7) the last time the AFFERR
 // (patch-c3use8) the prompt's target is a person: the shown entry's class name at +0x490 is "Human" (log 05/12 15:24: "use" on Human 3755 = afferra una persona);
 // g_c3g_key: the AFFERRA pop-up's button, 1 = R3 ("special", uccisione silenziosa), 2 = Y ("use" on a Human, afferra)
 static volatile int g_c3v_human, g_c3g_key;
+static volatile int g_c3v_bombmsg;   // (c3bomba1) the written hint on screen is about the grenade / explosives
 #define C3_SILENT_POP_DEFAULT 0   // (c3silenzio2) 0: the melee key (played and liked by the user), 1: the hand
 static int c3h_bit(const char *k) {
     static const char *nm[] = {"nx_a","nx_b","nx_x","nx_y","nx_l3","nx_r3","nx_l","nx_r","nx_zl","nx_zr","nx_start","nx_select","nx_left","nx_up","nx_right","nx_down"};
@@ -871,6 +872,7 @@ static void c3_wgrp_obs(const uint64_t *regs) {
     int k = !strcasecmp(g, "scope") ? C3G_SCOPE : !strcasecmp(g, "barrel") ? C3G_BARREL : !strcasecmp(g, "bottom") ? C3G_BOTTOM : !strcasecmp(g, "ammo") ? C3G_AMMO : 0;
     static int n; const char *it = regs[29] > 0x10000 ? *(const char *const *)(uintptr_t)(regs[29] - 0xd8) : NULL; const uint8_t *e = (const uint8_t *)(uintptr_t)regs[22];   // the accessory's name, as the code around keeps it for the film
     if (n++ < 400) LOG("[c3grp] group '%.24s'%s: '%.40s' b4 %d b5 %d b6 %d b7 %d", g, k ? "" : " (not known)", (uint64_t)it >= 0x10000 ? it : "?", e[0xb4], e[0xb5], e[0xb6], e[0xb7]);
+    if ((uint64_t)it >= 0x10000 && !strncmp(it, "NoAttachment", 12)) return;   // (c3gruppi3) "nothing here" alone is not a choice: the Hammer II showed Y with nothing to pick. A real accessory of the group lists it all the same
     g_c3x_wgroups |= 1u << k;
 }
 // The red ring of a fall or a death, and the red arcs that show where a shot came from (NewDamageIndicator, drawn at main+0x1d018e0): the game shapes them
@@ -1211,7 +1213,8 @@ static void c3_hint_obs(const uint64_t *regs) {
         if (b == 3 && act && !strncmp(act, "minigame_", 9)) { g_c3m_t = now_ns(); g_c3m_w = regs[19]; } else if (k == 1) g_c3m_t = 0;   // (patch-c3pop4)   // (patch-c3pop2) VIOLA: hacking with the visor, Y; (c3pop3) and its minigame (minigame_waveddr_lockon: Y on the wave, log 05/12): the pop-up stays
         if (k) { ly_w = regs[19]; g_c3h_lasty = k; } else if (regs[19] == ly_w) g_c3h_lasty = 0; }
     if (act && ro == 0x19ca8a8 && g_c3i_tr[27]) {   // (patch-c3icon1 / c3icon4) our icon in the game's prompt
-        int fr = c3_icon_for(act, k);
+        int dm_c3_x_in_cross(void) __attribute__((weak));
+        int fr = g_c3v_bombmsg && !strcmp(act, "toggle_weapon") && dm_c3_x_in_cross && dm_c3_x_in_cross() ? 29 : c3_icon_for(act, k);   // (c3bomba1) its picture too
         { int dm_c3_icostyle(void) __attribute__((weak)); int st = dm_c3_icostyle ? dm_c3_icostyle() : 0; if (st > 0 && fr >= 27 && fr <= 48) fr += 34; else if (st > 0 && fr >= 58 && fr <= 60) fr += 29; }   // (c3nano3) the Nanosuit look's jump, swipe and fire are frames 87..89   // (c3styles1) the green set is frames 61..: the same pictures as 27..48 in that style
         if (fr > 0 && fr < (int)(sizeof g_c3i_tr / sizeof g_c3i_tr[0]) && g_c3i_tr[fr]) { *(uint64_t *)((uint8_t *)regs + 808) = g_c3i_tr[fr]; static int nl; if (nl++ < 60) LOG("[c3icon] %s: frame %d instead of %s", act, fr, k); }
     }
@@ -1375,6 +1378,8 @@ uint32_t dm_c3_hint_mask(void) {
     if (dm_c3_heavy()) m &= ~(1u << 3);   // (c3mitra2) its soft blink instead (gfx_vk_present.c)
     m &= ~g_c3h_take;   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
     { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1) m &= ~(1u << 5); }   // (c3giro3: the bow's R3: no pop-up, our R3 key itself lights)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
+    { int dm_c3_x_in_cross(void) __attribute__((weak));   // (c3bomba1) the bomb asked for and the weapons key in the wheel (no double tap there): the bomb's own key, not the cross
+      if ((m & 1u << 2) && g_c3v_bombmsg && dm_c3_x_in_cross && dm_c3_x_in_cross()) m = (m & ~(1u << 2)) | 1u << 16; }
     return m;
 }
 // (patch-c3use3) CHUD_Interactive::Update (main+0x1a0bf80) decides each frame whether the interaction prompt shows: w20, then "this->vtbl[240](this, w20)" at
@@ -1425,10 +1430,16 @@ static void c3_vis_obs(const uint64_t *regs) {
           bm = b[0] == '@' && strstr(b, "BowCharge") != NULL;   // (c3arcomano1) told only by the fire key held, the hand came for a moment when it was let go with the hint still there
           static int nm; if (ml && !g_c3v_melee && nm < 40) { nm++; LOG("[c3hint] melee lesson '%s': the R3 key, no hand", b); } }
       g_c3v_melee = ml; g_c3v_bowmsg = bm; }
+    { int gm = 0, om = 0; uint64_t e1 = regs[25]; if (on && e1 >= 0x10000) { char t[64]; const char *lb = (const char *)e1 + 0x438; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { t[k] = lb[k]; k++; } t[k] = 0;
+          gm = strstr(t, "renade") != NULL || strstr(t, "xplosi") != NULL; om = k && !gm;   // the message's own name: a plain weapon switch asks the same key and must not count
+          static char was_t[64]; static int nt; if (k && nt < 200 && strcmp(was_t, t)) { snprintf(was_t, sizeof was_t, "%s", t); nt++; LOG("[c3grp] message '%s' action '%.40s' bomb %d", t, (const char *)e1 + 0x4d8, gm); } }
+      static int64_t gm_t; if (gm) gm_t = now_ns(); else if (gm_t && (om || now_ns() - gm_t > 700000000)) {   // (c3bomba2) the grenade message is over: what it asked goes with it,
+          int dm_c3_x_in_cross(void) __attribute__((weak)); if (g_c3h_t[2] <= gm_t && dm_c3_x_in_cross && dm_c3_x_in_cross()) g_c3h_t[2] = g_c3h_re[2] = 0; gm_t = 0; }   // or its ask lit the cross under the next message (the ammo crate)
+      g_c3v_bombmsg = gm_t != 0; }
     if (on && was == 0) g_c3m_t = 0;   // (patch-c3pop4) a prompt again: the hacking minigame is over
     static int n; if (was != on && n < 300) { n++; LOG("[c3hint] interaction prompt %s", on ? "shown" : "gone"); }
     static uint64_t last_e; static int nd; uint64_t e = regs[25];
-    { int hu = on && e >= 0x10000 && !strncmp((const char *)e + 0x490, "Human", 5), hw = g_c3v_human;   // (patch-c3use8)
+    { int hu = on && e >= 0x10000 && (!strncmp((const char *)e + 0x490, "Human", 5) || !strcmp((const char *)e + 0x490, "AlienGrunt") || !strcmp((const char *)e + 0x490, "AlienStalker") || !strcmp((const char *)e + 0x490, "AlienHeavy")), hw = g_c3v_human;   // (patch-c3use8; c3frecce1: an alien is grabbed as a person is; by name: AlienHeavyWeapon is a gun, AlienBattery a thing)
       static int32_t sid; int32_t id = 0; if (on && e >= 0x10000) memcpy(&id, (const uint8_t *)e + 1864, 4);   // (patch-c3use9) sticky until the prompt goes or another target
       if (!on) hu = 0; else if (hu) sid = id; else if (hw && (!id || id == sid)) hu = 1;
       g_c3v_human = hu;

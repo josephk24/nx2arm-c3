@@ -587,7 +587,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_CAR0, SP_N = SP_CAR0 + C3_CAR_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_AIMC, SP_AIMN, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_CAR0, SP_N = SP_CAR0 + C3_CAR_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -1497,6 +1497,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
         }
         else if (i == SP_PALE) { static const uint8_t pa[4] = {212, 249, 234, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, pa); }   // (c3tacche1) the energy's ticks
         else if (i >= SP_SIGHT && i <= SP_SIGHTR) { static const uint8_t k[3][4] = {{255, 255, 255, 255}, {135, 210, 185, 255}, {240, 70, 60, 255}}; cv_sight(&strip, x, y, r, k[i - SP_SIGHT]); }   // (c3storto2) Colour, Nanosuit, asked for
+        else if (i == SP_AIMC || i == SP_AIMN) { static const uint8_t k[2][4] = {{110, 215, 255, 255}, {135, 210, 185, 255}}; cv_ring(&strip, x, y, r, fmaxf(2, r * 0.07f), k[i - SP_AIMC]); }   // (c3cerchio1) Colour, Nanosuit
         else if (i == SP_SLID) cv_sliders(&strip, x, y, r, C_WHITE);   // (c3menutasti1)
         else if (i >= SP_LBL0 && i <= SP_LBL2) { static const uint8_t k[2][4] = {{0, 0, 0, 90}, {232, 245, 240, 255}}; float cp = h * C3H_CAP, tr = cp * 0.08f, x0 = x - ui_width(C3H_NAME[i - SP_LBL0], cp, tr) / 2;
             for (int q = 0; q < 8; q++) ui_text(&strip, x0 + 1.6f * cosf(q * 0.7854f), y + 1.6f * sinf(q * 0.7854f), C3H_NAME[i - SP_LBL0], cp, 0.35f, tr, k[0]);
@@ -2242,9 +2243,12 @@ static int ov_c3_use_cap(VkCommandBuffer cb, const ov_theme *t, float x, float y
 }
 // (c3raccogli1) the weapon on the ground in place of the hand, tilted, muzzle up and left (devtools/c3_pickup_icons.py: two rows of 208 px cells under the sheet). 0: not a
 // weapon, or a sheet without them: the hand as before. DM_C3_PICK_WEAPON=0 off
+static int g_c3_hints0 = -1;   // (c3raccogli3) the written hints as this start has them (a change in the menu counts from the next one)
 static int ov_c3_picktex(VkCommandBuffer cb, const ov_theme *t, float x, float y, float k, float a) {
     static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_PICK_WEAPON"); on = !(e && !strcmp(e, "0")); }
     void dm_c3_pick_name(char *, int) __attribute__((weak)); if (!on || !dm_c3_pick_name || !t || t->layout != 1 || t->w != 2048 || t->h < 3060) return 0;
+    if (g_c3_hints0) return 0;   // (c3raccogli3) the user: only with the written hints off; with them
+      // on, the text shows the hand and the button must match it. As read at the start, like the text itself (hle_fs.c)
     char wn[32]; dm_c3_pick_name(wn, sizeof wn);
     static int64_t seen, from; struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); int64_t ms = (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000; static int last = -1; if (ms - seen > 100) { from = ms; last = -1; } seen = ms;
     if (!wn[0] && last < 0) return ms - from < 150;   // the button just came and the prompt is not read yet: an empty key for a moment, not the hand flashing before the weapon
@@ -2258,6 +2262,7 @@ static int ov_c3_picktex(VkCommandBuffer cb, const ov_theme *t, float x, float y
     ov_tsp(cb, t, &m, x, y, k * 184.f * 0.94f / 208.f, a); return 1;
 }
 static void ov_c3_use_theme(VkCommandBuffer cb, const ov_theme *t, const ov_tsprite *const c3s[5]) {   // (patch-c3use2; the theme's texture bound)
+    if (g_c3_hints0 < 0) g_c3_hints0 = dm_c3_hints_saved && dm_c3_hints_saved();
     int dm_c3_use_state(void), dm_c3_grab_state(void), dm_c3_use_fixed(void); int us = c3s[0] ? dm_c3_use_state() : 0, gs = c3s[2] ? dm_c3_grab_state() : 0; float p0 = ov_c3_pulse(0, us);
     int fx = c3s[0] && dm_c3_use_fixed() && dm_c3_ctx_mask() == ~0u;   // (patch-c3fixy2) the button stays, dimmed, with no prompt
     if (!gs) g_c3_gwas = 0;   // (patch-c3grab1) gone: the next one pops in again
@@ -2974,6 +2979,13 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         g_xn = 0;
     }
     if (menu < 0 && !scn) ov_c3_hud(cb);   // (patch-c3hud1)
+    {   // (c3cerchio1) the user: nothing showed the aim switch on: a ring round the aim key's sight, centred on the sight (7 texels right of the key's middle in the Colour sheet)
+        int dm_c3_zl_on(void) __attribute__((weak)); uint32_t dm_c3_ctx_mask(void);
+        if (menu < 0 && !scn && mode == 1 && th && th->layout == 1 && dm_c3_zl_on && dm_c3_zl_on() && dm_c3_ctx_mask() == ~0u)
+            for (int i = 0; i < OV_N; i++) { const ov_ctl *c = &OV_CTLS[i]; if (c->kind != OV_BUTTON || c->btn != DM_BTN_ZL || ov_off(c) || (dm_overlay_gone && dm_overlay_gone(dm_overlay_layout(), i))) continue;
+                float b[4]; ov_box(c, W, H, b); float u = ov_band_h(W, H) / th->dh * dm_overlay_scale() * ov_cscale(c) / th->scale;
+                ov_sprite(cb, ov_c3_nano() ? SP_AIMN : SP_AIMC, b[0] + (ov_c3_nano() ? 0.f : 7.f) * u, b[1], 80.f * u, 0.95f); break; }
+    }
     if (menu < 0 && !scn) ov_c3_press_glows(cb);   // nx2arm-c3: the pressed keys' cyan outlines (the procedural texture bound again)
     if (menu < 0) { ov_c3_wheel_name(cb); ov_c3_hub_names(cb); }   // (patch-c3wheel1 / c3hub1)
     if (edit) {   // every control's box faintly, the chosen one in the accent colour; the toolbar; the prompt over a darker frame

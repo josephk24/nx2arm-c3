@@ -13,12 +13,14 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 No longer a beta. Thank you for your patience with so many versions in just a few days!
 Aim and move with one thumb: while you hold the aim key, move your finger to walk.
 The weapon you are holding shows beside the ammo count, with bullets for single or automatic fire.
-A weapon on the ground shows its own picture on the pick up key.
+With Game hints off, a weapon on the ground shows its own picture on the pick up key.
 Bars: straight, and they turn red when low. The classic cloak icon is light blue instead of violet (the eye stays white), air burst arrows are orange.
 The red damage ring is round on wide screens.
+With the aim locked, a ring shows round the sight. Aliens can be grabbed with the hand and its arrows, like soldiers.
+With the weapons key in the action cross, the grenade key blinks when the game asks for a grenade.
 Game hints is back in the menu (HUD tab): turn it off for a clean screen, the keys still blink.
 The action cross needs a smaller swipe and buzzes once. X and B show only with the bow.
-The weapon menu shows the letters the game really uses.
+The weapon menu shows the letters the game really uses, and only the keys that weapon needs.
 Coming in 1.1: a more direct camera, the minimap at the top and a start page for the exported APK. I work on this alone and in my free time, so please be patient.
 No new PORT is needed: the first PLAY after the update takes longer. Your saves and settings stay as they are.
 

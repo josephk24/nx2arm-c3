@@ -790,6 +790,11 @@ int dm_c3_gren_x(void) {   // the X control's index while the rule is on (X on t
     if (!dm_c3_cross_off() && whl_has(0, xi)) return -1;   // X in the wheel: no double tap, the grenade key stays
     return xi;
 }
+int dm_c3_x_in_cross(void);
+int dm_c3_x_in_cross(void) {   // (c3bomba1) the weapons key (X) is in the wheel: no double tap there, the bomb has its own key
+    int xi = c3_ctl_of(DM_BTN_X), gi = c3_ctl_of(DM_C3_BTN_GRENADE); if (!dm_is_c3() || xi < 0 || gi < 0 || dm_c3_cross_off() || !whl_has(0, xi)) return 0;
+    return whl_has(0, gi) || !atomic_load(&g_cust[0][dm_overlay_layout()][gi][3]);   // (the bomb's key hidden by the player: the cross blinks as before)
+}
 int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in play and in the editor
     (void)layout; if (ctl < 0 || ctl >= OV_N) return 0;
     if (atomic_load(&g_cset) == 4) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; int k = ov_c3_car(c);   // (c3auto) only the vehicle's keys. The user: go, brake and get out are enough; the others come when the game's hint asks for them, and stay until the player gets out (the editor shows them all)
@@ -2162,6 +2167,7 @@ void dm_c3_det_press(int zr) __attribute__((weak));   // (c3det3) loader.c
 static void c3_det_keys(uint64_t bits) { if (dm_c3_det_press && (bits & (DM_BTN_ZR | DM_BTN_ZL)) && dm_c3_ctx_mask() == ~0u) dm_c3_det_press((bits & DM_BTN_ZL) == 0); }
 static volatile int g_zl_latched;   // the aim switch's state (DM_C3_ZL_TOGGLE / the Crysis tab); a short tap on the aim button flips it
 static _Atomic int64_t g_zl_t0; static _Atomic int g_zl_sel = -1;   // the finger on the aim button: since when, and the place it swiped to (-1 none); gfx_vk_present.c draws the hints (dm_c3_zl)
+int dm_c3_zl_on(void); int dm_c3_zl_on(void) { return g_zl_latched && dm_c3_sw(C3SW_ZL); }   // (c3cerchio1) the aim switch on
 int dm_c3_zl(int *sel) { *sel = -1; return 0; }   // (c3mirino4) no swipe on the aim button, so no hints round it
 static int c3_zlswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_ZLSWIPE"); v = !(e && !strcmp(e, "0")); } return v; }
 static int c3_jcswipe(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_JCSWIPE"); v = !(e && !strcmp(e, "0")); } return v && !dm_c3_sw(C3SW_JCOFF); }   // (c3jcs1) the menu row Jump / crouch swipe turns it off live
