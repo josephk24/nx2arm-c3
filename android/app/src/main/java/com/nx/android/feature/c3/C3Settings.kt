@@ -70,6 +70,7 @@ object C3Rows {
     private fun bit(en: String, it: String, b: Int, hEn: String, hIt: String) = C3Row(en, it, hEn, hIt, OFF_ON,
         { s -> mask(s) shr b and 1 }, { s, v -> put(s, 1 shl b, v shl b) })
     private val SLOW = listOf(0, 2, 3, 5, 10)
+    private val SENS = (50..200 step 10).toList()   // overlay_layout.h OV_C3_SENS_MIN..MAX
     // c3map=<place>,<key> (front_android.c): the place 0 high, 1 the game's own; the key 0 the visor, 2 none
     private fun map(s: C3SettingsFile) = s.getPair("c3map") ?: (1 to 0)
     private val mapHigh = { s: C3SettingsFile -> map(s).first == 0 }
@@ -124,12 +125,13 @@ object C3Rows {
             steps("Icons", "Icone", "c3icons", 0, listOf(0, 1), listOf("Colour" to "Colorate", "Nanosuit" to "Nanosuit"),
                 "The look of the touch keys and of the pictures in the game's hints. The colour of the menu in the game follows it: cyan for Colour, green for Nanosuit.", "L'aspetto dei tasti touch e delle icone nei suggerimenti del gioco. Il colore del menu nel gioco lo segue: azzurro con Colorate, verde con Nanosuit."),
             bit("Direct look (beta)", "Visuale diretta (beta)", 12,
-                "How your finger turns the view. Off (advised): your finger goes through the game's gyroscope, always ready. On: your finger turns the camera itself. " +
-                    "After the game starts, look left and right with your finger for a few seconds, then let go: it has to find the camera first. " +
-                    "It may do this again after a death or a new level. If the view jumps or stops, turn it off.",
-                "Come il dito gira la visuale. No (consigliato): il dito passa dal giroscopio del gioco, sempre pronto. Sì: il dito gira direttamente la telecamera. " +
-                    "Dopo l'avvio guarda a destra e a sinistra col dito per qualche secondo, poi lascia: prima deve trovare la telecamera. " +
-                    "Può rifarlo dopo una morte o un nuovo livello. Se la visuale salta o si blocca, spegnila."),
+                "How your finger turns the view. On: your finger turns the camera itself, ready from the first moment. Off: your finger goes through the game's gyroscope.",
+                "Come il dito gira la visuale. Sì: il dito gira direttamente la telecamera, pronta dal primo istante. No: il dito passa dal giroscopio del gioco."),
+            steps("Sensitivity", "Sensibilità", "c3sens", 100, SENS, SENS.map { "$it%" to "$it%" },
+                "How fast your finger turns the view when you are not aiming. Higher: faster. It does not change aiming with the phone's motion.",
+                "Quanto veloce il dito gira la visuale quando non miri. Più alto: più veloce. Non cambia la mira muovendo il telefono."),
+            steps("Aim sensitivity", "Sensibilità in mira", "c3sensa", 100, SENS, SENS.map { "$it%" to "$it%" },
+                "The same while you aim. Lower it for finer aiming.", "La stessa cosa mentre miri. Abbassala per una mira più precisa."),
             steps("Kill distance", "Uccisione silenziosa: distanza", "c3kd", 3, listOf(2, 3), listOf("Original (2 m)" to "Originale (2 m)", "3 m" to "3 m"),
                 "How close you must be for the silent kill, cloaked. Original shows it only from very close: if you no longer see it, put 3 m back.",
                 "Quanto devi essere vicino per l'uccisione silenziosa col mantello. Originale: solo da molto vicino. Se non la vedi più, rimetti 3 m."),

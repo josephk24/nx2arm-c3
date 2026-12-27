@@ -113,7 +113,9 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | Original (off) |
 | Jump / crouch | Two keys, or one key: swipe it up to jump, down to crouch (two pictures: arrows or swipe) | Two keys |
 | Icons (*restart*) | Colour, or Nanosuit (white pictures on green keys). The menu's colour follows it | Nanosuit |
-| Direct look (beta) | The finger turns the camera directly instead of through the gyroscope. See the known limits | Off |
+| Direct look (beta) | The finger turns the camera directly instead of through the gyroscope | Off |
+| Sensitivity | How fast the finger turns the view, 50 to 200% | 100% |
+| Aim sensitivity | The same while you aim | 100% |
 | Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | Original (2 m) |
 | Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | Original (140) |
 
@@ -141,7 +143,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 
 - Beta, one tested phone. No performance promises on other devices.
 - The vehicles' touch gamepad (beta08) is new and tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
-- Direct look (beta) is off at the start and still being worked on. It needs a few seconds to find the view: look left and right with your finger, then let go for a moment. When the game runs slowly, or after you leave the app and come back, it can take much longer or make the game stutter. Until it is found the gyroscope does the aiming. If it bothers you, turn it off.
+- Direct look (beta) is off at the start. In a vehicle the finger still works through the gyroscope.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
 - With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.

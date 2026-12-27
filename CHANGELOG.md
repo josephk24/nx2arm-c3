@@ -21,7 +21,11 @@ With the weapons key in the action cross, the grenade key blinks when the game a
 Game hints is back in the menu (HUD tab): turn it off for a clean screen, the keys still blink.
 The action cross needs a smaller swipe and buzzes once. X and B show only with the bow.
 The weapon menu shows the letters the game really uses, and only the keys that weapon needs.
-Coming in 1.1: a more direct camera, the minimap at the top and a start page for the exported APK. I work on this alone and in my free time, so please be patient.
+Direct look (beta) is made again: the finger turns the game's own view, ready from the first moment and after every load. It no longer searches the memory.
+New rows in the CRYSIS tab: Sensitivity and Aim sensitivity, how fast your finger turns the view.
+In a vehicle the get out key blinks when the game shows it. With the silent kill on the hand, the melee key no longer blinks beside it.
+A key the game asks for turns red on its edge only. Nanosuit: hexagon keys in the weapon menu.
+Coming in 1.1: the minimap at the top and a start page for the exported APK. I work on this alone and in my free time, so please be patient.
 No new PORT is needed: the first PLAY after the update takes longer. Your saves and settings stay as they are.
 
 ## v0.4.1-beta09 - 2026-12-25

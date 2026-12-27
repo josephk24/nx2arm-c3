@@ -911,7 +911,7 @@ uint32_t dm_c3_car_keys(void);
 uint32_t dm_c3_car_keys(void) { return g_c3x_car_keys; }   // front_android.c
 static void c3_ctx_hint(const char *act, int b, uint64_t w) {
     if (!strncmp(act, "xi_v_", 5) || !strncmp(act, "v_", 2)) { c3_car_set(1, act); if (g_c3x_car && b >= 0 && b < 16) g_c3x_car_keys |= 1u << b; }
-    else if (g_c3x_car && now_ns() - g_c3x_car_t > 700000000 && (!strcmp(act, "use") || !strcmp(act, "itemPickup") || !strcmp(act, "special") || !strcmp(act, "stopusing") || !strcmp(act, "respawn")
+    else if (g_c3x_car && now_ns() - g_c3x_car_t > 700000000 && (!strcmp(act, "itemPickup") || !strcmp(act, "special") || !strcmp(act, "stopusing") || !strcmp(act, "respawn")
              || !strcmp(act, "skip_loadingscreen") || !strcmp(act, "menu_open_customizeweapon"))) c3_car_set(0, act);
     int weap = !strncmp(act, "menu_toggle_", 12) && (strstr(act, "barrel") || strstr(act, "bottom") || strstr(act, "scope") || strstr(act, "ammo"));
     if (weap && b >= 0 && b < 16) { if (!g_c3x_weapon) for (int i = 0; i < 16; i++) g_c3x_grp[i] = 0; g_c3x_grp[b] = (unsigned char)c3_wm_grp_of(act); }   // (patch-c3wm1)
@@ -1152,6 +1152,7 @@ static int c3_icon_for(const char *act, const char *key) {
     if (c3_icon_mode() == 1 && (!strncmp(act, "xi_v_", 5) || !strncmp(act, "v_", 2))) {   // (c3auto) a vehicle's hint: the picture of its key (frames 122..129 Colour, 130..137 Nanosuit: devtools/c3_car_prompts.py; the order of android/c3_car_icons.h)
         static const char *const ck[8] = {"nx_zr", "nx_zl", "nx_b", "nx_y", "nx_a", "nx_l3", "nx_l", "nx_r"};
         for (int i = 0; i < 8; i++) if (!strcmp(key, ck[i])) return 122 + (nano ? 8 : 0) + i; return 0; }
+    if (c3_icon_mode() == 1 && g_c3x_car && !strcmp(act, "use")) return 125 + (nano ? 8 : 0);   // (c3scendi1)
     if (!strcmp(act, "nanosuit_toggleVision")) return 27;
     if (!strcmp(act, "menu_open_customizeweapon")) return 28;
     if (!strcmp(act, "grenade") || !strcmp(act, "xi_grenade") || !strcmp(act, "throwgrenade")) return 29;
@@ -1211,6 +1212,7 @@ static void c3_hint_obs(const uint64_t *regs) {
         if (b == 3 && act && (!strcmp(act, "use") || strstr(act, "ickup"))) k = 1; else if (b == 5 && act && !strcmp(act, "special")) k = 3;
         else if (b == 3 && act && (!strcmp(act, "visor_hacking") || !strncmp(act, "minigame_", 9))) k = 4;
         if (b == 3 && act && !strncmp(act, "minigame_", 9)) { g_c3m_t = now_ns(); g_c3m_w = regs[19]; } else if (k == 1) g_c3m_t = 0;   // (patch-c3pop4)   // (patch-c3pop2) VIOLA: hacking with the visor, Y; (c3pop3) and its minigame (minigame_waveddr_lockon: Y on the wave, log 05/12): the pop-up stays
+        if (g_c3h_lasty == 3 && k != 3 && (k || regs[19] == ly_w)) g_c3h_t[5] = g_c3h_re[5] = 0;   // (c3mano2) the game asks something else now (the cloak off, a "use"): the melee key's blink goes with its request
         if (k) { ly_w = regs[19]; g_c3h_lasty = k; } else if (regs[19] == ly_w) g_c3h_lasty = 0; }
     if (act && ro == 0x19ca8a8 && g_c3i_tr[27]) {   // (patch-c3icon1 / c3icon4) our icon in the game's prompt
         int dm_c3_x_in_cross(void) __attribute__((weak));
@@ -1282,6 +1284,7 @@ int dm_c3_use_state(void) {
       int64_t n2 = now_ns(); if (g_c3m_t && n2 - g_c3m_t < (int64_t)hk * 1000000 && !(g_c3v_on > 0 && n2 - g_c3v_t < 500000000)) return 3; }
     static int ms = -1; if (ms < 0) { const char *e = getenv("DM_C3_USE_MS"); ms = e && atoi(e) > 0 ? atoi(e) : 6000; }
     int64_t now = now_ns();
+    if (g_c3x_car) return 0;   // (c3scendi1)
     // (patch-c3use3) the game's own decision, seen less than half a second ago: shown exactly while the prompt is on screen and its last request was Y use / pickup
     if (g_c3v_on >= 0 && now - g_c3v_t < 500000000) {
         if (g_c3v_on && g_c3h_lasty == 4 && (g_c3h_take & 8u)) return !g_c3v_notuse || now - g_c3v_hack_t < 700000000 ? 3 : 0;   // (c3lucch1) not while another hint is on screen (night vision's, log 223840); the visor's own hint flickers between two hacking ones: 0.7 s
@@ -1376,8 +1379,9 @@ uint32_t dm_c3_hint_mask(void) {
     // (c3mitra1) the user: at a mounted machine gun two keys blinked together, R3 (tear it off) and Y (let it go): R3 alone. Y asked by itself blinks as before
     if (g_c3h_stopt && g_c3h_spect > g_c3h_stopt - 3000000000LL) m &= ~(1u << 3);
     if (dm_c3_heavy()) m &= ~(1u << 3);   // (c3mitra2) its soft blink instead (gfx_vk_present.c)
-    m &= ~g_c3h_take;   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
-    { int dm_c3_grab_state(void); if (dm_c3_grab_state() == 1) m &= ~(1u << 5); }   // (c3giro3: the bow's R3: no pop-up, our R3 key itself lights)   // (patch-c3use6: R3 "special" has its pop-up by ZR; Y "use" is a take bit already)
+    m &= ~(g_c3x_car ? g_c3h_take & ~8u : g_c3h_take);   // (c3scendi1)
+    //   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
+    { int dm_c3_grab_state(void), dm_c3_r3bow(void), dm_c3_bow_drawn(void); if (dm_c3_grab_state() == 1 || (c3_silent_pop() && !g_c3v_melee && !g_c3v_bowmsg && !dm_c3_bow_drawn() && !dm_c3_r3bow())) m &= ~(1u << 5); }   // (c3mano1) silent kill on the hand: the melee key never blinks for it, not even once the hand is gone (cloak off, another message); the bow's R3 and the melee lesson still light it
     { int dm_c3_x_in_cross(void) __attribute__((weak));   // (c3bomba1) the bomb asked for and the weapons key in the wheel (no double tap there): the bomb's own key, not the cross
       if ((m & 1u << 2) && g_c3v_bombmsg && dm_c3_x_in_cross && dm_c3_x_in_cross()) m = (m & ~(1u << 2)) | 1u << 16; }
     return m;
@@ -1447,7 +1451,7 @@ static void c3_vis_obs(const uint64_t *regs) {
     if (on && e >= 0x10000 && e != last_e && regs[19] >= 0x10000 && nd < 120) { nd++; c3_dump_entry(e, regs[19]); }
     last_e = on ? e : 0;
 }
-static void c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, void (*fn)(const uint64_t *), const char *what);
+static int c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, void (*fn)(const uint64_t *), const char *what);   // 1: the gate is in
 // (patch-c3ctx0, diagnostic for the pads by context) main+0x19ca700 releases a CControllerButtons (its flash objects [336] [344]): a prompt's or a menu legend's
 // button going away. Logged with its widget and caller, to see whether a menu's closing shows here
 static void c3_rel_obs(const uint64_t *regs) {
@@ -1675,12 +1679,12 @@ static void c3_hint_install(module_t *m) {
       c3_gate(m, 0x19e9100, w_amm, OBS_C3_AMMO, c3_ammo_obs, "HUD ammo element update (diagnostic: ammo counts; DM_C3_AMMOLOG=0 off)"); }
     if (c3aa_enabled() || (getenv("DM_C3_HEV") && atoi(getenv("DM_C3_HEV")))) c3_gate(m, 0x1a029e0, w_hev, OBS_C3_HEV, c3_hev_obs, "HUD event handler (the suit's mode; DM_C3_HEV=1: every event)");   // (patch-c3aa1)
 }
-static void c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, void (*fn)(const uint64_t *), const char *what) {
-    if (off + 16 > m->code_end || memcmp(m->base + off, want, 16)) { LOG("[c3hint] [RED] main+%#llx is not the expected code (another game or version): no gate", (unsigned long long)off); return; }
+static int c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, void (*fn)(const uint64_t *), const char *what) {
+    if (off + 16 > m->code_end || memcmp(m->base + off, want, 16)) { LOG("[c3hint] [RED] main+%#llx is not the expected code (another game or version): no gate", (unsigned long long)off); return 0; }
     uint32_t *st = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    if (st == MAP_FAILED) { LOG("[c3hint] [RED] mmap failed"); return; }
+    if (st == MAP_FAILED) { LOG("[c3hint] [RED] mmap failed"); return 0; }
     unsigned kg = (unsigned)key_value(KEY_KGATE);
-    if (kg > 511) { LOG("[c3hint] [RED] key KGATE %u too large", kg); munmap(st, 4096); return; }
+    if (kg > 511) { LOG("[c3hint] [RED] key KGATE %u too large", kg); munmap(st, 4096); return 0; }
     int i = 0;
     st[i++] = 0xa9bf7bfd;                                   // stp x29, x30, [sp, #-16]!
     st[i++] = 0xd53bd05e;                                   // mrs x30, tpidr_el0
@@ -1693,12 +1697,22 @@ static void c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, v
     st[i++] = 0x58000050; st[i++] = 0xd61f0200;             // ldr x16, #8 ; br x16
     uint64_t back = (uint64_t)m->base + off + 16; memcpy(&st[i], &back, 8); i += 2;
     __builtin___clear_cache((char *)st, (char *)st + 4096);
-    if (mprotect(st, 4096, PROT_READ | PROT_EXEC)) { LOG("[c3hint] [RED] mprotect failed"); return; }
+    if (mprotect(st, 4096, PROT_READ | PROT_EXEC)) { LOG("[c3hint] [RED] mprotect failed"); return 0; }
     g_c3h_base = (uint64_t)m->base;
     gate_register((uint64_t)&st[ret], "obs", id, off); gate_obs_set(id, fn);
     uint32_t site[4] = {0x58000050, 0xd61f0200}; uint64_t to = (uint64_t)st; memcpy(&site[2], &to, 8);
-    if (!dm_module_code_write(m, off, site, 16)) { LOG("[c3hint] [RED] cannot write main+%#llx", (unsigned long long)off); return; }
-    LOG("[c3hint] gate on main+%#llx (%s), stub %p, KGATE %u", (unsigned long long)off, what, (void *)st, kg);
+    if (!dm_module_code_write(m, off, site, 16)) { LOG("[c3hint] [RED] cannot write main+%#llx", (unsigned long long)off); return 0; }
+    LOG("[c3hint] gate on main+%#llx (%s), stub %p, KGATE %u", (unsigned long long)off, what, (void *)st, kg); return 1;
+}
+void dm_c3_look_obs(const uint64_t *regs) __attribute__((weak));   // android/c3_cam.c, in Crysis 3's build only
+static void c3_look_install(module_t *m) {   // Direct look: the finger's turn goes into the game's own. Its own switch is live (the menu's row), so the gate is always in, whatever DM_C3_HINT says
+#ifdef __ANDROID__   // the stub reads the gate through bionic's TLS_SLOT_APP
+    static const uint32_t w_look[4] = {0x1e270300, 0x2d488e62, 0x1e214044, 0x1e2a0808};   // fmov s0, w24; ldp s2, s3, [x19, #0x44]; fneg s4, s2; fmul s8, s0, s10
+    if (dm_c3_look_obs && !c3_gate(m, 0x179b918, w_look, OBS_C3_LOOK, dm_c3_look_obs, "CPlayerRotation::Process, the turn of this frame"))
+        LOG("[c3dlook] [RED] the game's view is not where it was expected (another version of the game?): Direct look works through the gyroscope");
+#else
+    (void)m;
+#endif
 }
 
 void load_modules(const char *dir, const char **names, int n) {
@@ -1724,7 +1738,7 @@ void load_modules(const char *dir, const char **names, int n) {
     force_init();
     t = now_ns(); for (int i = 0; i < g_nmod; i++) relocate(&g_mod[i]); tr = now_ns() - t;
     force_check();
-    for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) c3_hint_install(&g_mod[i]);   // (patch-c3hint)
+    for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) { c3_look_install(&g_mod[i]); c3_hint_install(&g_mod[i]); }   // (patch-c3hint)
     preload_nros(dir);   // mapped now, relocated when the game loads them (hle_ro.c)
     { void hlecount_seal(void); hlecount_seal(); }   // DM_HLECOUNT: relocation done, seal the counting stub pages as read-only executable
     if (getenv("DM_SYMCHECK")) LOG("DM_SYMCHECK: %lu symbol lookups at load time, hash and linear disagree %lu", g_symchk_n, g_symchk_bad);
