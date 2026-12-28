@@ -36,10 +36,23 @@ def icon(a, b, size=128, zoom=1.12):
     return o.convert('RGBa').resize((size, size), Image.LANCZOS, (m, m + cy, N * S - m, N * S - m + cy)).convert('RGBA')
 
 
+def slim(size=128, zoom=1.12):   # the Nanosuit look's (gfx_vk_present.c cv_expl_slim): a slim launcher, the C4 as an outline
+    a = math.radians(22); t = Image.new('L', (N * S, N * S)); d = ImageDraw.Draw(t)
+    for p in (((-52, -5), (38, -5), (38, 5), (-52, 5)), ((-60, -10), (-52, -5), (-52, 5), (-60, 10)), ((40, -8), (50, -5), (62, 0), (50, 5), (40, 8)), ((-4, 8), (3, 8), (0, 24), (-7, 24)), ((0, -13), (16, -13), (16, -8), (0, -8))):
+        d.polygon([((90 + x * math.cos(a) + y * math.sin(a)) * S, (66 - x * math.sin(a) + y * math.cos(a)) * S) for x, y in p], fill=255)
+    b = Image.new('L', t.size); d = ImageDraw.Draw(b); X = lambda x, y: ((96 + x) * S, (113 + y) * S); w = round(4.6 * S)
+    d.rounded_rectangle(X(-42, -25.2) + X(42, 31), 7 * S, outline=255, width=w)
+    for y in (-6.7, 12.6): d.line(X(-41, y) + X(41, y), fill=255, width=round(3.2 * S))
+    for r, f, o in ((17.6, 0, None), (14.3, None, 255), (3.4, 255, None)): d.ellipse(X(-r, 2.5 - r) + X(r, 2.5 + r), fill=f, outline=o, width=w if o else 0)
+    gap = t.filter(ImageFilter.MaxFilter(2 * round(3.4 * S) + 1)).point(lambda v: 255 - v); m = ImageChops.lighter(t, ImageChops.multiply(b, gap))
+    o = Image.new('RGBA', t.size); o.putalpha(m.filter(ImageFilter.GaussianBlur(4 * S)).point(lambda v: int(v * 0.9))); top = Image.new('RGBA', t.size, WHITE + (255,)); top.putalpha(m); o.alpha_composite(top)
+    q = N * S * (1 - 1 / zoom) / 2; cy = -2 * S; return o.convert('RGBa').resize((size, size), Image.LANCZOS, (q, q + cy, N * S - q, N * S - q + cy)).convert('RGBA')
+
+
 if __name__ == '__main__':
     p = sys.argv[1]; head, lit = R.load(p); assert len(head['ops']) == 1 and head['ops'][0][0] != 'c', 'not one literal'
     sheet = Image.new('RGBA', (560, 280), (58, 72, 74, 255))
-    for n, (cid, im) in enumerate(((130, icon(BLACK, RED)), (41054, icon(WHITE, WHITE)))):
+    for n, (cid, im) in enumerate(((130, icon(BLACK, RED)), (41054, slim()))):
         s, e, _, w, h, _ = next(t for t in R.bitmaps(lit) if t[2] == cid); assert (w, h) == im.size
         q = bytearray(); t = im.tobytes()
         for k in range(0, len(t), 4): r, g, b, a = t[k:k + 4]; q += bytes((a, r * a // 255, g * a // 255, b * a // 255))

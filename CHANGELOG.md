@@ -13,19 +13,57 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 No longer a beta. Thank you for your patience with so many versions in just a few days!
 Aim and move with one thumb: while you hold the aim key, move your finger to walk.
 The weapon you are holding shows beside the ammo count, with bullets for single or automatic fire.
-With Game hints off, a weapon on the ground shows its own picture on the pick up key.
+With Written hints off, a weapon on the ground shows its own picture on the pick up key.
 Bars: straight, and they turn red when low. The classic cloak icon is light blue instead of violet (the eye stays white), air burst arrows are orange.
 The red damage ring is round on wide screens.
 With the aim locked, a ring shows round the sight. Aliens can be grabbed with the hand and its arrows, like soldiers.
 With the weapons key in the action cross, the grenade key blinks when the game asks for a grenade.
-Game hints is back in the menu (HUD tab): turn it off for a clean screen, the keys still blink.
-The action cross needs a smaller swipe and buzzes once. X and B show only with the bow.
+Written hints is back in the menu (HUD tab): turn it off for a clean screen, the keys still blink.
+The action cross needs a smaller swipe. X and B show only with the bow.
 The weapon menu shows the letters the game really uses, and only the keys that weapon needs.
-Direct look (beta) is made again: the finger turns the game's own view, ready from the first moment and after every load. It no longer searches the memory.
-New rows in the GAME tab: Sensitivity and Aim sensitivity, how fast your finger turns the view.
+Your finger now turns the game's own view directly, for everyone, from the first moment and after every load. It is always on, so the Direct look row is gone. In a vehicle the finger still works through the gyroscope.
+New rows in the GAME tab: Look sensitivity and Aim sensitivity, how fast your finger turns the view. 50 is the normal speed and feels the same on every screen size.
 In a vehicle the get out key blinks when the game shows it. With the silent kill on the hand, the melee key no longer blinks beside it.
-A key the game asks for turns red on its edge only. Nanosuit: hexagon keys in the weapon menu.
-Coming in 1.1: the minimap at the top and a start page for the exported APK. I work on this alone and in my free time, so please be patient.
+The HUD tab is shorter: one HUD row (Tab, Bars, Arcs, or the game's own), our ammo count always in the centre, the high minimap at 80%.
+Silent kill button is in the CRYSIS tab now. Sharpness is back in the GRAPHICS tab.
+The hand: its edge beats light blue for a silent kill and red to grab. For a weapon, a door or a lock it stays still.
+Fewer options, so what is left works better: the look is always Nanosuit, the use key is a pop-up, jump and crouch have a key each, the cloak key has its classic picture. If you had chosen something else, it changes.
+Nanosuit: hexagon keys in the weapon menu.
+The keys of every pad have a softer look: a shaded ground and a thin edge. The fire key shows a round with its muzzle flash. Red is the game's own red.
+The FPS counter is one small line, with smooth letters.
+The visor key and the night vision key no longer blink together: only the one the message is about, as long as it is there.
+With the visor on the minimap it is no longer in the action cross too, and while the binoculars are open its key there is as big as on the pad.
+The small keys are easier to hit: they take touches a little further out, and a touch on a key is always that key's.
+The fire key has the same slim, quiet edge as the others, and the jump, crouch, explosives and reload pictures are slimmer.
+The weapon menu's gear is green, as the arrows of the key that changes weapon.
+In the layout editor the same percentage is the same size on the screen, whichever the key.
+A thin dark line round the keys' pictures keeps them clear on bright scenes.
+The hints of play use the very pictures of the keys, and with the bow in hand the fire hint shows the bow.
+The grenade in the action cross with the weapon key out of it: the game's request for a grenade shows and lights the grenade, not the weapon key.
+With the visor and night vision both on, the pad no longer disappears as in a film.
+When the game does not open the weapon menu, its key no longer opens the suit's menu instead.
+The action cross's key is slimmer, and its ring and dots spread out while it is touched.
+The Nanosuit look's keys have a darker line inside their edge.
+The weapon menu's hexagons have clearer tones, the same on the keys and beside the weapon.
+With a heavy gun or a heavy Ceph weapon, the keys show what they do there: the gun with an arrow up on the melee key (red all the time) tears it off its mount, the way out on Y lets it go.
+A key the game asks for beats with a red light behind its picture instead of a red edge, easier to notice. Light blue is the silent kill alone, on the hand and on the melee key; a grab, a kick or a blow is red.
+Aiming through a scope, with the finger or by moving the phone, is slower the more it magnifies, so a sniper rifle can be aimed. Plain sights keep their speed.
+The menu in the game is in a new order: each tab's rows stand in groups with their names. Show FPS is now the first row of GRAPHICS, Written hints is in the HUD tab.
+The view no longer jumps when you close a menu after moving the phone.
+The action cross buzzes when you touch it and when you lift your finger on an icon, no longer at every icon you pass.
+With the minimap at the top, the visor's picture stands under the map as a piece of it.
+The way out of a heavy weapon shows with every Ceph weapon, after a load or a menu too.
+Motion aiming on foot turns the view directly, as the finger does: slow movements are no longer lost, and Crysis 3's own gyroscope speed does not change it.
+The action cross vibrates much more softly than the keys.
+A, B, X and Y of the menus' pad and of the suit's are one size and evenly spaced (a pad you arranged yourself stays as it is), and the in-game menu's movement and look sliders stand apart from the opacity, under their own name.
+Rumble is the game's vibration alone and Touch feedback the keys': each works with the other off.
+The in-game menu scrolls from any row: up or down scrolls, sideways moves a slider.
+The gyroscope has its own group in the menu: Motion aiming on or off, and the new Gyro sensitivity and Gyro aim sensitivity, 1 to 100 (greyed out while it is off).
+The minimap at the top (beta) is always in the same corner and of the same size, whatever the game's Safe Area and the picture's shape (20:9, 16:9, 16:10). The tutorial's box, the video calls and the alien weapons' panel go right under it, leaning the same way, instead of on it. A key of yours that would lie on it moves beside it.
+With the minimap at the top a tap on it always opens the visor: the Visor on the minimap row is gone.
+Bow: the aim goes off after the shot again. In some saves it stayed on.
+A new port shows Original (off) for the weapon menu's slow motion in the game too, as the start page does.
+Coming in 1.1: a start page for the exported APK. I work on this alone and in my free time, so please be patient.
 No new PORT is needed: the first PLAY after the update takes longer. Your saves and settings stay as they are.
 
 ## v0.4.1-beta09 - 2026-12-25

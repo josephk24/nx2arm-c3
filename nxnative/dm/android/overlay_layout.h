@@ -21,13 +21,14 @@ int dm_ui_it(void);   // nx2arm-c3: Italian, the player's choice (the Game tab's
 // nx2arm-c3: the Italian of the overlay's English texts, one table (the English stays the key; a text with no row stays English)
 static inline const char *tr_it(const char *en) {
     static const char *const T[][2] = {
-        {"Show gamepad", "Mostra gamepad"}, {"Opacity", "Opacit\xc3\xa0 gamepad"}, {"Edit layout", "Modifica layout"}, {"Run distance", "Distanza corsa"}, {"Sensitivity", "Sensibilit\xc3\xa0"}, {"Aim sensitivity", "Sensibilit\xc3\xa0 in mira"}, {"Rumble", "Vibrazione"},
+        {"Show gamepad", "Mostra gamepad"}, {"Opacity", "Opacit\xc3\xa0 gamepad"}, {"Edit layout", "Modifica layout"}, {"Run distance", "Distanza corsa"}, {"Gyroscope", "Giroscopio"}, {"Gyro sensitivity", "Sensibilit\xc3\xa0 giroscopio"}, {"Gyro aim sensitivity", "Giroscopio in mira"}, {"Touch keys", "Tasti touch"}, {"Vibration and touch", "Vibrazione e tocco"}, {"Saves and language", "Salvataggi e lingua"}, {"Performance", "Prestazioni"}, {"Picture", "Immagine"}, {"Suit and weapons", "Nanotuta e armi"}, {"Silent kill", "Uccisione silenziosa"}, {"On the screen", "Sullo schermo"}, {"Keys and hints", "Tasti e suggerimenti"},
+        {"Pad sensitivity", "Sensibilit\xc3\xa0 pad"}, {"Look sensitivity", "Sensibilit\xc3\xa0 visuale"}, {"Aim sensitivity", "Sensibilit\xc3\xa0 in mira"}, {"Rumble", "Vibrazione"},
         {"Show FPS", "Mostra FPS, watt, temp. batteria"}, {"Super resolution", "Super risoluzione"}, {"Fill screen", "Riempi schermo"}, {"Sharpness", "Nitidezza"},
         {"Mode", "Modalit\xc3\xa0"}, {"Export save", "Esporta salvataggio"}, {"Import save", "Importa salvataggio"}, {"Face buttons", "Tasti del controller"},
         {"Frame generation", "Generazione fotogrammi"}, {"Target FPS", "FPS obiettivo"}, {"Audio output", "Uscita audio"}, {"Stick area", "Area degli stick"},
         {"FPS row", "Riga FPS"}, {"SOC row", "Riga temperatura"}, {"BAT row", "Riga batteria e watt"}, {"Driver row", "Riga driver"}, {"Graph row", "Grafico dei tempi"},
         {"Position", "Posizione"}, {"Colour", "Colore"}, {"Outline", "Contorno"}, {"Size", "Grandezza"}, {"Resume", "Riprendi"}, {"Exit game", "Esci"},
-        {"Exit game?", "Uscire dal gioco?"}, {"Original (2 m)", "Originale (2 m)"}, {"Original (140)", "Originale (140)"}, {"Game hints (beta, restart)", "Suggerimenti (beta, riavvio)"}, {"Silent kill button", "Uccisione silenziosa"}, {"Melee key", "Tasto pugno"}, {"Hand", "Mano"}, {"Profile", "Profilo FPS"}, {"Profile (restart)", "Profilo FPS (al riavvio)"}, {"GPU turbo", "GPU turbo"}, {"Dynamic resolution", "Risoluzione dinamica"}, {"Language", "Lingua"}, {"Touch feedback", "Feedback tattile"}, {"Fixed (beta)", "Fisso (beta)"}, {"Circle (beta)", "Cerchio (beta)"}, {"Key (beta)", "Tasto (beta)"}, {"Off", "No"}, {"Light", "Leggero"}, {"Medium", "Medio"}, {"Strong", "Forte"}, {"Background pipelines", "Pipeline in sottofondo"}, {"Keep the draw order", "Ordine dei disegni"}, {"Fix NaN pixels (restart)", "Correggi pixel NaN (riavvio)"}, {"Per-queue NVN state (restart)", "Stato per coda NVN (riavvio)"}, {"Automatic armour", "Armatura automatica"}, {"Aim: lock with a tap", "Mira: blocca con un tocco"}, {"Bow: aim off after the shot", "Arco: togli mira dopo il tiro"}, {"Slow motion in the weapon menu", "Rallentatore nel menu armi"}, {"Action swipe", "Swipe delle azioni"}, {"Outline on the pressed button", "Contorno sul tasto premuto"}, {"Use button", "Tasto USA"}, {"One hand for every action (beta)", "Una mano per ogni azione (beta)"}, {"Visor on the minimap", "Visore sulla mappa"}, {"Minimap size", "Dimensione mappa"}, {"Minimap place", "Posizione mappa"}, {"Minimap place (beta)", "Posizione mappa (beta)"}, {"Action cross", "Attiva croce"}, {"Jump / crouch", "Salto/abbassati"}, {"Icons (restart)", "Icone (riavvio)"}, {"Direct look (beta)", "Visuale diretta (beta)"}, {"Kill distance (restart)", "Uccis. distanza (riavvio)"}, {"Kill angle (restart)", "Uccis. angolo (riavvio)"}, {"Original ammo (restart)", "Munizioni orig. (riavvio)"}, {"Colour", "Colorate"}, {"Green", "Verdi"}, {"One key: arrows", "Un tasto: frecce"}, {"One key: swipe", "Un tasto: scorri"}, {"Two keys", "Due tasti"}, {"Swipe", "Scorri"}, {"Cross", "Croce"}, {"Wheel", "Ruota"}, {"Centre HUD", "HUD centrale"}, {"Flat", "Piatto"}, {"Arcs", "Semicerchi"}, {"Off", "Spento"}, {"Top tab", "Scheda in alto"}, {"Gear", "Ingranaggio"}, {"Ammo in the centre", "Munizioni al centro"}, {"Physical controller", "Controller fisico"}, {"Cloak key", "Tasto invisibilit\xc3\xa0"}, {"Top HUD", "HUD in alto"}, {"Tab", "Scheda"}, {"Bars", "Barre"}, {"Bars + health", "Barre + salute"}, {"Bars + health (beta)", "Barre + salute (beta)"}, {"Arcs (beta)", "Semicerchi (beta)"}, {"Cross (beta)", "Croce (beta)"}, {"Automatic (beta)", "Automatico (beta)"}, {"Eye", "Occhio"}, {"Circle", "Cerchio"}, {"Classic", "Classica"}, {"Automatic", "Automatico"}, {"Yes", "S\xc3\xac"}, {"No", "No"}, {"Visor", "Visore"}, {"Cloak", "Invisibilità"}, {"None", "Nessuno"}, {"High", "Alta"}, {"Middle", "Media"}, {"Low", "Bassa"}, {"Original", "Originale"}, {"Pop-up", "A comparsa"}, {"Fixed", "Fisso"}, {"Circle", "Cerchio"}, {"Key", "Tasto"}, {"Show FPS, watts, battery temp.", "Mostra FPS, watt, temp. batteria"},
+        {"Exit game?", "Uscire dal gioco?"}, {"Original (2 m)", "Originale (2 m)"}, {"Original (140)", "Originale (140)"}, {"Hand pop-up", "Mano a comparsa"}, {"Original (off)", "Originale (no)"}, {"Vehicle pad", "Pad del veicolo"}, {"Written hints (restart)", "Suggerimenti scritti (riavvio)"}, {"Original (restart)", "Originale (riavvio)"}, {"Silent kill button", "Tasto"}, {"Melee key", "Tasto pugno"}, {"Hand", "Mano"}, {"Profile", "Profilo FPS"}, {"Profile (restart)", "Profilo FPS (al riavvio)"}, {"GPU turbo", "GPU turbo"}, {"Dynamic resolution", "Risoluzione dinamica"}, {"Language", "Lingua"}, {"Touch feedback", "Feedback tattile"}, {"Fixed (beta)", "Fisso (beta)"}, {"Circle (beta)", "Cerchio (beta)"}, {"Key (beta)", "Tasto (beta)"}, {"Off", "No"}, {"Light", "Leggero"}, {"Medium", "Medio"}, {"Strong", "Forte"}, {"Background pipelines", "Pipeline in sottofondo"}, {"Keep the draw order", "Ordine dei disegni"}, {"Fix NaN pixels (restart)", "Correggi pixel NaN (riavvio)"}, {"Per-queue NVN state (restart)", "Stato per coda NVN (riavvio)"}, {"Automatic armour", "Armatura automatica"}, {"Aim: lock with a tap", "Mira: blocca con un tocco"}, {"Bow: aim off after the shot", "Arco: togli mira dopo il tiro"}, {"Slow motion in the weapon menu", "Rallentatore nel menu armi"}, {"Action swipe", "Swipe delle azioni"}, {"Outline on the pressed button", "Contorno sul tasto premuto"}, {"Use button", "Tasto USA"}, {"One hand for every action (beta)", "Una mano per ogni azione (beta)"}, {"Minimap size", "Dimensione mappa"}, {"Minimap place", "Posizione mappa"}, {"Minimap place (beta)", "Posizione mappa (beta)"}, {"Action cross", "Attiva croce"}, {"Jump / crouch", "Salto/abbassati"}, {"Icons (restart)", "Icone (riavvio)"}, {"Direct look (beta)", "Visuale diretta (beta)"}, {"Kill distance (restart)", "Distanza (riavvio)"}, {"Kill angle (restart)", "Angolo (riavvio)"}, {"Original ammo (restart)", "Munizioni orig. (riavvio)"}, {"Colour", "Colorate"}, {"Green", "Verdi"}, {"One key: arrows", "Un tasto: frecce"}, {"One key: swipe", "Un tasto: scorri"}, {"Two keys", "Due tasti"}, {"Swipe", "Scorri"}, {"Cross", "Croce"}, {"Wheel", "Ruota"}, {"Centre HUD", "HUD centrale"}, {"Flat", "Piatto"}, {"Arcs", "Semicerchi"}, {"Off", "Spento"}, {"Top tab", "Scheda in alto"}, {"Gear", "Ingranaggio"}, {"Ammo in the centre", "Munizioni al centro"}, {"Physical controller", "Controller fisico"}, {"Cloak key", "Tasto invisibilit\xc3\xa0"}, {"Top HUD", "HUD in alto"}, {"Tab", "Scheda"}, {"Bars", "Barre"}, {"Bars + health", "Barre + salute"}, {"Bars + health (beta)", "Barre + salute (beta)"}, {"Arcs (beta)", "Semicerchi (beta)"}, {"Cross (beta)", "Croce (beta)"}, {"Automatic (beta)", "Automatico (beta)"}, {"Eye", "Occhio"}, {"Circle", "Cerchio"}, {"Classic", "Classica"}, {"Automatic", "Automatico"}, {"Yes", "S\xc3\xac"}, {"No", "No"}, {"Visor", "Visore"}, {"Cloak", "Invisibilità"}, {"None", "Nessuno"}, {"High", "Alta"}, {"Middle", "Media"}, {"Low", "Bassa"}, {"Original", "Originale"}, {"Pop-up", "A comparsa"}, {"Fixed", "Fisso"}, {"Circle", "Cerchio"}, {"Key", "Tasto"}, {"Show FPS, watts, battery temp.", "Mostra FPS, watt, temp. batteria"},
         {"Motion aiming", "Giroscopio"}, {"Edit", "Apri editor"}, {"Export", "Esporta"}, {"Import", "Importa"}, {"Select", "Scegli"},
         {"Docked", "Dock"}, {"Handheld", "Portatile"}, {"Label", "Scritta"}, {"No limit", "Senza limite"}, {"Half", "Met\xc3\xa0 schermo"}, {"Circle", "Cerchio"},
         {"ON", "ON"}, {"OFF", "OFF"}, {"Back", "Indietro"}, {"Cancel", "Annulla"}, {"Reset", "Ripristina"}, {"Save", "Salva"}, {"Hide", "Nascondi"}, {"Show", "Mostra"},
@@ -211,7 +212,9 @@ static inline float ov_reach(const ov_ctl *c, const float b[4], float H) {
     return c->kind == OV_BUTTON || c->kind == OV_MENU ? fmaxf(m * 0.10f, OV_REACH_MIN * H * dm_overlay_scale() - m) : m * 0.5f;   // (patch-c3tondi: margine dei tasti 0.25 -> 0.10)
 }
 // A small area between adjacent face buttons lets one thumb press both without changing their individual hit areas.
+int dm_is_c3(void);
 static inline uint64_t ov_face_combo(const ov_ctl *layout, float x, float y, float W, float H) {
+    if (dm_is_c3()) return 0;   // Crysis 3 has no use for two face keys in one touch: in its menus a touch between A and B confirmed and went back together
     const uint64_t face = DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y;
     for (int i = 0; i < OV_N; i++) {
         const ov_ctl *a = &layout[i]; if (a->kind != OV_BUTTON || !(a->btn & face) || ov_off(a)) continue;
@@ -280,7 +283,7 @@ static inline int fpso_scale(int base, int size) { return size == FPSO_SMALL ? (
 // (x, y, width, height: the window's for touches, the raster's for drawing), so the touches and the drawing agree ----
 enum { OVM_OVERLAY, OVM_OPACITY, OVM_EDIT, OVM_RUMBLE, OVM_FPS, OVM_SR, OVM_STRETCH, OVM_SHARP, OVM_MODE, OVM_EXPORT, OVM_IMPORT, OVM_PAD, OVM_AUDIO,
        OVM_PIN, OVM_OC, OVM_FRAMEGEN, OVM_FG_TARGET, OVM_FG_IMPORT, OVM_MOTION,
-       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_DYN, OVM_LANG, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, OVM_C3_USE, OVM_C3_HAND, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_T_ASYNC, OVM_T_ORDER, OVM_T_NAN, OVM_T_QVP, OVM_HAPT, OVM_C3_ACT, OVM_C3_HSTYLE, OVM_C3_TABST, OVM_C3_AMMO, OVM_C3_CTL, OVM_C3_CLOAKST, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_HUDO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA, OVM_C3_HINTS, OVM_C3_SKP, OVM_C3_RUN, OVM_C3_SENS, OVM_C3_SENSA, OVM_RESUME, OVM_EXIT, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
+       OVM_ROW_FPS, OVM_ROW_SOC, OVM_ROW_BAT, OVM_ROW_DRV, OVM_ROW_GRAPH, OVM_POS, OVM_COLOUR, OVM_OUTLINE, OVM_SIZE, OVM_ZONE, OVM_DYN, OVM_LANG, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_SWIPE, OVM_C3_RING, OVM_C3_USE, OVM_C3_HAND, OVM_C3_HUDSZ, OVM_C3_HUDPOS, OVM_T_ASYNC, OVM_T_ORDER, OVM_T_NAN, OVM_T_QVP, OVM_HAPT, OVM_C3_ACT, OVM_C3_HSTYLE, OVM_C3_TABST, OVM_C3_AMMO, OVM_C3_CTL, OVM_C3_CLOAKST, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_HUDO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA, OVM_C3_HINTS, OVM_C3_SKP, OVM_C3_RUN, OVM_C3_SENS, OVM_C3_SENSA, OVM_C3_SENSG, OVM_C3_SENSGA, OVM_RESUME, OVM_EXIT, OVM_TAB, OVM_N };   // OVM_TAB: the tabs' row;
             // OVM_EXIT: the bottom row's Exit game half — the row keeps OVM_RESUME as its item, the draw and menu_touch split it at one midline
             // OVM_PIN: the frame-rate pin, one value on with each press (follow, 60, 40, 30 — DM_FPS_PIN, live: the governor re-reads it every 30 frames);
             // OVM_OC: the GPU's turbo clock, on or off (DM_GPU_TURBO, live); neither has a bit of its own in dm_menu_state — a press bumps the change toggle (bit 30), as the stick area's row does
@@ -301,7 +304,12 @@ static inline int ovm_tabs(void) { return OVM_TABS; }
 int dm_is_c3(void);   // c3_game.c
 static inline int ovm_tabs(void) { return dm_is_c3() ? OVM_TABS : 2; }   // (2026-12-18) the CRYSIS and HUD tabs in Crysis 3's runtime only
 #endif
-#define OVM_PER_TAB 12   // (a tab's rows: as many for every tab, the panel keeps its size; Audio output sits with the gamepad's settings)
+#ifdef DM_LINUX
+#define OVM_PER_TAB 12
+#else
+#define OVM_PER_TAB 14
+#endif
+// (a tab's rows: as many for every tab, the panel keeps its size; Audio output sits with the gamepad's settings)
 #ifdef DM_LINUX
 // The Linux front (front_linux.c): the touch gamepad's own rows (shown, opacity, the layout editor, the
 // sticks' touch area), the save manager and the audio picker are the app's — not listed here; a physical
@@ -322,11 +330,11 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 // nx2arm-c3: four tabs. Gioco: what a player touches while playing (the gamepad, the counter, the gyroscope, rumble, saves, audio);
 // Grafica: the picture and the frame rate; Crysis: the game's own switches (patch-c3 series, next step); Prove: the technical rows
 // (the approved mock-up, crysis2/layout/menu_*.png: only these rows; the rest of nx2Arm's rows are gone from the menu, their settings stay as they are)
-static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_C3_RUN, OVM_C3_SENS, OVM_C3_SENSA, OVM_FPS, OVM_MOTION, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG},   // (c3ctlauto1) no Physical controller row: it works by itself
+static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_EDIT, OVM_OPACITY, OVM_C3_RUN, OVM_C3_SENS, OVM_C3_SENSA, OVM_MOTION, OVM_C3_SENSG, OVM_C3_SENSGA, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG, -1},   // (c3ctlauto1) no Physical controller row: it works by itself
                                                            // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
-                                                         {OVM_PIN, OVM_DYN, OVM_MODE, OVM_SR, OVM_OC, -1, -1, -1, -1, -1, -1, -1},
-                                                         {OVM_C3_USE, OVM_C3_AA, OVM_C3_ZL, OVM_C3_BOW, OVM_C3_SLOW, OVM_C3_JCS, OVM_C3_ICO, OVM_C3_DLOOK, OVM_C3_KD, OVM_C3_KA, -1, -1},
-                                                         {OVM_C3_HSTYLE, OVM_C3_AMMO, OVM_C3_ACT, OVM_C3_CLOAKST, OVM_C3_HUDPOS, OVM_C3_MAPKEY, OVM_C3_HUDSZ, OVM_C3_HUDO, OVM_C3_SKP, OVM_C3_HINTS, -1, -1}};
+                                                         {OVM_FPS, OVM_PIN, OVM_DYN, OVM_OC, OVM_MODE, OVM_SR, OVM_SHARP, -1, -1, -1, -1, -1, -1, -1},
+                                                         {OVM_C3_ZL, OVM_C3_BOW, OVM_C3_AA, OVM_C3_SLOW, OVM_C3_SKP, OVM_C3_KD, OVM_C3_KA, -1, -1, -1, -1, -1, -1, -1},
+                                                         {OVM_C3_HSTYLE, OVM_C3_HUDPOS, OVM_C3_ACT, OVM_C3_HINTS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start
 static const char *const OVM_T_ENV[4] = {"DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP"};
@@ -385,8 +393,9 @@ static inline int ov_menu_item(int tab, int row) {
 int dm_ov_choices(int item);   // gfx_vk_present.c: how many values a row steps through, 0 for the others
 #define OV_C3_RUN_MIN 100    // (c3corsa1) how far forward the finger goes before the run starts, percent of the stick's radius (the Run distance slider, settings.txt c3run=)
 #define OV_C3_RUN_MAX 300   // (c3corsa2) the user: a scale, 1 / 1.5 / 2 / 2.5 / 3
-#define OV_C3_SENS_MIN 50    // the finger's look, percent of its own speed, by 10 (the Sensitivity and Aim sensitivity sliders, settings.txt c3sens= / c3sensa=)
-#define OV_C3_SENS_MAX 200
+#define OV_C3_SENS_MIN 1    // the finger's look, 50 its own speed (the Sensitivity and Aim sensitivity sliders, settings.txt c3look= / c3looka=)
+#define OV_C3_SENS_MAX 100
+static inline int ov_c3_sens_no(int item) { return item == OVM_C3_SENS ? 0 : item == OVM_C3_SENSA ? 1 : item == OVM_C3_SENSG ? 2 : item == OVM_C3_SENSGA ? 3 : -1; }   // which of the four a row is (front_android.c g_c3sens), -1 none
 #define OV_OPACITY_MIN 20    // the gamepad's opacity, percent (the Opacity slider, settings.txt opacity=)
 #define OV_OPACITY_MAX 80
 // what the menu shows (-1 = closed): bit 0 the gamepad is on, bit 1 rumble is on, bit 2 docked, bit 3 the frame rate shown, bits 4..7 the highlighted row + 1
@@ -420,8 +429,29 @@ static inline int ov_menu_row_at(float x, float y, float W, float H) {   // the 
     float q[4]; ov_menu_rowrect(r, 0, q); int i = (int)floorf((y - q[1]) / q[3]);
     return i >= 0 && i < OVM_VIEW_ROWS ? i : -1;
 }
-static inline int ov_menu_body_count(int tab) {
-    int n = 0; for (int row = 1; row < OVM_ROWS - 1; row++) n += ov_menu_item(tab, row) >= 0; return n;
+// Crysis 3's menu: each tab's rows in groups, half a row of space above each with its name (the user's wish: apart, and told what they are). The group a row begins, NULL inside one
+static inline const char *ov_menu_group(int item) {
+    switch (item) {
+    case OVM_EDIT: return "Touch keys";
+    case OVM_C3_RUN: return "Pad sensitivity";
+    case OVM_MOTION: return "Gyroscope";
+    case OVM_RUMBLE: return "Vibration and touch";
+    case OVM_EXPORT: return "Saves and language";
+    case OVM_FPS: return "Performance";
+    case OVM_MODE: return "Picture";
+    case OVM_C3_ZL: return "Aim";
+    case OVM_C3_AA: return "Suit and weapons";
+    case OVM_C3_SKP: return "Silent kill";
+    case OVM_C3_HSTYLE: return "On the screen";
+    case OVM_C3_ACT: return "Keys and hints";
+    default: return NULL;
+    }
+}
+static inline float ov_menu_gap(int tab, int row) {   // how much space there is above a row, all together, in rows
+    float g = 0; for (int r = 1; r <= row && r < OVM_ROWS - 1; r++) if (ov_menu_item(tab, r) >= 0 && ov_menu_group(ov_menu_item(tab, r))) g += 0.5f; return g;
+}
+static inline int ov_menu_body_count(int tab) {   // (the space counts)
+    int n = 0; for (int row = 1; row < OVM_ROWS - 1; row++) n += ov_menu_item(tab, row) >= 0; return n + (int)ceilf(ov_menu_gap(tab, OVM_ROWS - 2));
 }
 static inline int ov_menu_scroll_limit(int tab) { int n = ov_menu_body_count(tab) - OVM_VISIBLE; return n > 0 ? n : 0; }
 static inline int ov_menu_body_row(int tab, int index) {
@@ -433,7 +463,7 @@ static inline int ov_menu_body_index(int tab, int row) {
     return -1;
 }
 static inline float ov_menu_scroll_slot(int tab, float offset, int row) {
-    return row == 0 ? 0 : row == OVM_ROWS - 1 ? OVM_VIEW_ROWS - 1 : 1 + ov_menu_body_index(tab, row) - offset;
+    return row == 0 ? 0 : row == OVM_ROWS - 1 ? OVM_VIEW_ROWS - 1 : 1 + ov_menu_body_index(tab, row) + ov_menu_gap(tab, row) - offset;
 }
 static inline int ov_menu_scroll_rowrect(const float p[4], int tab, float offset, int row, float r[4]) {
     if (ov_menu_item(tab, row) < 0) return 0;
@@ -447,10 +477,12 @@ static inline int ov_menu_scroll_row_at(float x, float y, float W, float H, int 
     if (slot < 0 || slot >= OVM_VIEW_ROWS) return -1;
     if (slot < 1) return 0;
     if (slot >= OVM_VIEW_ROWS - 1) return OVM_ROWS - 1;
-    return ov_menu_body_row(tab, (int)floorf(slot - 1 + offset));
+    float v = slot - 1 + offset; int n = 0;
+    for (int row = 1; row < OVM_ROWS - 1; row++) if (ov_menu_item(tab, row) >= 0) { float top = (float)n++ + ov_menu_gap(tab, row); if (v >= top && v < top + 1) return row; }
+    return -1;   // the space between two groups
 }
 static inline float ov_menu_scroll_reveal(int tab, float offset, int row) {
-    int n = 0; for (int r = 1; r < OVM_ROWS - 1; r++) if (ov_menu_item(tab, r) >= 0) {
+    float n = ov_menu_gap(tab, row); for (int r = 1; r < OVM_ROWS - 1; r++) if (ov_menu_item(tab, r) >= 0) {
         if (r == row) { if (n < offset) offset = n; else if (n + 1 > offset + OVM_VISIBLE) offset = n - OVM_VISIBLE + 1; break; } n++;
     }
     int limit = ov_menu_scroll_limit(tab); return offset < 0 ? 0 : offset > limit ? limit : offset;

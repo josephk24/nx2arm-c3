@@ -38,7 +38,7 @@ Taken on the test phone with beta04.
 ## What is in this fork
 
 - A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
-- Two icon styles, Colour and Nanosuit, and several looks for the health and energy bars at the top.
+- The Nanosuit look for keys and hints, and several looks for the health and energy bars at the top.
 - A pad editor for the game pad and for the menu pads.
 - Helpers for touch: automatic armour, and if you want them: aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
@@ -66,12 +66,10 @@ Menu, GAME tab, **Edit layout**.
 
 ### The minimap at the top (beta)
 
-HUD tab, *Minimap place*: High. The game draws the map inside its own Safe Area, so with another border the map can be cut on the left
-and the visor key can sit off it. In that case open **Safe Area** in the game's own options and bring the side borders in, a little at a time,
-until the whole map shows and the visor key sits on its corner. With the picture shape at 16:9 or 16:10 (bars at the sides) the visor key does not sit on the map's corner:
-turn off *Visor on the minimap* there. The game shows no number; on the test phone it looks like this:
-
-![The game's Safe Area screen as set on the test phone](docs/c3/img/safe-area.jpg)
+HUD tab, *Minimap place*: High. The minimap goes to the top left corner, always in the same place and of the same size, whatever the game's own
+**Safe Area** and the picture's shape (20:9, 16:9 or 16:10). A tap on it opens the visor, whose key sits on its corner.
+The messages the game shows in that corner (the tutorial's box, the video calls, the panel of the alien weapons) go right under it, so nothing covers it.
+A key of yours that would lie on it moves beside it while you play, and so does the FPS counter.
 
 ![The minimap at the top with the visor key on its corner, Nanosuit icons](docs/c3/img/minimap-high.jpg)
 
@@ -86,10 +84,11 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Edit layout | The pad editor | |
 | Opacity | How see-through the keys are | 80% |
 | Run distance | How far you push the left stick before the run starts: 1, 1.5, 2, 2.5 or 3 (higher: later) | 2 |
-| Sensitivity | How fast the finger turns the view, 50 to 200% | 100% |
-| Aim sensitivity | The same while you aim | 100% |
-| Show FPS, watts, battery temp. | A counter in a corner | Off |
-| Motion aiming | Aim by moving the phone (gyroscope). To turn it off use this row, not Crysis 3's own options: looking around with your finger uses the game's gyroscope too, and would stop working | On |
+| Look sensitivity | How fast the finger turns the view, 1 to 100 (50: normal, 100: twice as fast) | 50 |
+| Aim sensitivity | The same while you aim | 50 |
+| Motion aiming | Aim by moving the phone (gyroscope). To turn it off use this row, not Crysis 3's own options: in a vehicle your finger looks around through the game's gyroscope option, and would stop working | On |
+| Gyro sensitivity | How fast moving the phone turns the view, 1 to 100; only with Motion aiming on | 50 |
+| Gyro aim sensitivity | The same while you aim | 50 |
 | Rumble | The game's vibration | On |
 | Touch feedback | A short tap of vibration on each press | On |
 | Export save / Import save | Copies your saves out, or back in | |
@@ -98,26 +97,25 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 
 | Option | What it does | Start |
 |---|---|---|
+| Show FPS, watts, battery temp. | A counter in a corner | Off |
 | Profile | 30, 40 or 60 fps. 30 is the tested one; the others heat the phone more and drop in heavy places | 30 |
 | Dynamic resolution | Lowers the resolution when the scene is heavy | Off |
+| GPU turbo | Keeps the graphics chip at full speed: fewer drops, more heat | On |
 | Mode | Handheld or docked. Docked is heavier | Handheld |
 | Super resolution | Sharpens the enlarged picture, costs little | On |
-| GPU turbo | Keeps the graphics chip at full speed: fewer drops, more heat | On |
+| Sharpness | How much Super resolution sharpens, 0 to 100% | 0% |
 
 ### CRYSIS
 
 | Option | What it does | Start |
 |---|---|---|
-| Use button | The hand appears only when needed, or is always there | Pop-up |
-| Automatic armour | Turns the armour on when you are hit | On |
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
 | Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
-| Slow motion in the weapon menu | Slows the game 2x to 10x while the weapon menu is open | Original (off) |
-| Jump / crouch | Two keys, or one key: swipe it up to jump, down to crouch (two pictures: arrows or swipe) | Two keys |
-| Icons (*restart*) | Colour, or Nanosuit (white pictures on green keys). The menu's colour follows it | Nanosuit |
-| Direct look (beta) | The finger turns the camera directly instead of through the gyroscope | Off |
+| Automatic armour | Turns the armour on when you are hit | On |
+| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open | Original (off) |
+| Silent kill button | Original: the melee key. Hand pop-up: a hand by the fire key | Original |
 | Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | Original (2 m) |
-| Kill angle (*restart*) | From which side it works: 140 (the game's own), 180, 240 or 360 degrees | Original (140) |
+| Kill angle (*restart*) | From which side it works: 140 (the game's own), 240 or 360 degrees | Original (140) |
 
 With the game's own values (2 m, 140) the silent kill shows only when you are very close and behind the enemy. If you want it easier, choose 3 m and 360. A port made before beta09 keeps 5x, 3 m and 360.
 
@@ -125,13 +123,10 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 
 | Option | What it does | Start |
 |---|---|---|
-| Top HUD | Health and energy at the top: Tab, Bars, Bars + health, Arcs, or Off | Tab |
-| Ammo in the centre | Our ammo counter in the middle, instead of the game's box | Yes |
+| HUD | Tab, Bars or Arcs: ours, with the ammo count in the centre. Original (*restart*): the game's own | Tab |
+| Minimap place | High (beta): the minimap in the top left corner, always in the same place. There a tap on the map opens the visor | Original |
 | Action cross | Groups some keys in one cross | No |
-| Cloak key | Its picture: the crossed eye or the classic one | Eye |
-| Minimap place, visor and size | Moves the minimap to the top (beta). There a tap on the map opens the visor, and you choose its size | Original |
-| Silent kill button | On the melee key, or on the Use button's hand | Melee key |
-| Original ammo (*restart*) | Shows the game's own ammo box | No |
+| Written hints (*restart*) | The game's help sentences. The keys to press blink always, with Off too | On |
 
 ## Tips
 
@@ -143,7 +138,6 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 
 - Beta, one tested phone. No performance promises on other devices.
 - The vehicles' touch gamepad (beta08) is new and tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
-- Direct look (beta) is off at the start. In a vehicle the finger still works through the gyroscope.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
 - With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.

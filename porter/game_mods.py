@@ -31,10 +31,10 @@
 #       nothing changes. (Crysis 3: the HUD's weapon / ammo box out of the way, our own counter stands for it.) scale resizes it in place;
 #       "font": {"<text field id>": [<old height>, <new height>]} (twips) changes the letters of a text field, only from the old height;
 #       every_run: done at every rebuild of the runtime too, not only at the Port (derive_paks).
-#   {"op": "pak_text", "src_pak": ..., "entry": ..., "pak": ..., "sub": [["<regex>", "<text>"], ...], "count": <n>, "if_file": "<name>", "backup_save": "<name>"}
+#   {"op": "pak_text", "src_pak": ..., "entry": ..., "pak": ..., "sub": [["<regex>", "<text>"], ...], "count": <n>, "if_file": "<name>", "newest": true, "backup_save": "<name>"}
 #       done at every rebuild: a text file of the game's src_pak, with the substitutions, written into pak - only while the file if_file lies in the
 #       game's mods folder (a player's own switch, not in the repository); without it an entry written before goes back to the game's text. count: how
-#       many places must match, else nothing changes. backup_save: before the first time, the save is copied to the app's saves/<name>.
+#       many places must match, else nothing changes. With no if_file: always. newest: from the game's latest patch that has the entry, else src_pak. backup_save: before the first time, the save is copied to the app's saves/<name>.
 #   {"op": "carry", "pak": "<RomFS path>"}
 #       the player's own changes to the pak survive a new Port: after every Port the pak's entries are recorded
 #       (<pak>.base.json, name -> CRC); before the next extraction every entry that differs from that record is
@@ -229,10 +229,12 @@ def _pak_text(tid, romfs: Path, op, base):
     src, pak = romfs / op['src_pak'], romfs / op['pak']
     for f in (src, pak):
         if not f.is_file(): return f'{f.name}: not found'
-    on = (base / op['if_file']).is_file(); want = op['entry'].lower()
+    on = 'if_file' not in op or (base / op['if_file']).is_file(); want = op['entry'].lower()
     def find(p):
         with zipfile.ZipFile(p) as z: return next((i for i in z.infolist() if i.filename.replace('\\', '/').lower() == want), None)
     if not on and not find(pak): return None   # off, and never written: nothing to do or say
+    if op.get('newest'):   # one of the game's own patches may hold a later copy (patch4*.pak: ours and what is made from it)
+        src = next((f for f in sorted(pak.parent.glob('patch*.pak'), reverse=True) if not f.name.lower().startswith(pak.stem.lower()) and find(f)), src)
     info = find(src)
     if info is None: return f'[RED] {op["entry"]}: not in {op["src_pak"]}'
     text = _raw_read(src, info).decode('utf-8')

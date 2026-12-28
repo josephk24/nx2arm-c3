@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""nx2arm-c3 (c3storto1): the fire key's prompt icon of Crysis 3, the touch key's leaning bullet (gfx_vk_present.c CVS_BULLET) with no ring round it: the Colour look's
-bitmap (40031) and the Nanosuit look's (42021) in porter/mods/0100CD3010AE2000/buttons.gfxdelta. The delta holds our whole file as one literal, so no game
+"""nx2arm-c3 (c3storto1): the fire key's prompt icon of Crysis 3, the touch key's picture with no ring round it: the leaning bullet
+(gfx_vk_present.c CVS_BULLET) in the Colour look's bitmap (40031), the round with its muzzle flash (c3_key_style.py: phone_verde.png, 440, 2860) in the Nanosuit look's (42021), in porter/mods/0100CD3010AE2000/buttons.gfxdelta. The delta holds our whole file as one literal, so no game
 file is needed. Usage: c3_bullet_icon.py <buttons.gfxdelta> [preview.png]"""
 import json, math, os, struct, sys, zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,11 +22,17 @@ def bullet(w, h, scale=1.06, s=4):   # scale: the shape's unit in half pictures
     return o.convert('RGBa').resize((w, h), Image.LANCZOS).convert('RGBA')
 
 
+def flash(w, h):
+    s = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../nxnative/dm/android/themes/crysis3/phone_verde.png')).convert('RGBA').crop((440, 2860, 608, 3028))
+    s = s.crop(s.getchannel('A').point(lambda v: 255 if v > 60 else 0).getbbox()); f = min(w * 0.96 / s.width, h * 0.96 / s.height); s = s.resize((round(s.width * f), round(s.height * f)), Image.LANCZOS)
+    o = Image.new('RGBA', (w, h)); o.alpha_composite(s, ((w - s.width) // 2, (h - s.height) // 2)); return o
+
+
 if __name__ == '__main__':
     p = sys.argv[1]; head, lit = R.load(p); assert len(head['ops']) == 1 and head['ops'][0][0] != 'c', 'not one literal'
     sheet = Image.new('RGBA', (560, 280), (58, 72, 74, 255))
     for n, cid in enumerate((40031, 42021)):
-        s, e, _, w, h, _ = next(t for t in R.bitmaps(lit) if t[2] == cid); im = bullet(w, h); print(cid, w, h)
+        s, e, _, w, h, _ = next(t for t in R.bitmaps(lit) if t[2] == cid); im = bullet(w, h) if cid == 40031 else flash(w, h); print(cid, w, h)
         q = bytearray(); t = im.tobytes()
         for k in range(0, len(t), 4): r, g, b, a = t[k:k + 4]; q += bytes((a, r * a // 255, g * a // 255, b * a // 255))
         d = struct.pack('<HBHH', cid, 5, w, h) + zlib.compress(bytes(q), 9)

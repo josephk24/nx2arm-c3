@@ -1,7 +1,6 @@
 package com.nx.android.feature.c3
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -27,17 +26,22 @@ class C3RowsTest {
     @Test fun aNewPortsSettings() {
         val s = file("c3sw=1597\nc3slowx=5\nc3kd=3\nc3ka=360\nc3act=1\nc3top=0\n")
         fun shown(en: String) = rows.first { it.en == en }.let { it.choices[it.read(s)].first }
-        assertEquals("On", shown("Automatic armour")); assertEquals("Off", shown("Aim: lock with a tap")); assertEquals("Two keys", shown("Jump / crouch"))
+        assertEquals("On", shown("Automatic armour")); assertEquals("Off", shown("Aim: lock with a tap"))
         assertEquals("5x", shown("Slow motion in the weapon menu")); assertEquals("3 m", shown("Kill distance")); assertEquals("360", shown("Kill angle"))
-        assertEquals("No", shown("Action cross")); assertEquals("Off", shown("Direct look (beta)")); assertEquals("Pop-up", shown("Use button"))
+        assertEquals("No", shown("Action cross"));
     }
 
-    @Test fun theMinimapsRows() {
-        val s = file("c3hudsz=3\nc3hudpos=0\n"); fun row(en: String) = rows.first { it.en == en }
-        val place = rows.first { it.en.startsWith("Minimap place") }; val visor = row("Visor on the minimap"); val size = row("Minimap size")
+    @Test fun theOldValues() {
+        fun shown(text: String, en: String) = file(text).let { s -> rows.first { it.en == en }.let { it.choices[it.read(s)].first } }
+        assertEquals("Bars", shown("c3top=2\n", "HUD")); assertEquals("Original", shown("c3top=4\n", "HUD")); assertEquals("Original", shown("c3top=1\nc3hudorig=1\n", "HUD"))
+        assertEquals("240", shown("c3ka=180\n", "Kill angle")); assertEquals("2x", shown("c3sw=1597\nc3slowx=3\n", "Slow motion in the weapon menu"))
+        assertEquals("50", shown("overlay=1\n", "Look sensitivity")); assertEquals("20", shown("c3looka=23\n", "Aim sensitivity"))
+    }
+
+    @Test fun theMinimapsPlace() {
+        val s = file("c3hudsz=3\nc3hudpos=0\n"); val place = rows.first { it.en.startsWith("Minimap place") }
         assertEquals("Original", place.choices[place.read(s)].first)   // the old builds' c3hudpos moves nobody's map
-        assertFalse(visor.counts(s)); assertFalse(size.counts(s)); assertEquals("100%", size.choices[size.read(s)].first)
-        place.write(s, 0); assertTrue(visor.counts(s) && size.counts(s)); assertEquals(1, visor.read(s)); visor.write(s, 0)
-        assertTrue(s.path.readText().contains("c3map=0,2\n"))
+        place.write(s, 0); assertTrue(s.path.readText().contains("c3map=0,0\n")); assertEquals(0, place.read(s))
+        assertEquals("High", file("c3map=0,2\n").let { place.choices[place.read(it)].first })   // (saved when the visor key could be left off it)
     }
 }

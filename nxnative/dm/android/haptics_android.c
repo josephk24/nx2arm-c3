@@ -22,7 +22,7 @@
 #define GAP_NS 25000000ll    // a running rumble waits this long after a tap, so it does not replace the tap
 static JavaVM *g_vm; static jobject g_actobj;
 static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER; static pthread_cond_t g_cv = PTHREAD_COND_INITIALIZER;
-static dm_haptic_state g_state; static float g_peak; static int g_taps, g_dev = -1, g_dev_new, g_clear; static _Atomic int g_on = 1;
+static dm_haptic_state g_state; static float g_peak; static int g_taps, g_soft, g_dev = -1, g_dev_new, g_clear; static _Atomic int g_on = 1;
 static int64_t mono_now(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (int64_t)ts.tv_sec * 1000000000 + ts.tv_nsec; }
 static void sink(dm_haptic_state s) {   // hle_haptics.c, under its lock: only hand the state over
     if (s.player) return;
@@ -34,7 +34,9 @@ static void sink(dm_haptic_state s) {   // hle_haptics.c, under its lock: only h
 }
 static _Atomic int g_tap_on = 1;   // nx2arm-c3: the touch gamepad's tap on a press (settings.txt hapt=), apart from the game's rumble
 void dm_haptics_android_tap_on(int on) { atomic_store(&g_tap_on, on != 0); }
-void dm_haptics_android_tap(void) { if (!atomic_load(&g_on) || !atomic_load(&g_tap_on) || !g_vm) return; pthread_mutex_lock(&g_mu); g_taps++; pthread_cond_signal(&g_cv); pthread_mutex_unlock(&g_mu); }
+void dm_haptics_android_tap(void) { if (!atomic_load(&g_tap_on) || !g_vm) return;   /* the user: the two rows apart: Rumble is the game's vibration alone, Touch feedback the keys' */ pthread_mutex_lock(&g_mu); g_taps++; pthread_cond_signal(&g_cv); pthread_mutex_unlock(&g_mu); }
+void dm_haptics_android_tap_soft(void);
+void dm_haptics_android_tap_soft(void) { if (!atomic_load(&g_tap_on) || !g_vm) return; pthread_mutex_lock(&g_mu); g_soft++; pthread_cond_signal(&g_cv); pthread_mutex_unlock(&g_mu); }   // Crysis 3's cross: hardly felt
 void dm_haptics_android_device(int id) {   // the input device in use: a controller's id, -1 the touch screen
     pthread_mutex_lock(&g_mu); if (id != g_dev) { g_dev = id; g_dev_new = 1; pthread_cond_signal(&g_cv); } pthread_mutex_unlock(&g_mu);
 }
@@ -58,9 +60,9 @@ static int vib_take(vib_t *v, jobject o) {   // o: a local reference, released h
 static void vib_drop(vib_t *v) { if (v->v) (*E)->DeleteGlobalRef(E, v->v); v->v = NULL; }
 static void vib_effect(vib_t *v, jobject e) { if (!e) return; (*E)->CallVoidMethod(E, v->v, mVibrate, e); jok("vibrate"); (*E)->DeleteLocalRef(E, e); }
 static void vib_play(vib_t *v, int ms, int amp) { jobject e = (*E)->CallStaticObjectMethod(E, cVE, mOneShot, (jlong)ms, (jint)(v->amp ? amp : -1)); if (jok("createOneShot")) vib_effect(v, e); }
-static void vib_tap(vib_t *v) {   // a short, light tick; without amplitude control the system's click
-    if (v->amp) { vib_play(v, 14, 140); return; }
-    jobject e = (*E)->CallStaticObjectMethod(E, cVE, mPredef, (jint)0 /* EFFECT_CLICK */); if (jok("createPredefined")) vib_effect(v, e);
+static void vib_tap(vib_t *v, int soft) {   // a short, light tick (soft: hardly felt); without amplitude control the system's click (soft: its tick)
+    if (v->amp) { if (soft) vib_play(v, 12, 50); else vib_play(v, 14, 140); return; }
+    jobject e = (*E)->CallStaticObjectMethod(E, cVE, mPredef, (jint)(soft ? 2 : 0) /* EFFECT_TICK, EFFECT_CLICK */); if (jok("createPredefined")) vib_effect(v, e);
 }
 static void vib_stop(vib_t *v) { (*E)->CallVoidMethod(E, v->v, mCancel); jok("cancel"); }
 
@@ -86,7 +88,7 @@ static void *haptics_thread(void *a) {
         pthread_mutex_lock(&g_mu);
         for (;;) {   // asleep until a tap, a device change, the setting, or rumble to play; while the envelope runs, a tick every TICK_NS
             int64_t t = mono_now(); int on = atomic_load(&g_on);
-            if (g_taps || g_dev_new || g_clear) break;
+            if (g_taps || g_soft || g_dev_new || g_clear) break;
             if (on != was_on) { next = t; break; }   // the setting changed: a tick now, so a held rumble comes back or stops
             if (!env && !cur_amp && g_peak <= 0) { pthread_cond_wait(&g_cv, &g_mu); continue; }   // idle: sleep until a level arrives
             if (t >= next) break;
@@ -94,8 +96,8 @@ static void *haptics_thread(void *a) {
             if (dl.tv_nsec >= 1000000000) { dl.tv_sec++; dl.tv_nsec -= 1000000000; }
             pthread_cond_timedwait(&g_cv, &g_mu, &dl);
         }
-        int taps = g_taps, dn = g_dev_new, id = g_dev, clear = g_clear; dm_haptic_state s = g_state; float peak = g_peak; int64_t t = mono_now(), tick = t >= next;
-        g_taps = 0; g_dev_new = 0; g_clear = 0; if (tick) g_peak = 0;
+        int taps = g_taps, soft = !taps && g_soft, dn = g_dev_new, id = g_dev, clear = g_clear; dm_haptic_state s = g_state; float peak = g_peak; int64_t t = mono_now(), tick = t >= next;
+        g_taps = 0; g_soft = 0; g_dev_new = 0; g_clear = 0; if (tick) g_peak = 0;
         pthread_mutex_unlock(&g_mu);
         was_on = atomic_load(&g_on);
         if (dn) {
@@ -105,7 +107,7 @@ static void *haptics_thread(void *a) {
             LOG("[haptics] input device %d: rumble on %s", id, pad.v ? pad.amp ? "the controller (amplitude control)" : "the controller (on/off)" : dev.v ? "the device" : "nothing");
         }
         if (clear) env = 0;
-        if (taps && dev.v && was_on) { vib_tap(&dev); tap_end = t + GAP_NS; if (cur == &dev && cur_amp) last = t - RENEW_NS + GAP_NS; }   // a running rumble comes back after the tap
+        if ((taps || soft) && dev.v) { vib_tap(&dev, soft); tap_end = t + GAP_NS; if (cur == &dev && cur_amp) last = t - RENEW_NS + GAP_NS; }   // a running rumble comes back after the tap
         if (!tick && !dn && !clear && !(!was_on && cur_amp)) continue;
         if (tick) {   // the envelope: the strongest level since the last tick, or the fall
             float now = dm_haptics_level(s.motor, 2, 1.0f).intensity, want = peak > now ? peak : now;

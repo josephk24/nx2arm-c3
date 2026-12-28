@@ -21,7 +21,7 @@ class C3AppMenu(unittest.TestCase):
                 for r in re.findall(r'\{([^{}]*)\}', t)]
         game = [['Profile' if x == 'OVM_PIN' else x for x in r] for r in game]
         tabs = kt[kt.index('val tabs:'):].split('Triple("')[1:]
-        app = [re.findall(r'(?:C3Row|flag|steps|bit)\("([^"]*)"', x) for x in tabs]
+        app = [re.findall(r'(?:C3Row|flag|steps|bit|sens)\("([^"]*)"', x) for x in tabs]
         self.assertEqual(game, app)
 
 

@@ -19,7 +19,7 @@ double dm_log_elapsed(void);   // defined in dm/host/main.c
 // DM_LOG_ALL=1 writes them. The arguments are worked out either way: some of them count.
 static inline __attribute__((unused)) int dm_log_skip(const char *f) {
     static const char *const T[] = {"[c3amw]", "[c3lamp]", "[c3hint]", "[c3ctx]", "[c3hs]", "[tlook]", "[c3miss]", "[c3icon]", "[c3aa]", "[c3tapmin]", "[c3unico]", "[c3item]", "[c3act]",
-        "[c3slow]", "[c3bow]", "[c3zl]", "[c3wm]", "[c3wheel]", "[c3wpn]"};
+        "[c3slow]", "[c3zl]", "[c3wm]", "[c3wheel]", "[c3wpn]", "[c3grp]", "[c3arma]", "[c3racc]", "[c3ring]"};
     if (!strncmp(f, "[vk] ", 5)) f += 5;
     if (f[0] != '[' || (f[1] != 'c' && f[1] != 't')) return 0;
     static int all = -1; if (all < 0) { const char *e = getenv("DM_LOG_ALL"); all = e && atoi(e) > 0; }
@@ -149,7 +149,8 @@ enum { OBS_MOVIE_RING_LINK = 19, OBS_MOVIE_RING_UNLINK = 20,   // Metroid Dread 
        OBS_C3_WGRP = 31,                                         // (c3gruppi1) Crysis 3: CMenuWeaponCustomization::PushData, one accessory the weapon can carry
        OBS_C3_RING = 32,                                         // Crysis 3: the HUD's layout helper has placed a picture (loader.c c3_ring_obs: the red damage ring is made round)
        OBS_C3_LOOK = 33,                                         // Crysis 3: CPlayerRotation::Process, the turn of this frame before it goes into the view (android/c3_cam.c: Direct look)
-       OBS_MAX = 34 };
+       OBS_C3_HUD3D = 34,                                        // Crysis 3: CHud3D::SetShaderParams, one of the HUD's panels with its matrix ready (loader.c c3_hud3d_obs: the high minimap)
+       OBS_MAX = 35 };
 void gate_obs_set(int id, void (*fn)(const uint64_t *regs));
 int gate_obs_present(int id);
 uint64_t now_ns(void);

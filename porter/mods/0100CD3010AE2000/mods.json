@@ -92,6 +92,21 @@
   "note": "Replay mission is there with no mission finished yet, and offers every mission, finished or not: for testing, only on a phone that has all_missions.txt here"
  },
  {
+  "op": "pak_text",
+  "src_pak": "c3/libs.pak",
+  "newest": true,
+  "entry": "Libs/Config/defaultProfile.xml",
+  "pak": "patch/patch4.pak",
+  "sub": [
+   [
+    "(<action name=\"menu_open_customizeperks\"[^>]*>(?:(?!</action>)[\\s\\S])*?<nxpad input=\"nx_select\" onRelease=\"1\")",
+    "\\1 releaseTriggerThreshold=\"0.5\""
+   ]
+  ],
+  "count": 1,
+  "note": "the suit's menu opens as - is let go: also after a long press that the game did not answer with the weapon menu, so the weapon menu key opened the suit's. Only a short press (under half a second) now"
+ },
+ {
   "op": "carry",
   "pak": "patch/patch4.pak"
  },

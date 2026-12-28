@@ -29,12 +29,12 @@ int dm_menu_state(void) __attribute__((weak));   // front_android.c: -1 while th
 void dm_c3_look_obs(const uint64_t *regs);
 
 // CPlayerRotation: its CPlayer; the view's angles and the frame's turn, up and left (rad). CPlayer: 1 for the one on this phone, 0 for every other character; the entity it is tied to (a
-// vehicle; 0: on foot); three states in which the game drops every turn by itself (CPlayer::PrePhysicsUpdate, main+0x1777240: a silent kill, for one)
-enum { ROT_PLAYER = 0x10, ROT_VIEW_UP = 0x18, ROT_VIEW_LEFT = 0x20, ROT_UP = 0xdc, ROT_LEFT = 0xe4, PL_CLIENT = 0x3c, PL_TIED = 0xb60, PL_HELD1 = 0x11f2, PL_HELD2 = 0x1622, PL_HELD3 = 0x16b4 };
+// vehicle; 0: on foot); the zoom (SActorParams::viewFoVScale: the camera's field of view is cl_fov times it; 1 none, smaller closer; the iron sights write it, main+0x19978c8, the camera reads it, main+0x17aa160); three states in which the game drops every turn by itself (CPlayer::PrePhysicsUpdate, main+0x1777240: a silent kill, for one)
+enum { ROT_PLAYER = 0x10, ROT_VIEW_UP = 0x18, ROT_VIEW_LEFT = 0x20, ROT_UP = 0xdc, ROT_LEFT = 0xe4, PL_CLIENT = 0x3c, PL_FOV = 0x98c, PL_TIED = 0xb60, PL_HELD1 = 0x11f2, PL_HELD2 = 0x1622, PL_HELD3 = 0x16b4 };
 #define GAP 500000000ll   // ns without the player's view being made (a load, a menu, a film): what the finger did before it is dropped, and the finger goes to the gyroscope
 static _Atomic int64_t g_turn[2];   // the finger's turn the game has not taken yet, 1e-9 rad: [0] up, [1] left
 static _Atomic int64_t g_seen;      // when the game last made the player's view, 0: not yet
-static _Atomic int g_on, g_tied;    // the menu's row; the player is in a vehicle
+static _Atomic int g_on, g_tied;    // on (always, but for env.txt's DM_C3_DLOOK=0); the player is in a vehicle
 static double g_ratio[2] = {6.4860, 7.3368};   // the view's turn (rad) for a full turn of the finger: [0] up / down, [1] left / right. Learnt on a phone from the gyroscope's way, so both feel the same
 
 static int64_t mono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
@@ -60,6 +60,28 @@ static void look_log(const uint8_t *rot, int state, int64_t gap, double up, doub
     }
     ask[0] += up; ask[1] += left;
 }
+// The user: a sniper rifle could not be aimed: the finger turned the view as fast through a scope as without one. Through a scope the turn goes down with the field of view, so the picture moves
+// about as much under the finger as with plain sights; those (down to ZOOM_PLAIN) keep the speed they had, the Aim sensitivity set on them stays right. The phone's turn the same (front_android.c motion_feed)
+#define ZOOM_PLAIN 0.6
+static double zoom_k(const uint8_t *pl) {
+    float z; memcpy(&z, pl + PL_FOV, 4); if (!(z > 0.02f && z < 4.f)) return 1;   // nothing a camera has: left alone
+    double k = z < ZOOM_PLAIN ? z / ZOOM_PLAIN : 1;
+    static float last = 1, told = 1; static int n; if (n < 24 && z == last && fabsf(z - told) > 0.02f) { n++; told = z; LOG("[c3dlook] zoom: the field of view x %.2f, the finger's turn x %.2f", z, k); } last = z;
+    return k;
+}
+void dm_c3_ammo_name(char *, int) __attribute__((weak));   // loader.c
+static void zoom_log(const uint8_t *rot, const uint8_t *pl, double k, double up, double left, int64_t now) {   // through a scope, a line a second: the finger's turn, the game's own (recoil, sway, aim assistance, a hit) and the view's; 40 at most
+    static double f[2], g[2], d[2], pv[2], way; static int64_t t0; static int n, on; float z, gu, gl; memcpy(&z, pl + PL_FOV, 4); memcpy(&gu, rot + ROT_UP, 4); memcpy(&gl, rot + ROT_LEFT, 4);
+    double v[2] = {rd(rot + ROT_VIEW_UP), rd(rot + ROT_VIEW_LEFT)};
+    if (n >= 40 || !(z > 0.02f && z < 0.9f)) { on = 0; return; }
+    if (!on) { on = 1; t0 = now; f[0] = f[1] = g[0] = g[1] = d[0] = d[1] = way = 0; } else { d[0] += v[0] - pv[0]; d[1] += remainder(v[1] - pv[1], 2 * M_PI); }
+    pv[0] = v[0]; pv[1] = v[1];
+    if (now - t0 >= 1000000000ll) {   // before this frame's turn goes into the sums: the view shows it at the next
+        if (way > 0.002) { char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm); n++;
+            LOG("[c3dlook] scope: %s, field of view x %.2f, turn x %.2f; in %.1f s (degrees, up left) finger and phone %+.2f %+.2f, moved in all %.2f; the game's own %+.2f %+.2f; the view %+.2f %+.2f", nm, z, k, (double)(now - t0) / 1e9, f[0] * 57.2958, f[1] * 57.2958, way * 57.2958, g[0] * 57.2958, g[1] * 57.2958, d[0] * 57.2958, d[1] * 57.2958); }
+        t0 = now; f[0] = f[1] = g[0] = g[1] = d[0] = d[1] = way = 0; }
+    f[0] += up; f[1] += left; g[0] += gu; g[1] += gl; way += hypot(up, left);
+}
 void dm_c3_look_obs(const uint64_t *regs) {   // main+0x179b918, once a frame for every character: x19 the CPlayerRotation
     uint8_t *rot = (uint8_t *)(uintptr_t)regs[19], *pl; memcpy(&pl, rot + ROT_PLAYER, sizeof pl);
     if (!pl || pl[PL_CLIENT] != 1) return;
@@ -67,6 +89,7 @@ void dm_c3_look_obs(const uint64_t *regs) {   // main+0x179b918, once a frame fo
     double up = (double)atomic_exchange(&g_turn[0], 0) * 1e-9, left = (double)atomic_exchange(&g_turn[1], 0) * 1e-9;
     int state = tied ? 1 : pl[PL_HELD1] || pl[PL_HELD2] || pl[PL_HELD3] ? 2 : 0;
     if (state || now - was > GAP) up = left = 0;
+    { double k = zoom_k(pl); up *= k; left *= k; zoom_log(rot, pl, k, up, left, now); }
     look_log(rot, state, was ? now - was : -1, up, left);   // before the turn goes in: the view as the last frame left it
     if (up != 0) add(rot + ROT_UP, up);
     if (left != 0) add(rot + ROT_LEFT, left);
@@ -76,7 +99,15 @@ int dm_c3_dlook_add(double ax, double ay, int on) {   // front_android.c: the fi
     if (!on || !ready() || !in_play()) return 0;
     atomic_fetch_add(&g_turn[0], llround(ax * g_ratio[0] * 1e9)); atomic_fetch_add(&g_turn[1], llround(ay * g_ratio[1] * 1e9)); return 1;
 }
-int dm_c3_dlook_state(void) { return !atomic_load(&g_on) ? 0 : ready() ? 1 : 2; }   // gfx_vk_present.c's counter: 0 the row is off, 1 the finger turns the view, 2 the gyroscope meanwhile (a vehicle, a load)
+// 1 while the game stands still, so the phone's turn must not reach its sensor: it would take the whole of it at once when it goes on (measured: the view jumped 5 to 64 degrees each time
+// the menu was shut). Our menu and the layout editor; the game's own pause and loads, when no view is made any more. 0.2 s longer, until the game has read the sensor again
+int dm_c3_view_still(void) {
+    static _Atomic int64_t until; int64_t now = mono(), seen = atomic_load(&g_seen);
+    int still = (dm_menu_state && dm_menu_state() >= 0) || (seen && now - seen > 100000000ll && dm_c3_ctx_mask && dm_c3_ctx_mask() != ~0u);
+    if (still) atomic_store(&until, now + 200000000ll);
+    return still || now < atomic_load(&until);
+}
+int dm_c3_dlook_state(void) { return !atomic_load(&g_on) ? 0 : ready() ? 1 : 2; }   // gfx_vk_present.c's counter: 0 switched off, 1 the finger turns the view, 2 the gyroscope meanwhile (a vehicle, a load)
 void dm_c3_dlook_tick(int on) { atomic_store(&g_on, on); }   // front_android.c, with each gyroscope sample
 void dm_c3_dlook_set_ratios(double ry, double rp) {   // front_android.c, from settings.txt (c3dlr=). A full turn of the finger is about one of the view (2 pi): anything far from it was learnt wrong
     if (ry > 3 && ry < 14 && rp > 3 && rp < 14) { g_ratio[1] = ry; g_ratio[0] = rp; } else LOG("[c3dlook] c3dlr=%.2f,%.2f is not a view's turn: %.2f and %.2f used", ry, rp, g_ratio[1], g_ratio[0]);
@@ -85,6 +116,7 @@ int dm_c3_dlook_ratios(double *ry, double *rp) { *ry = g_ratio[1]; *rp = g_ratio
 #else
 int dm_c3_dlook_add(double ax, double ay, int on) { (void)ax; (void)ay; (void)on; return 0; }
 int dm_c3_dlook_state(void) { return 0; }
+int dm_c3_view_still(void) { return 0; }
 void dm_c3_dlook_tick(int on) { (void)on; }
 void dm_c3_dlook_set_ratios(double ry, double rp) { (void)ry; (void)rp; }
 int dm_c3_dlook_ratios(double *ry, double *rp) { (void)ry; (void)rp; return 0; }

@@ -142,6 +142,43 @@ static void texbind(const pkey *k) {
     }
 }
 static int g_c3_dc = -1, g_c3_df = -1; static unsigned g_c3_db;   // nx2arm-c3 (c3maplog4): the draw being prepared: its vertex / index count and first (set by draw and draw_idx)
+static uint64_t g_c3_ib; static int g_c3_it;   // nx2arm-c3 (c3mappa1): and its index buffer (0: none) and index type
+// nx2arm-c3 (c3mappa1, c3mappa2): the points of one of the HUD's panels (where each is in space, and where on the HUD's film), for loader.c c3_hud3d_obs, which puts the high
+// minimap in its corner. Called at the HUD's draws while loader.c asks (a panel met for the first time). Which panel the draw is: loader.c tells it by the number of indices
+// and the box its points fill, the same as the render mesh's own (all the panels have one matrix: it tells nothing). Everything is read as the replay's traces do
+// (vk_ubd_read), inside the buffers' bounds
+static float c3h_half(uint16_t h) { uint32_t e = h >> 10 & 31, m = h & 1023; float v = e == 0 ? ldexpf((float)m, -24) : e == 31 ? 0 : ldexpf((float)(m | 1024), (int)e - 25); return h & 0x8000 ? -v : v; }
+static void c3h_floats(uint64_t a, VkFormat f, int n, float *out) {   // n components of a vertex attribute
+    if (f == VK_FORMAT_R16G16B16A16_SFLOAT || f == VK_FORMAT_R16G16_SFLOAT) { uint16_t h[4]; vk_ubd_read(a, 2 * (uint64_t)n, (uint8_t *)h); for (int i = 0; i < n; i++) out[i] = c3h_half(h[i]); }
+    else vk_ubd_read(a, 4 * (uint64_t)n, (uint8_t *)out);
+}
+static void c3h_learn(void) {
+    int dm_c3_hud_want(void) __attribute__((weak)), dm_c3_hud_of(const float *, const float *, int) __attribute__((weak));
+    void dm_c3_hud_mesh(int, const float (*)[3], const float (*)[2], int, const unsigned *, int) __attribute__((weak));
+    int n = g_c3_dc; if (!dm_c3_hud_want || !dm_c3_hud_of || !dm_c3_hud_mesh || !dm_c3_hud_want() || dm_c3_hud_of(NULL, NULL, n) < 0) return;
+    enum { NI = 384, NV = 160 }; static int nlog; const char *why = NULL; float lo3[3] = {1e30f, 1e30f, 1e30f}, hi3[3] = {-1e30f, -1e30f, -1e30f};
+    int isz = g_c3_it == 0 ? 1 : g_c3_it == 1 ? 2 : 4, pl = -1, tl = -1; VkFormat pf = VK_FORMAT_UNDEFINED, tf = pf; uint32_t im = S.sh[0] ? S.sh[0]->local[0] : 0;
+    for (int l = 0; l < 16; l++) { if (!(im >> l & 1)) continue; va_st a; memcpy(&a, &S.vattr[l], 4); VkFormat f = a.fmt ? vertex_format(a.fmt, 0, 0) : VK_FORMAT_UNDEFINED; if (a.stream > 15 || !S.vbuf[a.stream].address) continue;
+        if (pl < 0 && (f == VK_FORMAT_R32G32B32_SFLOAT || f == VK_FORMAT_R32G32B32A32_SFLOAT || f == VK_FORMAT_R16G16B16A16_SFLOAT)) { pl = l; pf = f; }
+        else if (tl < 0 && (f == VK_FORMAT_R16G16_SFLOAT || f == VK_FORMAT_R32G32_SFLOAT)) { tl = l; tf = f; } }
+    uint8_t raw[NI * 4]; unsigned ix[NI], lo = ~0u, hi = 0; float pos[NV][3], uv[NV][2];
+    if (n < 3 || n > NI || !g_c3_ib || !vk_pool_of(g_c3_ib, (uint64_t)n * isz)) why = "its indices";
+    else if (pl < 0 || tl < 0) why = "its points' format";
+    else {
+        vk_ubd_read(g_c3_ib, (uint64_t)n * isz, raw);
+        for (int i = 0; i < n; i++) { const uint8_t *q = raw + i * isz; ix[i] = isz == 1 ? q[0] : isz == 2 ? (unsigned)(q[0] | q[1] << 8) : (unsigned)q[0] | (unsigned)q[1] << 8 | (unsigned)q[2] << 16 | (unsigned)q[3] << 24; if (ix[i] < lo) lo = ix[i]; if (ix[i] > hi) hi = ix[i]; }
+        va_st pa, ta; memcpy(&pa, &S.vattr[pl], 4); memcpy(&ta, &S.vattr[tl], 4); uint64_t ps = S.vstream[pa.stream].stride, ts = S.vstream[ta.stream].stride, v0 = (uint64_t)((int64_t)lo + g_c3_df), v1 = (uint64_t)((int64_t)hi + g_c3_df);
+        uint64_t pb = S.vbuf[pa.stream].address, tb = S.vbuf[ta.stream].address, pe = v1 * ps + pa.offset + (pf == VK_FORMAT_R16G16B16A16_SFLOAT ? 6 : 12), te = v1 * ts + ta.offset + (tf == VK_FORMAT_R16G16_SFLOAT ? 4 : 8);
+        if (hi - lo >= NV || (int64_t)lo + g_c3_df < 0 || !ps || !ts || pe > S.vbuf[pa.stream].size || te > S.vbuf[ta.stream].size || !vk_pool_of(pb, pe) || !vk_pool_of(tb, te)) why = "its points";
+        else { for (uint64_t v = v0; v <= v1; v++) { c3h_floats(pb + v * ps + pa.offset, pf, 3, pos[v - v0]); c3h_floats(tb + v * ts + ta.offset, tf, 2, uv[v - v0]); }
+            for (int i = 0; i < n; i++) { ix[i] -= lo; for (int c = 0; c < 3; c++) { float q = pos[ix[i]][c]; lo3[c] = fminf(lo3[c], q); hi3[c] = fmaxf(hi3[c], q); } }
+            int pn = dm_c3_hud_of(lo3, hi3, n); if (pn >= 0) { dm_c3_hud_mesh(pn, (const float (*)[3])pos, (const float (*)[2])uv, (int)(hi - lo + 1), ix, n); return; } }
+    }
+    if (nlog < 12) { nlog++; if (!why) { LOG("[c3map] a draw of %d indices is none of the panels asked for: box %.3f,%.3f,%.3f - %.3f,%.3f,%.3f", n, lo3[0], lo3[1], lo3[2], hi3[0], hi3[1], hi3[2]); return; }
+        va_st a = {0}, b = {0}; if (pl >= 0) memcpy(&a, &S.vattr[pl], 4); if (tl >= 0) memcpy(&b, &S.vattr[tl], 4);
+        LOG("[c3map] [RED] a draw of %d indices not read: %s (type %d at %#llx, first %d, %u..%u; inputs %#x, place %d fmt %#x stride %u size %llu, film %d fmt %#x)", n, why, g_c3_it, (unsigned long long)g_c3_ib, g_c3_df, lo, hi, im, pl, a.fmt,
+            pl >= 0 ? S.vstream[a.stream].stride : 0u, pl >= 0 ? (unsigned long long)S.vbuf[a.stream].size : 0ull, tl, b.fmt); }
+}
 static int prepare_draw(int prim, int indexed) {
     // DM_VK_CB_DRAWS (read every submission, default 128, 0 = never): the replay is cut every that many draws and what is recorded goes to the GPU at once
     // (vk_cmd_split), so the GPU works on the frame while the rest is replayed instead of after all of it: NEO's Scramble Crossing 36.7 → 15.7 ms a frame
@@ -385,10 +422,12 @@ static int prepare_draw(int prim, int indexed) {
                         co += snprintf(cur + co, sizeof cur - (size_t)co, " %ux%u", ok ? (unsigned)t->d.width : 0u, ok ? (unsigned)t->d.height : 0u); } }
                 co += snprintf(cur + co, sizeof cur - (size_t)co, "] "); }
         }
-        int dm_c3_hudpos(void) __attribute__((weak));
+        int dm_c3_hudpos(void) __attribute__((weak)), dm_c3_hud3d(void) __attribute__((weak));
+        int hud3d = hs && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && dm_c3_hud3d && dm_c3_hud3d();   // (c3mappa1) loader.c moves the panels by their matrix: the draw stays as it is
+        if (hud3d) c3h_learn();
         static int hn = -1; if (hn < 0) { const char *e = getenv("DM_C3_HUDSHIFT_N"); hn = e ? atoi(e) : 30; }   // (c3mapfix1) the minimap's draw by its index count (30; log 235159:
         // the pair's other draws, 36 and 42 indices, take the first place at times: the map then stayed and another piece moved); DM_C3_HUDSHIFT_N=0: by the draw index as before
-        if (hs && !(dm_c3_hudpos && dm_c3_hudpos() == 1) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hn > 0 ? g_c3_dc == hn : (hsel < 0 || (int)g_pass_draws - 1 == hsel))) {
+        if (hs && !hud3d && !(dm_c3_hudpos && dm_c3_hudpos() == 1) && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1 && (hn > 0 ? g_c3_dc == hn : (hsel < 0 || (int)g_pass_draws - 1 == hsel))) {
             c3hs = 1; c3ox = S.vp[0][0]; c3oy = S.vp[0][1]; c3ow = S.vp[0][2]; c3oh = S.vp[0][3]; c3osc = S.sc_set;
             float vw = c3ow, vh = c3oh; if (vw == 0 && vh == 0) { vw = (float)S.pass_w; vh = (float)S.pass_h; }
             {   // (c3hud1/2) the HUD tab, live: the size is the tab's percent, scaled about the minimap's top left corner (where it sits at DM_C3_HUDSHIFT's scale: front_android.c dm_c3_hud_anchor),
@@ -406,7 +445,7 @@ static int prepare_draw(int prim, int indexed) {
                     if (fr - dfr >= 120) { dfr = fr; LOG("[c3hs] moved F%llu n%d: pass %.0fx%.0f, viewport %.1f,%.1f %.1fx%.1f -> %.1f,%.1f %.1fx%.1f, scissor was %d, size %d, place %d, anchor %.3f,%.3f, offset %.1f,%.1f x%.2f",
                         fr, g_c3_dc, pw, ph, c3ox, c3oy, c3ow, c3oh, S.vp[0][0], S.vp[0][1], S.vp[0][2], S.vp[0][3], c3osc, dm_c3_hudsz ? dm_c3_hudsz() : -1, dm_c3_hudpos ? dm_c3_hudpos() : -1, ax / pw, ay / ph, hdx * rs, hdy * rs, hsc); } } }
         }
-        else if (hs && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1) {   // (c3hsdiag1) a draw of the pair that is not moved: every ~2 s, why (the place, the count wanted)
+        else if (hs && !hud3d && (unsigned)k.key[0] == hk0 && (unsigned)k.key[1] == hk1) {   // (c3hsdiag1) a draw of the pair that is not moved: every ~2 s, why (the place, the count wanted)
             static unsigned long long nfr; unsigned long long fr = (unsigned long long)g_tex_frame;
             if (fr - nfr >= 120) { nfr = fr; LOG("[c3hs] not moved F%llu n%d (wanted n%d), place %d", fr, g_c3_dc, hn, dm_c3_hudpos ? dm_c3_hudpos() : -1); }
         }

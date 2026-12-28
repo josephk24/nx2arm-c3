@@ -808,6 +808,7 @@ int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon);   // (below) 1:
 static volatile int64_t g_c3h_stopt, g_c3h_spect;   // (c3mitra1) when the game last asked for Y to let a mounted gun go (0: Y's last request was another), and for R3
 static volatile int g_c3v_gun; static volatile int64_t g_c3v_gunt;   // (c3mitra2) the message on screen is a heavy gun's: 1 tear it off or let it go (mounted), 2 let it go; since when
 static volatile int g_c3h_lasty, g_c3v_on = -1; static volatile int64_t g_c3v_t;
+static volatile int g_c3v_nano;   // the message on screen is night vision's own (switch it on or off)
 static volatile int g_c3v_visor;   // (c3lamp6) moved up: the visor hint is on screen
 static volatile int g_c3v_notuse;   // (patch-c3use11, c3_vis_obs) the prompt on screen is a hint naming another action: no USA / PRENDI pop-up
 static volatile int64_t g_c3g_last;   // (patch-c3use7) the last time the AFFERRA prompt was on screen; 0 once R3 is pressed
@@ -1160,6 +1161,9 @@ static int c3_icon_for(const char *act, const char *key) {
     if (!strcmp(act, "menu_open_customizeperks")) return 41;   // (patch-c3skin3) − = the suit's menu (personalizza armatura): the − button's icon
     { int g = c3_wm_grp_of(act); if (g) { static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_ICONS"); if (en) return 48 + g; } }   // (patch-c3wm2) the weapon menu's groups: their colour (49 scope 50 barrel 51 bottom 52 ammo), the same for every weapon (the menu asks for its icons before PushData names the weapon: wm1's drawings were one weapon late)
     if (!strncmp(act, "menu_", 5) || !strcmp(act, "respawn") || !strncmp(act, "skip_", 5)) return 0;
+    // the heavy gun's two keys (dm_c3_gun_keys): the way out, as a vehicle's; the gun, in the Nanosuit look (devtools/c3_heavy_gun_icon.py)
+    if (!strcmp(act, "stopusing") || (!strcmp(act, "use") && g_c3v_gun == 1)) return 125 + (nano ? 8 : 0);
+    if (nano && !strcmp(act, "special") && g_c3v_gun == 1) return 87;
     if (!strcmp(act, "use") && g_c3v_gun != 1) return 46;          // the USA pop-up's hand; (c3mitra2) not the mounted gun's "let it go": Y's own picture, the key to press
     if (!strcmp(act, "special")) { int dm_c3_bow_drawn(void); if (g_c3v_bowmsg || dm_c3_bow_drawn()) return 39; }   // (c3giro3) R3 with the bow drawn (let it go): our R3 key's icon, as the key that lights
     if ((g_c3v_melee || !c3_silent_pop()) && !strcmp(act, "special")) return 39;   // (c3mischia1); (c3silenzio2) no hand: the melee key's own picture
@@ -1170,7 +1174,7 @@ static int c3_icon_for(const char *act, const char *key) {
     { int dm_c3_cloakst(void) __attribute__((weak)); if (!strcmp(key, "nx_r") && dm_c3_cloakst && dm_c3_cloakst() == 0) return 57; }   // the eye is white in both looks   // (c3eye1) the cloak key shows the crossed eye (menu: Cloak key = Eye): the prompt shows it too (frame 57, devtools/c3_buttons_eye.py)
     { int dm_c3_jcswipe_on(void) __attribute__((weak)); static int ja = -1; if (ja < 0) { const char *e = getenv("DM_C3_JUMP_ARROWS"); ja = !(e && !strcmp(e, "0")); }
       int dm_c3_jcts(void) __attribute__((weak)); if ((!strcmp(key, "nx_b") || !strcmp(key, "nx_a")) && ja && dm_c3_jcswipe_on && dm_c3_jcswipe_on()) return dm_c3_jcts && dm_c3_jcts() ? 59 : 58; }   // (c3jcs2) 59: the old TAP / SWIPE look   // (c3jump1) the jump key drawn as arrows (up: jump, down: crouch): the prompt shows them too (frame 58)   // (c3jcs13) the crouch's prompt (A) too: with the one key on, A has no key of its own on the pad
-    { static int fi = -1; if (fi < 0) { const char *e = getenv("DM_C3_FIRE_ICON"); fi = !(e && !strcmp(e, "0")); } if (fi && !strcmp(key, "nx_zr")) return 60; }   // (c3fire1) the fire key's own look (a white ring and bullet): the prompt shows it too (frame 60)
+    { static int fi = -1; if (fi < 0) { const char *e = getenv("DM_C3_FIRE_ICON"); fi = !(e && !strcmp(e, "0")); } if (fi && !strcmp(key, "nx_zr")) { void dm_c3_ammo_name(char *out, int n); char nm[48] = ""; dm_c3_ammo_name(nm, sizeof nm); return strstr(nm, "Arrow") ? 43 : 60; } }   /* the bow in hand: the fire key shows it, and so does the hint (the bow key's picture) */   // (c3fire1) the fire key's own look (a white ring and bullet): the prompt shows it too (frame 60)
     static const char *const keys[16] = {"nx_a", "nx_b", "nx_x", "nx_y", "nx_l", "nx_r", "nx_zl", "nx_zr", "nx_l3", "nx_r3", "nx_start", "nx_select", "nx_up", "nx_down", "nx_left", "nx_right"};
     for (int i = 0; i < 16; i++) if (!strcmp(key, keys[i])) return 30 + i;
     return 0;
@@ -1301,21 +1305,37 @@ int dm_c3_use_fixed(void) { if (dm_c3_sw) return dm_c3_sw(6); static int v = -1;
 // (c3mitra2) the user: with a heavy gun in hands the key that lets it go (Y) blinks softly all the time. The gun: the weapon that came to hand as its message showed (the pickup and the message
 // are 30 ms apart, log 957-979 s), with no Y pressed since; over as soon as another weapon is in hand
 int dm_c3_heavy(void);   // 0 no; 1 in hands; 2 mounted, its message on screen
+static volatile int g_c3v_gunkind;   // the gun in hands: 1 on its mount, 2 carried
+static int c3_ceph_gun(int settled) {   // a Ceph weapon in hand, by its class ("Heavy_mortar") or its ammunition ("alienassaultbullet_Rapid"), which the HUD's ammo element keeps (settled: not just changed, the ammunition's name
+    // comes a moment after the weapon). All of them are let go with Y, as a heavy gun, whether the game's message was seen or not: a save loaded with one in hand shows none (the user, log 031727)
+    static const char *const N[] = {"Heavy_", "Grunt_", "Stalker_", "Lightning", "plasma", "Pinger", "FY71alien", "alien"}; void dm_c3_weapon_name(char *, int), dm_c3_ammo_name(char *, int); int dm_c3_hud_blue(void);
+    char wn[32], nm[48]; dm_c3_weapon_name(wn, sizeof wn); dm_c3_ammo_name(nm, sizeof nm); int is = 0;
+    for (unsigned i = 0; !is && i < sizeof N / sizeof *N; i++) { size_t k = strlen(N[i]); is = !strncasecmp(wn, N[i], k) || (settled && !strncasecmp(nm, N[i], k)); }
+    static int was, n; if (is != was) { was = is; if (n++ < 40) LOG("[c3mitra] %s: '%s' with '%s', the HUD %s", is ? "a Ceph weapon in hand" : "no Ceph weapon any more", wn, nm, dm_c3_hud_blue() ? "blue" : "green"); } return is;
+}
 int dm_c3_heavy(void) {
     static int was, gun; static int64_t cht, seen; int cl, sz, rs, wp = 0; int64_t now = now_ns(); int dm_c3_ammo(int *, int *, int *, int *);
-    if (!dm_c3_ammo(&cl, &sz, &rs, &wp)) wp = 0;
+    if (!dm_c3_ammo(&cl, &sz, &rs, &wp)) wp = was;   // the HUD stands still (a menu, the binoculars): still the weapon of before. Taken for none, two seconds in a menu and the way out was gone for good (the user, log 031727)
     if (wp != was) { was = wp; cht = now; if (gun && wp != gun) { gun = 0; LOG("[c3mitra] the heavy gun is gone"); } }
     int64_t t0 = g_c3v_gunt;
-    if (g_c3v_gun && t0 != seen && wp && cht > t0 - 1500000000LL && cht < t0 + 1500000000LL && g_c3h_press[3] < t0) { void dm_c3_ammo_name(char *, int); char nm[48]; dm_c3_ammo_name(nm, sizeof nm); seen = t0; gun = wp; LOG("[c3mitra] a heavy gun in hand (weapon %d, %s, message %d)", wp, nm, g_c3v_gun); }
+    if (g_c3v_gun && t0 != seen && wp && cht > t0 - 1500000000LL && cht < t0 + 1500000000LL && g_c3h_press[3] < t0) { void dm_c3_ammo_name(char *, int); char nm[48]; dm_c3_ammo_name(nm, sizeof nm); seen = t0; gun = wp; g_c3v_gunkind = g_c3v_gun; LOG("[c3mitra] a heavy gun in hand (weapon %d, %s, message %d)", wp, nm, g_c3v_gun); }
+    if (g_c3v_gun && gun && wp == gun) g_c3v_gunkind = g_c3v_gun;   // (torn off: the same gun, another message)
+    if (!gun) g_c3v_gunkind = 0;
     if (g_c3v_gun == 1 && now - g_c3v_t < 500000000) return 2;   // mounted, its message on screen: only R3 blinks
-    return gun && wp == gun && g_c3x_ctx == C3X_GAME;
+    return g_c3x_ctx == C3X_GAME && ((gun && wp == gun) || (wp && c3_ceph_gun(now - cht > 300000000)));
 }
+// the user: without the written hints the heavy gun's two keys said nothing. Their pictures, as long as it is used: 1 on its mount (R3 tears it off, Y lets it go), 2 carried, a Ceph heavy weapon too (Y lets it go), 0 no
+int dm_c3_gun_keys(void);
+int dm_c3_gun_keys(void) { int h = dm_c3_heavy(); return h == 2 ? 1 : h == 1 ? (g_c3v_gunkind == 1 ? 1 : 2) : 0; }
 static int c3_silent_asked(void) {   // R3 "special" with a target asked for (a silent kill, a kick), not the drawn bow's, not the melee lesson
     uint32_t dm_c3_touch_btn(void); int64_t now = now_ns(), t = g_c3h_t[5];
     /* (c3lamp8) the hand stays while the written hint is on screen, as the blink does */ if (!g_c3v_melee && !g_c3v_bowmsg && g_c3h_lasty == 3 && t && now - t < (g_c3v_on == 1 ? 30000000000LL : 4000000000LL) && !(dm_c3_touch_btn() >> 5 & 1) && now - g_c3h_press[5] > 700000000LL) { int dm_c3_r3bow(void); if (!dm_c3_r3bow()) return 1; }   // (c3giro1) the bow's: by the left stick instead
     return 0;
 }
 // (c3silenzio2) without the hand the melee key blinks for the silent kill; a finger that only slides over it (the left stick is beside it) does not do it: a press does
+static volatile int g_c3v_kick = 1;   // the last R3 "special" message is not a silent kill's: a kick, a blow
+int dm_c3_silent_is(void);
+int dm_c3_silent_is(void) { return !g_c3v_kick; }
 int dm_c3_silent_key(void);
 int dm_c3_silent_key(void) { return dm_c3_ctx_mask() == ~0u && !c3_silent_pop() && c3_silent_asked(); }
 int dm_c3_grab_state(void) {
@@ -1325,7 +1345,7 @@ int dm_c3_grab_state(void) {
     (void)linger;   // (patch-c3use10) R3 "special" has no pop-up any more: the player's own R3 lights (it is the same button, corpo a corpo / uccisione silenziosa)
     if (g_c3v_on > 0 && now - g_c3v_t < 500000000 && g_c3h_lasty == 1 && g_c3v_human) return 2;   // (patch-c3use8) Y "use" on a person: shown as long as its prompt
     {   // (c3silenzio1) R3 "special" (silent kill / kick) asked for: the pop-up by ZR again, with the R3 button's knife (gfx_vk_present.c draws it for 1); a swipe over it does it. DM_C3_SILENT_POP=0: the lit R3 button as before
-        if (c3_silent_pop() && c3_silent_asked()) return 1;
+        if (c3_silent_pop() && g_c3v_gun != 1 && c3_silent_asked()) return 1;   // (tearing a gun off its mount is the key's, with the gun on it, not the silent kill's hand)
     }
     return 0;
 }
@@ -1371,17 +1391,20 @@ uint32_t dm_c3_hint_mask(void) {
         if (!g_c3h_t[i]) { g_c3h_t[i] = g_c3h_re[i]; static int nr; if (nr++ < 100) LOG("[c3lamp] bit %d: pressed, its message still on screen: blinks again", i); }
         g_c3h_re[i] = 0; }
     uint32_t m = 0; for (int i = 0; i < 19; i++) { int64_t t = g_c3h_t[i];
-        if (t && now - t < (int64_t)(g_c3v_on == 1 && !g_c3v_visor ? 30000 : ms) * 1000000 && !(held >> i & 1) && now - g_c3h_press[i] > (int64_t)quiet * 1000000) m |= 1u << i; }
+        if (t && now - t < (int64_t)(g_c3v_on == 1 ? ((g_c3v_visor && i == 13) || (g_c3v_nano && i == 17) ? 3600000 : 30000) : ms) * 1000000 && !(held >> i & 1) && now - g_c3h_press[i] > (int64_t)quiet * 1000000) m |= 1u << i; }
     if (g_c3x_ctx != C3X_GAME) m &= 1u << 10;   // (c3lamp9) the user: no key blinks on the pads of the menus, the films, the loading screens and the death screen: they show only the keys
         // that count there. All but +: it is in the gear, and the title screen's "press +" puts it there through this mask (c3_hub_items)
     if (g_c3v_on >= 0 && now - g_c3v_t > 500000000)   // (c3lamp8) the game's HUD stopped (a pause, a level loaded again): what it asked before that is not on screen, so its keys do not light on the menus'
         for (int i = 0; i < 19; i++) if (g_c3h_t[i] <= g_c3v_t) m &= ~(1u << i);   // pad (R beside the loading screen's Y, up to 30 s). Kept, not cleared: back from a pause the message is there again
+    // the user: the visor's key and night vision's blinked together: with the visor open its one message ("close the visor") offers night vision too. The message's own action alone, as long as it is
+    // there: the visor's for its messages, night vision's for its own
+    if (g_c3v_on == 1 && g_c3v_visor) m &= ~(1u << 17); else if (g_c3v_on == 1 && g_c3v_nano) m &= ~(1u << 13);
     // (c3mitra1) the user: at a mounted machine gun two keys blinked together, R3 (tear it off) and Y (let it go): R3 alone. Y asked by itself blinks as before
     if (g_c3h_stopt && g_c3h_spect > g_c3h_stopt - 3000000000LL) m &= ~(1u << 3);
     if (dm_c3_heavy()) m &= ~(1u << 3);   // (c3mitra2) its soft blink instead (gfx_vk_present.c)
     m &= ~(g_c3x_car ? g_c3h_take & ~8u : g_c3h_take);   // (c3scendi1)
     //   // (patch-c3use1: usa / raccogli has its own pop-up button, dm_c3_use_state; Y lights only for the rest, ricarica stays Y's)
-    { int dm_c3_grab_state(void), dm_c3_r3bow(void), dm_c3_bow_drawn(void); if (dm_c3_grab_state() == 1 || (c3_silent_pop() && !g_c3v_melee && !g_c3v_bowmsg && !dm_c3_bow_drawn() && !dm_c3_r3bow())) m &= ~(1u << 5); }   // (c3mano1) silent kill on the hand: the melee key never blinks for it, not even once the hand is gone (cloak off, another message); the bow's R3 and the melee lesson still light it
+    { int dm_c3_grab_state(void), dm_c3_r3bow(void), dm_c3_bow_drawn(void); if (dm_c3_grab_state() == 1 || (c3_silent_pop() && g_c3v_gun != 1 && !g_c3v_melee && !g_c3v_bowmsg && !dm_c3_bow_drawn() && !dm_c3_r3bow())) m &= ~(1u << 5); }   // (c3mano1) silent kill on the hand: the melee key never blinks for it, not even once the hand is gone (cloak off, another message); the bow's R3 and the melee lesson still light it
     { int dm_c3_x_in_cross(void) __attribute__((weak));   // (c3bomba1) the bomb asked for and the weapons key in the wheel (no double tap there): the bomb's own key, not the cross
       if ((m & 1u << 2) && g_c3v_bombmsg && dm_c3_x_in_cross && dm_c3_x_in_cross()) m = (m & ~(1u << 2)) | 1u << 16; }
     return m;
@@ -1408,20 +1431,25 @@ static void c3_dump_entry(uint64_t e, uint64_t hud) {
 // (patch-c3visor1) (declared above, c3lamp6)
 // the prompt on screen is the hint 'nanosuit_visor': the visor is on (log 090549: up, prompt shown; up again, gone)
 int dm_c3_visor_on(void);
-int dm_c3_visor_on(void) { return g_c3v_on > 0 && g_c3v_visor; }
+// the binoculars are open now: the game's own message says how to close them, or how to hack what they point at (a lesson that asks to open them has another name). Seen in the last 0.5 s, so a load or a death leaves nothing behind
+static volatile int64_t g_c3v_open_t;
+int dm_c3_visor_open(void);
+int dm_c3_visor_open(void) { int64_t t = g_c3v_open_t; return t && now_ns() - t < 500000000; }
+static int c3_no_weapon(void);
+int dm_c3_visor_on(void) { return g_c3v_on > 0 && (g_c3v_visor || dm_c3_visor_open()); }
 // (c3raccogli1) the class of what the pick up prompt is on, at entry+0x490 ("CellSCAR", "Jackal", "Mk60"; log): the USA button shows that weapon
 static char g_c3v_pick[32]; static volatile int64_t g_c3v_pick_t;
 void dm_c3_pick_name(char *o, int n);
 void dm_c3_pick_name(char *o, int n) { o[0] = 0; if (g_c3v_pick_t && now_ns() - g_c3v_pick_t < 500000000) snprintf(o, (size_t)n, "%s", g_c3v_pick); }
 static void c3_vis_obs(const uint64_t *regs) {
     int on = (int)(regs[20] & 1), was = g_c3v_on; g_c3v_t = now_ns(); g_c3v_on = on;
-    if (!on) { g_c3v_visor = 0; g_c3v_gun = 0; }
+    if (!on) { g_c3v_visor = 0; g_c3v_nano = 0; g_c3v_gun = 0; }
     if (!on && was != 0) { for (int i = 0; i < 24; i++) g_c3h_t[i] = g_c3h_re[i] = 0; { static int nl7; if (nl7++ < 200) LOG("[c3lamp] message gone: the blinking stops"); } }   // (c3lamp3) the written hint is gone: every key stops
     { int nu = 0; uint64_t e0 = regs[25];
       if (on && e0 >= 0x10000) { const char *a = (const char *)e0 + 0x4d8; int i = 0;
           while (i < 48 && ((a[i] >= 'a' && a[i] <= 'z') || (a[i] >= 'A' && a[i] <= 'Z') || (a[i] >= '0' && a[i] <= '9') || a[i] == '_')) i++;
           if (i >= 3 && i < 48 && !a[i] && strcmp(a, "use") && !strstr(a, "ickup")) nu = 1;
-          g_c3v_visor = i >= 3 && i < 48 && !a[i] && !strcmp(a, "nanosuit_visor");
+          g_c3v_visor = i >= 3 && i < 48 && !a[i] && !strcmp(a, "nanosuit_visor"); g_c3v_nano = i >= 3 && i < 48 && !a[i] && !strcmp(a, "nanosuit_toggleVision");
           if (nu && (!strcmp(a, "visor_hacking") || !strncmp(a, "minigame_", 9))) g_c3v_hack_t = now_ns();   // (c3lucch1)
           static int nl; if (nu && !g_c3v_notuse && nl < 100) { nl++; LOG("[c3hint] the prompt is the hint '%s': no USA / PRENDI pop-up for it", a); } }
       g_c3v_notuse = nu;
@@ -1431,9 +1459,17 @@ static void c3_vis_obs(const uint64_t *regs) {
       int ml = 0, bm = 0; if (on && e0 >= 0x10000) { const char *lb = (const char *)e0 + 0x438; char b[64]; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { b[k] = lb[k]; k++; } b[k] = 0;
           ml = b[0] == '@' && !strcmp((const char *)e0 + 0x4d8, "special") && !strncmp((const char *)e0 + 0x490, "None", 5) && !strstr(b, "tealth") && !strstr(b, "BowCharge");
           { int gk = b[0] == '@' && strstr(b, "ripoff") && !strcmp((const char *)e0 + 0x4d8, "special") ? 1 : !strcmp((const char *)e0 + 0x4d8, "stopusing") ? 2 : 0; if (gk != g_c3v_gun) { g_c3v_gun = gk; if (gk) g_c3v_gunt = now_ns(); } }   // (c3mitra2)
+          if (!strcmp((const char *)e0 + 0x4d8, "special")) {   // a silent kill by its name, or asked on a being; a name of another kind or a thing (a car: RigidBodyEx) is a kick. "None" with no name is the target
+              // just lost (the message fades, 0.05 s to 2 s): it says nothing, the last one stays (taken for a being it turned the car's kick light blue)
+              const char *tc = (const char *)e0 + 0x490; int none = !tc[0] || !strncmp(tc, "None", 5), being = !strncmp(tc, "Human", 5) || !strncmp(tc, "Alien", 5) || !strcmp(tc, "Drone");
+              if (strstr(b, "tealth")) g_c3v_kick = 0; else if (b[0] == '@') g_c3v_kick = 1; else if (!none) g_c3v_kick = !being; }
           bm = b[0] == '@' && strstr(b, "BowCharge") != NULL;   // (c3arcomano1) told only by the fire key held, the hand came for a moment when it was let go with the hint still there
           static int nm; if (ml && !g_c3v_melee && nm < 40) { nm++; LOG("[c3hint] melee lesson '%s': the R3 key, no hand", b); } }
       g_c3v_melee = ml; g_c3v_bowmsg = bm; }
+    { uint64_t ev = regs[25]; if (on && ev >= 0x10000 && (!strncmp((const char *)ev + 0x438, "@ui_interaction_visor_close", 27) || !strncmp((const char *)ev + 0x438, "@ui_interaction_closevisor", 26) || !strncmp((const char *)ev + 0x438, "@ui_interaction_visor_hack", 26))) g_c3v_open_t = now_ns();
+      // the user: visor and night vision both on, the pad went as in a film. The message is then night vision's ("switch it off"), the visor's own is gone, and with no weapon in hand it looked like a scene (dm_c3_scene).
+      // That message with no weapon in hand: the visor is open; the weapon back, it is closed
+      else if (on && ev >= 0x10000 && !strncmp((const char *)ev + 0x438, "@ui_interaction_deactivatenanovision", 36) && c3_no_weapon()) g_c3v_open_t = now_ns(); }
     { int gm = 0, om = 0; uint64_t e1 = regs[25]; if (on && e1 >= 0x10000) { char t[64]; const char *lb = (const char *)e1 + 0x438; int k = 0; while (k < 63 && lb[k] > 32 && lb[k] < 127) { t[k] = lb[k]; k++; } t[k] = 0;
           gm = strstr(t, "renade") != NULL || strstr(t, "xplosi") != NULL; om = k && !gm;   // the message's own name: a plain weapon switch asks the same key and must not count
           static char was_t[64]; static int nt; if (k && nt < 200 && strcmp(was_t, t)) { snprintf(was_t, sizeof was_t, "%s", t); nt++; LOG("[c3grp] message '%s' action '%.40s' bomb %d", t, (const char *)e1 + 0x4d8, gm); } }
@@ -1443,7 +1479,7 @@ static void c3_vis_obs(const uint64_t *regs) {
     if (on && was == 0) g_c3m_t = 0;   // (patch-c3pop4) a prompt again: the hacking minigame is over
     static int n; if (was != on && n < 300) { n++; LOG("[c3hint] interaction prompt %s", on ? "shown" : "gone"); }
     static uint64_t last_e; static int nd; uint64_t e = regs[25];
-    { int hu = on && e >= 0x10000 && (!strncmp((const char *)e + 0x490, "Human", 5) || !strcmp((const char *)e + 0x490, "AlienGrunt") || !strcmp((const char *)e + 0x490, "AlienStalker") || !strcmp((const char *)e + 0x490, "AlienHeavy")), hw = g_c3v_human;   // (patch-c3use8; c3frecce1: an alien is grabbed as a person is; by name: AlienHeavyWeapon is a gun, AlienBattery a thing)
+    { int hu = on && e >= 0x10000 && (!strncmp((const char *)e + 0x490, "Human", 5) || !strcmp((const char *)e + 0x490, "AlienGrunt") || !strcmp((const char *)e + 0x490, "Drone") || !strcmp((const char *)e + 0x490, "AlienStalker") || !strcmp((const char *)e + 0x490, "AlienHeavy")), hw = g_c3v_human;   // (patch-c3use8; c3frecce1: an alien is grabbed as a person is; by name: AlienHeavyWeapon is a gun, AlienBattery a thing)
       static int32_t sid; int32_t id = 0; if (on && e >= 0x10000) memcpy(&id, (const uint8_t *)e + 1864, 4);   // (patch-c3use9) sticky until the prompt goes or another target
       if (!on) hu = 0; else if (hu) sid = id; else if (hw && (!id || id == sid)) hu = 1;
       g_c3v_human = hu;
@@ -1493,12 +1529,13 @@ static void c3_hev_obs(const uint64_t *regs) {
 // (log 094042, the user: rifle first, then bow / rifle / bow ...). dm_c3_bow_now: 1 the bow, 0 a gun, -1 not known yet
 static volatile int g_c3_hudbow = -1;
 int dm_c3_bow_now(void);
-int dm_c3_bow_now(void) {   // (c3bow2) the user: the aim also came off after a shot with a Ceph weapon, which is item 0 in hand like the bow. The bow only when
-    // the ammo element's name, once known, is an arrow's ("Arrow..."): another name with item 0 is a picked-up weapon. Unknown name: the item as before
+void dm_c3_weapon_name(char *out, int n);   // (below)
+int dm_c3_bow_now(void) {   // (c3arco1) by the names the HUD's ammo element keeps: the weapon's own ("...Bow...") or its ammunition's ("StickyArrow_Single"). The item in hand told it before
+    // (0 the bow), and in the last level the aim no longer came off after the arrow (the user): that number is not always the bow's, and a Ceph weapon has it too. No name yet: the item, as before
     if (g_c3x_car) return 0;   // (c3auto) in a vehicle the item in hand is 0, as the bow
-    if (g_c3_hudbow != 1) return g_c3_hudbow;
-    char nm[48]; dm_c3_ammo_name(nm, sizeof nm);
-    return !nm[0] || strstr(nm, "Arrow") != NULL;
+    char nm[48], wn[32]; dm_c3_ammo_name(nm, sizeof nm); dm_c3_weapon_name(wn, sizeof wn);
+    if (nm[0] || wn[0]) return strstr(wn, "Bow") != NULL || strstr(nm, "Arrow") != NULL;
+    return g_c3_hudbow;
 }
 // (c3det1) the item in hand from the same event (+4), and the detonator's: DM_C3_DET_ID=<id>[,<id>...] (hex or decimal, as [c3item] logs them; unset: not known, nothing changes)
 static volatile int g_c3_item = -1, g_c3_c4;   // (c3det2) g_c3_c4: the HUD's ammo element shows the C4 (c3_ammo_obs)
@@ -1561,6 +1598,7 @@ static void c3_ammo_obs(const uint64_t *regs) {
 // last (log 110719: 1799.3 .. 1850.8 s, 1894.0 .. 1899.5 s). The visor and the weapon menu do that too: not them.
 // (c3scena3) a level that opens with a scene (log 213826: level 6 from Replay mission): no weapon was in hand yet since it was loaded. The HUD runs and its ammo element has no weapon, or does
 // not run at all: a scene too, but later, and not while the game has a hint on the screen (the player may be without a weapon there) other than the one to skip
+static int c3_no_weapon(void) { return !atomic_load(&g_c3_am[3]) && (int64_t)now_ns() - atomic_load(&g_c3_am_t) < 2000000000ll; }
 int dm_c3_scene(void) {
     static int64_t t0; static int was; int64_t now = (int64_t)now_ns();
     if (g_c3x_ctx == C3X_FILM && g_c3x_fkind == 1) { atomic_store(&g_c3_scn_had, 0); atomic_store(&g_c3_am_t, 0); }   // a loading screen: what the level before had in hand is over
@@ -1704,8 +1742,119 @@ static int c3_gate(module_t *m, uint64_t off, const uint32_t want[4], int id, vo
     if (!dm_module_code_write(m, off, site, 16)) { LOG("[c3hint] [RED] cannot write main+%#llx", (unsigned long long)off); return 0; }
     LOG("[c3hint] gate on main+%#llx (%s), stub %p, KGATE %u", (unsigned long long)off, what, (void *)st, kg); return 1;
 }
+// ---- (c3mappa1) the high minimap ----
+// main+0x13ed908 is CHud3D::SetShaderParams just before a HUD panel's matrix (panel -> screen, four rows at sp + 0x60) goes to its shader: once for each panel and pass
+// (the glow, the picture). x21 -> the panel {its mesh element, ...}, the element + 0x38 -> the render mesh, whose file name is at + 0x160 (CRenderMesh::GetSourceName). With
+// the minimap High the matrix is changed right there (c3_hudmap.h): the minimap in its corner whatever the Safe Area and the picture's shape, and the game's own top left
+// panels (the tutorial, the video messages, the alien weapons) under it, leaning as it does. Where the film is on a panel is read once a run from the panel's own points, at its first
+// draws (gfx_vk_exec_draws.inc c3h_learn). All the panels share one matrix (log 023659), so a draw is known by its points: they fill the box the render mesh keeps (+0x134 its
+// least corner, +0x140 its greatest). DM_C3_HUD3D=0: as before (the minimap's draw moved by fixed numbers, DM_C3_HUDSHIFT)
+#include "c3_hudmap.h"
+int dm_c3_hudsz(void) __attribute__((weak)), dm_c3_hudpos(void) __attribute__((weak));   // front_android.c: the size in percent; 0 high, 1 where the game puts it
+static c3h_panel g_hm_p[C3H_N]; static _Atomic int g_hm_ok[C3H_N];   // what each panel shows, in its own space; 1 known, 2 not what was expected: left where it is
+static struct { float lo[3], hi[3]; int ni; } g_hm_bb[C3H_N]; static _Atomic int g_hm_met[C3H_N];   // a panel the game draws: its box and how many indices it has
+static _Atomic int g_hm_in, g_hm_calls, g_hm_want, g_hm_fail; static _Atomic int g_hm_box[4], g_hm_seen, g_hm_corner[3]; static _Atomic uint64_t g_hm_corner_t, g_hm_t; static float g_hm_ys = 1;
+int dm_c3_hud3d(void), dm_c3_hud_want(void), dm_c3_hud_of(const float *lo, const float *hi, int ni), dm_c3_map_box(float b[4]); void dm_c3_hud_mesh(int panel, const float (*pos)[3], const float (*uv)[2], int nv, const unsigned *ix, int ni);
+int dm_c3_hud3d(void) { return atomic_load(&g_hm_in) && !atomic_load(&g_hm_fail); }   // 0: the old way moves the minimap
+int dm_c3_hud_want(void) {   // a HUD draw asks: is there a panel to get to know? (only for a while after one was met)
+    static int n, quiet; if (!atomic_load(&g_hm_calls) && ++quiet == 1200) { atomic_store(&g_hm_fail, 1); LOG("[c3map] [RED] the HUD is drawn but its panels never came by: the minimap is moved by the old fixed numbers"); }
+    if (atomic_load(&g_hm_want) <= 0) return 0;
+    if (atomic_load(&g_hm_met[C3H_BL]) && !atomic_load(&g_hm_ok[C3H_BL]) && ++n == 1500) { atomic_store(&g_hm_fail, 1); LOG("[c3map] [RED] the minimap's panel could not be read: it is moved by the old fixed numbers"); }
+    return atomic_fetch_sub(&g_hm_want, 1) > 0;
+}
+int dm_c3_hud_of(const float *lo, const float *hi, int ni) {   // which panel not known yet the draw is: as many indices and the same box (lo NULL: only the indices). -1 none, or one already known
+    float all = 1e30f, best = 0.004f; int p = -1;   // (the draw's points are half floats, the box is not: a few parts in ten thousand apart)
+    for (int i = 0; i < C3H_N; i++) { if (!atomic_load_explicit(&g_hm_met[i], memory_order_acquire) || g_hm_bb[i].ni != ni) continue;
+        int known = atomic_load(&g_hm_ok[i]) != 0; if (!lo) { if (!known) return i; continue; }
+        float d = c3h_off(lo, hi, g_hm_bb[i].lo, g_hm_bb[i].hi); all = fminf(all, d); if (!known && d < best) { best = d; p = i; } }
+    return p >= 0 && best <= all + 0.0006f ? p : -1;   // (nearer to a panel already known: it is that one)
+}
+void dm_c3_hud_mesh(int panel, const float (*pos)[3], const float (*uv)[2], int nv, const unsigned *ix, int ni) {   // the panel's points, from its draw
+    static const char *const N[C3H_N] = {"the minimap", "the minimap, visor open", "the top left panel", "the top left panel, alien"};
+    if (panel < 0 || panel >= C3H_N || atomic_load(&g_hm_ok[panel])) return;
+    int flip = c3h_flip(pos, uv, nv); float miss = c3h_measure(&g_hm_p[panel], panel, pos, uv, ix, ni, flip); int good = miss < 200;   // (points of the film, all of them together: a panel that ends a little before the frame is fine)
+    atomic_store_explicit(&g_hm_ok[panel], good ? 1 : 2, memory_order_release);
+    if (!good) { if (panel == C3H_BL) atomic_store(&g_hm_fail, 1); LOG("[c3map] [RED] %s does not show what was expected: %s", N[panel], panel == C3H_BL ? "it is moved by the old fixed numbers" : "left where it is"); }
+    float u0 = 9, u1 = -9, v0 = 9, v1 = -9; for (int i = 0; i < nv; i++) { u0 = fminf(u0, uv[i][0]); u1 = fmaxf(u1, uv[i][0]); v0 = fminf(v0, uv[i][1]); v1 = fmaxf(v1, uv[i][1]); }
+    LOG("[c3map] %s: %d points, %d triangles, film %.0f,%.0f - %.0f,%.0f%s, off %.1f", N[panel], nv, ni / 3, u0 * 800, v0 * 576, u1 * 800, v1 * 576, flip ? " (upside down)" : "", miss);
+    for (int i = 0; i < nv && i < 48; i += 4) { char t[320]; int k = 0; for (int j = i; j < i + 4 && j < nv; j++) k += snprintf(t + k, sizeof t - (size_t)k, " %.4f,%.4f,%.4f@%.0f,%.0f", pos[j][0], pos[j][1], pos[j][2], uv[j][0] * 800, uv[j][1] * 576);
+        LOG("[c3map]   %d:%s", i, t); }
+}
+int dm_c3_map_box(float b[4]) { if (!atomic_load(&g_hm_seen) || !dm_c3_hud3d()) return 0; for (int i = 0; i < 4; i++) b[i] = (float)atomic_load(&g_hm_box[i]) / 100000.0f; return 1; }   // front_android.c: where the high minimap is on the picture (left, top, right, bottom)
+int dm_c3_map_corner(float c[3]);   // gfx_vk_present.c ov_c3_mapvisor: the stance man's lower right corner on the high minimap (parts of the picture) and how the minimap's lower edge leans; 0 while the HUD shows no minimap up there
+int dm_c3_map_corner(float c[3]) { if (!atomic_load(&g_hm_seen) || !dm_c3_hud3d() || (int64_t)(atomic_load(&g_hm_t) - atomic_load(&g_hm_corner_t)) > 500000000) return 0; for (int i = 0; i < 3; i++) c[i] = (float)atomic_load(&g_hm_corner[i]) / 100000.0f; return 1; }
+int dm_c3_pic_aspect(void) __attribute__((weak));
+static _Atomic int g_hm_blue; int dm_c3_hud_blue(void); int dm_c3_hud_blue(void) { return atomic_load(&g_hm_blue); }   // gfx_vk_present.c: the HUD is light blue now, as with an alien weapon in hand (else its pale green)
+static int c3_hud_tint(uint64_t hud, uint64_t t, uint64_t alien_t) {   // [CHud3D + 0x50] is its colour parameter ("clr_HUD3D_Color": four numbers at + 8), what the pixel shader multiplies the film with
+    float c[4] = {1, 1, 1, 1}; if (hud >= 0x10000 && !(hud & 7)) { uint64_t q = *(const uint64_t *)(uintptr_t)(hud + 0x50); if (q >= 0x10000 && !(q & 7) && *(const uint64_t *)(uintptr_t)q == g_c3h_base + 0x28beb98) memcpy(c, (const void *)(uintptr_t)(q + 8), 16); }
+    int blue = (alien_t && t - alien_t < 300000000) || c[2] > c[1] * 1.12f; static float was[3]; static int n, wb = -1; static uint64_t last;
+    { uint64_t gap = t - last; last = t; if (wb >= 0 && gap > 300000000) return wb; }   // (the first frame after a menu: the alien panel comes after the minimap)
+    if (n < 40 && (blue != wb || fabsf(c[0] - was[0]) + fabsf(c[1] - was[1]) + fabsf(c[2] - was[2]) > 0.1f)) { n++; wb = blue; memcpy(was, c, sizeof was); LOG("[c3map] the HUD's colour %.2f %.2f %.2f, the alien panel %s: %s", c[0], c[1], c[2], alien_t && t - alien_t < 300000000 ? "shown" : "not shown", blue ? "blue" : "green"); }
+    return blue;
+}
+static void c3_hud3d_obs(const uint64_t *regs) {
+    uint64_t d = regs[21]; if (d < 0x10000 || (d & 7)) return;
+    uint64_t re = *(const uint64_t *)(uintptr_t)d; if (re < 0x10000 || (re & 7)) return;
+    uint64_t rm = *(const uint64_t *)(uintptr_t)(re + 0x38); if (rm < 0x10000 || (rm & 7) || *(const uint64_t *)(uintptr_t)rm != g_c3h_base + 0x28bd5a8) return;   // (CRenderMesh's own vtable)
+    const char *file = *(const char *const *)(uintptr_t)(rm + 0x160); if ((uint64_t)(uintptr_t)file < 0x10000) return;
+    int p = c3h_which(file); atomic_store(&g_hm_calls, 1); uint64_t t = now_ns(); atomic_store(&g_hm_t, t);
+    {   // once each: the panels the game draws
+        static const char *seen[24]; static int ns; int k = 0; while (k < ns && seen[k] != file) k++;
+        if (k == ns && ns < 24) { seen[ns++] = file; const float *bb = (const float *)(uintptr_t)(rm + 0x134); LOG("[c3map] the HUD draws %.60s (%d indices): box %.3f,%.3f,%.3f - %.3f,%.3f,%.3f", file, *(const int *)(uintptr_t)(re + 0x44), bb[0], bb[1], bb[2], bb[3], bb[4], bb[5]); }
+    }
+    if (p < 0) {   // not one of ours. None of the HUD's own names after many panels: the names are not where they were expected
+        static unsigned odd; if (odd != ~0u) { if (strstr(file, "hud_")) odd = ~0u; else if (++odd > 4000) { odd = ~0u; atomic_store(&g_hm_fail, 1); LOG("[c3map] [RED] the HUD's panels are not known by name: the minimap is moved by the old fixed numbers"); } }
+        return;
+    }
+    static uint64_t tl_t, tl2_t, bl_t; if (p == C3H_TL2) tl2_t = t;
+    if (p <= C3H_BLT) atomic_store(&g_hm_blue, c3_hud_tint(regs[19], t, tl2_t));
+    float *M = (float *)((uintptr_t)regs + 816 + 0x60);   // the stub's 16 bytes and _dm_gate's 800, then the game's own stack
+    int ok = atomic_load_explicit(&g_hm_ok[p], memory_order_acquire);
+    if (!ok) {
+        if (!atomic_load(&g_hm_met[p])) { memcpy(g_hm_bb[p].lo, (const void *)(uintptr_t)(rm + 0x134), 12); memcpy(g_hm_bb[p].hi, (const void *)(uintptr_t)(rm + 0x140), 12);
+            memcpy(&g_hm_bb[p].ni, (const void *)(uintptr_t)(re + 0x44), 4); atomic_store_explicit(&g_hm_met[p], 1, memory_order_release); }
+        atomic_store(&g_hm_want, 40); return;
+    }
+    if (ok != 1 || !dm_c3_hud3d()) return;
+    static int ys_known, low_ok; static float low[3], tl[4]; float s[C3H_PT][2], o[C3H_PT][2], b[4] = {0}, to[4] = {0}, T[4], l3[3]; int np = g_hm_p[p].n, a = dm_c3_pic_aspect ? dm_c3_pic_aspect() : 0; float aspect = a >= 10000 && a <= 40000 ? (float)a / 10000.0f : 20.0f / 9.0f;
+    int on = c3h_points(M, &g_hm_p[p], g_hm_ys, s) && c3h_bounds((const float (*)[2])s, np, b);
+    if (on && p <= C3H_BLT && !ys_known) { ys_known = 1; if (b[1] + b[3] < 1) { g_hm_ys = -g_hm_ys; on = c3h_points(M, &g_hm_p[p], g_hm_ys, s) && c3h_bounds((const float (*)[2])s, np, b); } }   // the game's own place is low: it tells which way the screen's y goes
+    if (!on) { static int bad; if (p == C3H_BL && ++bad == 300) { atomic_store(&g_hm_fail, 1);
+            LOG("[c3map] [RED] the minimap's place makes no sense (%.3f,%.3f - %.3f,%.3f): it is moved by the old fixed numbers", b[0], b[1], b[2], b[3]); } return; }
+    int high = dm_c3_hudpos && dm_c3_hudpos() != 1, fit; float sz = dm_c3_hudsz ? (float)dm_c3_hudsz() : 80;
+    if (p <= C3H_BLT) {
+        fit = c3h_fit(b, aspect, sz, g_hm_ys, T); if (p == C3H_BL) bl_t = t;
+        if (fit && (p == C3H_BL || t - bl_t > 500000000)) { c3h_low((const float (*)[2])s, T, aspect, g_hm_ys, low); low_ok = 1; }
+    } else {
+        if (low_ok) memcpy(l3, low, sizeof l3); else c3h_low_default(aspect, sz, l3);
+        if (p == C3H_TL2 && t - tl_t < 100000000) { memcpy(T, tl, sizeof T); fit = 1; }   // the alien weapons' panel has a second sheet a little off the first one: moved as the first one is, the two keep their distance
+        else { fit = c3h_under((const float (*)[2])s, l3, aspect, sz, g_hm_ys, T); if (p == C3H_TL && fit) { memcpy(tl, T, sizeof tl); tl_t = t; } }
+        if (!atomic_load(&g_hm_seen)) high = 0;   // the game's own panels make room for the minimap once it is really up there
+    }
+    if (fit) { for (int i = 0; i < np; i++) c3h_move(T, g_hm_ys, s[i], o[i]); (void)c3h_bounds((const float (*)[2])o, np, to); }
+    if (high && fit) c3h_apply(M, T);
+    if (high && fit && (p == C3H_BL || (p == C3H_BLT && t - bl_t > 500000000))) { int ch = !atomic_load(&g_hm_seen); for (int i = 0; i < 4 && !ch; i++) ch = fabsf(to[i] - (float)atomic_load(&g_hm_box[i]) / 100000.0f) > 0.004f;   // (the key on it does not follow the HUD's sway)
+        if (ch) { for (int i = 0; i < 4; i++) atomic_store(&g_hm_box[i], (int)lroundf(to[i] * 100000)); atomic_store(&g_hm_seen, 1); }
+        for (int i = 0; i < 3; i++) atomic_store(&g_hm_corner[i], (int)lroundf((i < 2 ? o[4][i] : low[2]) * 100000)); atomic_store(&g_hm_corner_t, t); }   // (what is drawn on it does)
+    static struct { float b[4], lo[2], hi[2]; int high, n; uint64_t t; } L[C3H_N]; typeof(L[0]) *l = &L[p];   // the log: at first, when it changes (the Safe Area, the shape), and once every 20 s with how much it moved
+    if (!l->n || b[0] < l->lo[0]) l->lo[0] = b[0]; if (!l->n || b[0] > l->hi[0]) l->hi[0] = b[0]; if (!l->n || b[1] < l->lo[1]) l->lo[1] = b[1]; if (!l->n || b[1] > l->hi[1]) l->hi[1] = b[1];
+    int diff = !l->n || l->high != high; for (int i = 0; i < 4 && !diff; i++) diff = fabsf(b[i] - l->b[i]) > 0.02f;
+    if (l->n < 80 && (t - l->t > 20000000000ull || (diff && (!l->n || t - l->t > 1000000000)))) { l->n++;
+        LOG("[c3map] %.40s: the game's place %.4f,%.4f - %.4f,%.4f (moved by %.4f,%.4f), picture %.3f, %s %.4f,%.4f - %.4f,%.4f x%.3f lean %.3f", file, b[0], b[1], b[2], b[3], l->hi[0] - l->lo[0], l->hi[1] - l->lo[1], aspect,
+            !fit ? "[RED] no place for it:" : high ? "put at" : "left there; high it would be at", to[0], to[1], to[2], to[3], fit ? T[0] : 0, p <= C3H_BLT ? low[2] : fit ? T[3] : 0);
+        memcpy(l->b, b, sizeof b); l->high = high; l->t = t; l->lo[0] = l->hi[0] = b[0]; l->lo[1] = l->hi[1] = b[1]; }
+}
 void dm_c3_look_obs(const uint64_t *regs) __attribute__((weak));   // android/c3_cam.c, in Crysis 3's build only
-static void c3_look_install(module_t *m) {   // Direct look: the finger's turn goes into the game's own. Its own switch is live (the menu's row), so the gate is always in, whatever DM_C3_HINT says
+static void c3_hud3d_install(module_t *m) {
+#ifdef __ANDROID__   // the stub reads the gate through bionic's TLS_SLOT_APP
+    const char *e = getenv("DM_C3_HUD3D"); if (!dm_c3_look_obs || (e && !atoi(e))) return;
+    static const uint32_t w_hud[4] = {0x79801d21, 0x8b010908, 0x79c01920, 0xb9409905};   // ldrsh x1, [x9, #0xe]; add x8, x8, x1, lsl #2; ldrsh w0, [x9, #0xc]; ldr w5, [x8, #0x98]
+    if (c3_gate(m, 0x13ed908, w_hud, OBS_C3_HUD3D, c3_hud3d_obs, "CHud3D::SetShaderParams, a HUD panel's matrix")) atomic_store(&g_hm_in, 1);
+#else
+    (void)m;
+#endif
+}
+static void c3_look_install(module_t *m) {   // Direct look: the finger's turn goes into the game's own. The gate is always in, whatever DM_C3_HINT says
 #ifdef __ANDROID__   // the stub reads the gate through bionic's TLS_SLOT_APP
     static const uint32_t w_look[4] = {0x1e270300, 0x2d488e62, 0x1e214044, 0x1e2a0808};   // fmov s0, w24; ldp s2, s3, [x19, #0x44]; fneg s4, s2; fmul s8, s0, s10
     if (dm_c3_look_obs && !c3_gate(m, 0x179b918, w_look, OBS_C3_LOOK, dm_c3_look_obs, "CPlayerRotation::Process, the turn of this frame"))
@@ -1738,7 +1887,7 @@ void load_modules(const char *dir, const char **names, int n) {
     force_init();
     t = now_ns(); for (int i = 0; i < g_nmod; i++) relocate(&g_mod[i]); tr = now_ns() - t;
     force_check();
-    for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) { c3_look_install(&g_mod[i]); c3_hint_install(&g_mod[i]); }   // (patch-c3hint)
+    for (int i = 0; i < g_nmod; i++) if (!strcmp(g_mod[i].name, "main")) { c3_look_install(&g_mod[i]); c3_hud3d_install(&g_mod[i]); c3_hint_install(&g_mod[i]); }   // (patch-c3hint)
     preload_nros(dir);   // mapped now, relocated when the game loads them (hle_ro.c)
     { void hlecount_seal(void); hlecount_seal(); }   // DM_HLECOUNT: relocation done, seal the counting stub pages as read-only executable
     if (getenv("DM_SYMCHECK")) LOG("DM_SYMCHECK: %lu symbol lookups at load time, hash and linear disagree %lu", g_symchk_n, g_symchk_bad);
