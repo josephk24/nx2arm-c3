@@ -2822,6 +2822,14 @@ static void touch_event(const struct dm_front_input *in) {
         { static int64_t lg_t; static int lg_n; int64_t nw = mono_ns();   // a line every half second while a finger moves, 80 at most: the finger's speed and what the sensor gets
           if (nw - lg_t > 500000000 && lg_n < 80) { lg_t = nw; lg_n++; LOG("[tlook] finger %+.1f %+.1f px -> turn %+.4f %+.4f rev (invx %d invy %d, motion aiming %d)", tlx, tly, ax, ay, g_tl_invx, g_tl_invy, atomic_load(&g_motion_on)); } }
     }
+    if (dm_is_c3()) {   // (c3key1) a start that stops at the first page (the language, GitHub issue #1): the keys of the first 30 s from the first key, in every log, tell whether they reach the game
+        static int64_t t0; static uint64_t was; static int nk; if (!t0 && btn) t0 = now;
+        if (t0 && now - t0 < 30000000000LL && nk < 120) {
+            if (btn != was) { nk++; LOG("[c3key] to the game: buttons %#llx (pad set %d, mask %#x)", (unsigned long long)btn, atomic_load(&g_cset), dm_c3_ctx_mask()); }
+            if (act == AMOTION_EVENT_ACTION_DOWN || act == AMOTION_EVENT_ACTION_POINTER_DOWN) { nk++; int c = g_ptr_ctl[in->p[ai].id & 31] - 1; LOG("[c3key] finger on: %s", c >= 0 && c < OV_N ? OV_CTLS[c].name : "no key"); }
+        }
+        was = btn;
+    }
     dm_input_set(btn, lx, ly, rx, ry);
     pthread_mutex_lock(&g_li_mu); g_li_btn = btn; g_li[0] = lx; g_li[1] = ly; g_li[2] = rx; g_li[3] = ry; pthread_mutex_unlock(&g_li_mu);   // (patch-c3bow2: the bow's aim-off thread sends it again without ZL)
     dm_touch_set(t, n);
