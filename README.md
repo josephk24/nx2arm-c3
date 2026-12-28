@@ -103,7 +103,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | GPU turbo | Keeps the graphics chip at full speed: fewer drops, more heat | On |
 | Mode | Handheld or docked. Docked is heavier | Handheld |
 | Super resolution | Sharpens the enlarged picture, costs little | On |
-| Sharpness | How much Super resolution sharpens, 0 to 100% | 0% |
+| Sharpness | How much Super resolution sharpens, 0 to 100% | 25% |
 
 ### CRYSIS
 
@@ -112,7 +112,7 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
 | Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
 | Automatic armour | Turns the armour on when you are hit | On |
-| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open | Original (off) |
+| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open | 5x |
 | Silent kill button | Original: the melee key. Hand pop-up: a hand by the fire key | Original |
 | Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | Original (2 m) |
 | Kill angle (*restart*) | From which side it works: 140 (the game's own), 240 or 360 degrees | Original (140) |
