@@ -36,9 +36,9 @@ A new APK installs over the old one. Updating in place kept the port, the saves 
 
 ## Screenshot
 
-Taken on the test phone with an older version (beta04): the keys look different now.
+Taken on the test phone (game in Italian): an alien weapon in hand, its way out on the Y key.
 
-![Crysis 3 Remastered with the touch gamepad, colour icons, top HUD set to Tab](docs/c3/img/gameplay.jpg)
+![Crysis 3 Remastered with the touch gamepad, an alien weapon in hand in the flooded streets](docs/c3/img/gameplay.jpg)
 
 ## What is in this fork
 
