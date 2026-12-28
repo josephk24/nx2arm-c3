@@ -4,7 +4,7 @@
 Not an emulator: the game's own arm64 code runs on the phone, the Switch's system services are stood in
 for by a host, and its NVN graphics are replayed on Vulkan. Porting happens on the phone, no computer needed.
 
-> **Beta.** Tested on one phone only: Xiaomi 12, Android 15 (HyperOS), around 30 fps with the settings it ships with.
+> **Version 1.0.** Tested on one phone only: Xiaomi 12, Android 15 (HyperOS), around 30 fps with the settings it ships with.
 > Other phones may crash, run slower or look wrong. Reports are welcome (see [Feedback](#feedback)).
 
 ## What you need
@@ -24,14 +24,19 @@ This repository and its releases contain **no game files and no keys**. You brin
 3. Press **PORT** and keep the app open: about 7 minutes on the test phone (Snapdragon 8 Gen 1). Afterwards the game runs without the original
    files: you can move them to a computer to free the space, and bring them back only to port again.
 4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
-   From beta08 the gear on the app's start page has them too, each one explained.
+   The gear on the app's start page has them too, each one explained.
+
+**The language page at the first start**: press **A**, wait about 5 seconds, press **A** again. If nothing moves, press **Send log**
+and open an [issue](../../issues) with it. Then download `crysis3-clean-save.zip` from the [1.0.0 release](../../releases/tag/v1.0.0), load it
+with **Import saves** and press PLAY: the game starts in English, at the beginning of level 1. It replaces the saves on your phone, so use
+it only if you have none.
 
 Updating the app later: the app checks this repository's latest release and tells you when a newer one exists.
 A new APK installs over the old one. Updating in place kept the port, the saves and the settings on the test phone; export your saves first all the same.
 
 ## Screenshot
 
-Taken on the test phone with beta04.
+Taken on the test phone with an older version (beta04): the keys look different now.
 
 ![Crysis 3 Remastered with the touch gamepad, colour icons, top HUD set to Tab](docs/c3/img/gameplay.jpg)
 
@@ -136,8 +141,8 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 
 ## Known limits
 
-- Beta, one tested phone. No performance promises on other devices.
-- The vehicles' touch gamepad (beta08) is new and tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
+- One tested phone. No performance promises on other devices.
+- The vehicles' touch gamepad is tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
 - With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.
