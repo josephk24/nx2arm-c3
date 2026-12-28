@@ -62,7 +62,7 @@ The gyroscope has its own group in the menu: Motion aiming on or off, and the ne
 The minimap at the top (beta) is always in the same corner and of the same size, whatever the game's Safe Area and the picture's shape (20:9, 16:9, 16:10). The tutorial's box, the video calls and the alien weapons' panel go right under it, leaning the same way, instead of on it. A key of yours that would lie on it moves beside it.
 With the minimap at the top a tap on it always opens the visor: the Visor on the minimap row is gone.
 Bow: the aim goes off after the shot again. In some saves it stayed on.
-A new port shows Original (off) for the weapon menu's slow motion in the game too, as the start page does.
+A new port starts with the weapon menu's slow motion at 5x and Sharpness at 25%, and some keys stand better under the thumbs. If you update, your own settings stay.
 Coming in 1.1: a start page for the exported APK. I work on this alone and in my free time, so please be patient.
 No new PORT is needed: the first PLAY after the update takes longer. Your saves and settings stay as they are.
 
