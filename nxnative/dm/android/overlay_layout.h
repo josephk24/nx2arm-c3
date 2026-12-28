@@ -21,7 +21,7 @@ int dm_ui_it(void);   // nx2arm-c3: Italian, the player's choice (the Game tab's
 // nx2arm-c3: the Italian of the overlay's English texts, one table (the English stays the key; a text with no row stays English)
 static inline const char *tr_it(const char *en) {
     static const char *const T[][2] = {
-        {"Show gamepad", "Mostra gamepad"}, {"Opacity", "Opacit\xc3\xa0 gamepad"}, {"Edit layout", "Modifica layout"}, {"Run distance", "Distanza corsa"}, {"Gyroscope", "Giroscopio"}, {"Gyro sensitivity", "Sensibilit\xc3\xa0 giroscopio"}, {"Gyro aim sensitivity", "Giroscopio in mira"}, {"Touch keys", "Tasti touch"}, {"Vibration and touch", "Vibrazione e tocco"}, {"Saves and language", "Salvataggi e lingua"}, {"Performance", "Prestazioni"}, {"Picture", "Immagine"}, {"Suit and weapons", "Nanotuta e armi"}, {"Silent kill", "Uccisione silenziosa"}, {"On the screen", "Sullo schermo"}, {"Keys and hints", "Tasti e suggerimenti"},
+        {"Show gamepad", "Mostra gamepad"}, {"Opacity", "Opacit\xc3\xa0 gamepad"}, {"Edit layout", "Modifica layout"}, {"Run distance", "Distanza corsa"}, {"Gyroscope", "Giroscopio"}, {"Gyro sensitivity", "Sensibilit\xc3\xa0 giroscopio"}, {"Gyro aim sensitivity", "Giroscopio in mira"}, {"Touch keys", "Tasti touch"}, {"Vibration and touch", "Vibrazione e tocco"}, {"Saves", "Salvataggi"}, {"Performance", "Prestazioni"}, {"Picture", "Immagine"}, {"Suit and weapons", "Nanotuta e armi"}, {"Silent kill", "Uccisione silenziosa"}, {"On the screen", "Sullo schermo"}, {"Keys and hints", "Tasti e suggerimenti"},
         {"Pad sensitivity", "Sensibilit\xc3\xa0 pad"}, {"Look sensitivity", "Sensibilit\xc3\xa0 visuale"}, {"Aim sensitivity", "Sensibilit\xc3\xa0 in mira"}, {"Rumble", "Vibrazione"},
         {"Show FPS", "Mostra FPS, watt, temp. batteria"}, {"Super resolution", "Super risoluzione"}, {"Fill screen", "Riempi schermo"}, {"Sharpness", "Nitidezza"},
         {"Mode", "Modalit\xc3\xa0"}, {"Export save", "Esporta salvataggio"}, {"Import save", "Importa salvataggio"}, {"Face buttons", "Tasti del controller"},
@@ -436,7 +436,7 @@ static inline const char *ov_menu_group(int item) {
     case OVM_C3_RUN: return "Pad sensitivity";
     case OVM_MOTION: return "Gyroscope";
     case OVM_RUMBLE: return "Vibration and touch";
-    case OVM_EXPORT: return "Saves and language";
+    case OVM_EXPORT: return "Saves";
     case OVM_FPS: return "Performance";
     case OVM_MODE: return "Picture";
     case OVM_C3_ZL: return "Aim";

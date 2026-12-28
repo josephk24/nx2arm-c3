@@ -1777,8 +1777,6 @@ void dm_c3_hud_mesh(int panel, const float (*pos)[3], const float (*uv)[2], int 
     if (!good) { if (panel == C3H_BL) atomic_store(&g_hm_fail, 1); LOG("[c3map] [RED] %s does not show what was expected: %s", N[panel], panel == C3H_BL ? "it is moved by the old fixed numbers" : "left where it is"); }
     float u0 = 9, u1 = -9, v0 = 9, v1 = -9; for (int i = 0; i < nv; i++) { u0 = fminf(u0, uv[i][0]); u1 = fmaxf(u1, uv[i][0]); v0 = fminf(v0, uv[i][1]); v1 = fmaxf(v1, uv[i][1]); }
     LOG("[c3map] %s: %d points, %d triangles, film %.0f,%.0f - %.0f,%.0f%s, off %.1f", N[panel], nv, ni / 3, u0 * 800, v0 * 576, u1 * 800, v1 * 576, flip ? " (upside down)" : "", miss);
-    for (int i = 0; i < nv && i < 48; i += 4) { char t[320]; int k = 0; for (int j = i; j < i + 4 && j < nv; j++) k += snprintf(t + k, sizeof t - (size_t)k, " %.4f,%.4f,%.4f@%.0f,%.0f", pos[j][0], pos[j][1], pos[j][2], uv[j][0] * 800, uv[j][1] * 576);
-        LOG("[c3map]   %d:%s", i, t); }
 }
 int dm_c3_map_box(float b[4]) { if (!atomic_load(&g_hm_seen) || !dm_c3_hud3d()) return 0; for (int i = 0; i < 4; i++) b[i] = (float)atomic_load(&g_hm_box[i]) / 100000.0f; return 1; }   // front_android.c: where the high minimap is on the picture (left, top, right, bottom)
 int dm_c3_map_corner(float c[3]);   // gfx_vk_present.c ov_c3_mapvisor: the stance man's lower right corner on the high minimap (parts of the picture) and how the minimap's lower edge leans; 0 while the HUD shows no minimap up there

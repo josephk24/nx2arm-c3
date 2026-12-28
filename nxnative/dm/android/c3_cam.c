@@ -69,19 +69,6 @@ static double zoom_k(const uint8_t *pl) {
     static float last = 1, told = 1; static int n; if (n < 24 && z == last && fabsf(z - told) > 0.02f) { n++; told = z; LOG("[c3dlook] zoom: the field of view x %.2f, the finger's turn x %.2f", z, k); } last = z;
     return k;
 }
-void dm_c3_ammo_name(char *, int) __attribute__((weak));   // loader.c
-static void zoom_log(const uint8_t *rot, const uint8_t *pl, double k, double up, double left, int64_t now) {   // through a scope, a line a second: the finger's turn, the game's own (recoil, sway, aim assistance, a hit) and the view's; 40 at most
-    static double f[2], g[2], d[2], pv[2], way; static int64_t t0; static int n, on; float z, gu, gl; memcpy(&z, pl + PL_FOV, 4); memcpy(&gu, rot + ROT_UP, 4); memcpy(&gl, rot + ROT_LEFT, 4);
-    double v[2] = {rd(rot + ROT_VIEW_UP), rd(rot + ROT_VIEW_LEFT)};
-    if (n >= 40 || !(z > 0.02f && z < 0.9f)) { on = 0; return; }
-    if (!on) { on = 1; t0 = now; f[0] = f[1] = g[0] = g[1] = d[0] = d[1] = way = 0; } else { d[0] += v[0] - pv[0]; d[1] += remainder(v[1] - pv[1], 2 * M_PI); }
-    pv[0] = v[0]; pv[1] = v[1];
-    if (now - t0 >= 1000000000ll) {   // before this frame's turn goes into the sums: the view shows it at the next
-        if (way > 0.002) { char nm[48] = ""; if (dm_c3_ammo_name) dm_c3_ammo_name(nm, sizeof nm); n++;
-            LOG("[c3dlook] scope: %s, field of view x %.2f, turn x %.2f; in %.1f s (degrees, up left) finger and phone %+.2f %+.2f, moved in all %.2f; the game's own %+.2f %+.2f; the view %+.2f %+.2f", nm, z, k, (double)(now - t0) / 1e9, f[0] * 57.2958, f[1] * 57.2958, way * 57.2958, g[0] * 57.2958, g[1] * 57.2958, d[0] * 57.2958, d[1] * 57.2958); }
-        t0 = now; f[0] = f[1] = g[0] = g[1] = d[0] = d[1] = way = 0; }
-    f[0] += up; f[1] += left; g[0] += gu; g[1] += gl; way += hypot(up, left);
-}
 void dm_c3_look_obs(const uint64_t *regs) {   // main+0x179b918, once a frame for every character: x19 the CPlayerRotation
     uint8_t *rot = (uint8_t *)(uintptr_t)regs[19], *pl; memcpy(&pl, rot + ROT_PLAYER, sizeof pl);
     if (!pl || pl[PL_CLIENT] != 1) return;
@@ -89,7 +76,7 @@ void dm_c3_look_obs(const uint64_t *regs) {   // main+0x179b918, once a frame fo
     double up = (double)atomic_exchange(&g_turn[0], 0) * 1e-9, left = (double)atomic_exchange(&g_turn[1], 0) * 1e-9;
     int state = tied ? 1 : pl[PL_HELD1] || pl[PL_HELD2] || pl[PL_HELD3] ? 2 : 0;
     if (state || now - was > GAP) up = left = 0;
-    { double k = zoom_k(pl); up *= k; left *= k; zoom_log(rot, pl, k, up, left, now); }
+    { double k = zoom_k(pl); up *= k; left *= k; }
     look_log(rot, state, was ? now - was : -1, up, left);   // before the turn goes in: the view as the last frame left it
     if (up != 0) add(rot + ROT_UP, up);
     if (left != 0) add(rot + ROT_LEFT, left);
