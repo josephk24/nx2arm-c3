@@ -23,6 +23,7 @@ Start page: Export APK installs your ported game as an app of its own on this ph
 With a controller connected at the start, the game uses its own HUD, hints and silent kill. (beta)
 Fixed: the first start without a save could stop for good at the language page.
 Fixed: turning the view under the grab hand no longer grabs by itself; slide over the hand, or tap it.
+The weapon menu's keys say what they change, with a picture and a name: sight, barrel, under the barrel, ammo, arrows, the bow's power.
 The menu key at the top is a wide key with three lines, easier to see and to hit than the gear. The menu's rows are larger, and its CRYSIS tab is called ASSIST.
 Silent kill difficulty is one row in the ASSIST tab: Original (2 m, 140), Easy (3 m, 240) or Very easy (3 m, 360).
 The melee key blinks red for a silent kill too; on the hand it stays light blue.

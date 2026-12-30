@@ -1021,6 +1021,13 @@ int dm_c3_wm_group(uint32_t btn) {
     if (!en || g_c3x_ctx != C3X_WEAPON || !btn || (btn & (btn - 1)) || btn > 0x8000) return 0;
     int g = g_c3x_grp[__builtin_ctz(btn)]; return !g ? 0 : c3_wm_hidden(g) ? -1 : c3_wm_icon(g);   // (-1: a group this weapon has not, not drawn)
 }
+// (c3parti1) the user: the weapon menu's letters did not tell what they change. The part a key changes now, for its name and picture on the pad (c3_wm_icon's numbers), 0 none or not known
+int dm_c3_wm_part(uint32_t btn);
+int dm_c3_wm_part(uint32_t btn) {
+    static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_PARTS");
+    if (!en || g_c3x_ctx != C3X_WEAPON || !g_c3x_wknown || !btn || (btn & (btn - 1)) || btn > 0x8000) return 0;
+    int g = g_c3x_grp[__builtin_ctz(btn)]; return !g || c3_wm_hidden(g) ? 0 : c3_wm_icon(g);
+}
 // (patch-c3aa1, NxBridge) Crysis 3: automatic armour, done by us (the game's AutoArmour perk works only in multiplayer, log 160401). The player's
 // health in percent comes from the HUD (c3_hp_obs, log 161536: 100 -> 0 while hit, back to 100 after), the suit's mode from HUD event 59 (+0x18: 0 normal,
 // 1 armour, 2 cloak; log 161536: armour on 673-680 s, cloak 681-684 s). Hit with the suit in normal mode and the health below DM_C3_AUTOARMOR percent

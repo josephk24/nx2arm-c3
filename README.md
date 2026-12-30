@@ -61,6 +61,7 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 - **Bow key**: takes the bow. With *Bow: quick arrow choice* on (ASSIST tab), hold it and slide a little towards a dot to change the arrow: green normal (up), blue electric (right), red explosive (down), orange air burst (left).
 - **Explosives key**: picks grenades, C4 or the JAW in turn.
 - **Night vision and weapon menu** have their own keys, one tap each.
+- **In the weapon menu** each key says what it changes: SIGHT, BARREL, UNDER (what is under the barrel), AMMO, and for the bow ARROWS and POWER (how hard it is drawn). Tap it to change that part, the big arrow to go back to the game.
 
 ### Moving the keys
 

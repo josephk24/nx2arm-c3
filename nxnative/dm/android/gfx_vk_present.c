@@ -589,7 +589,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_AIMC, SP_AIMN, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_HXA, SP_HXB, SP_HXX, SP_HXY, SP_CAR0, SP_PILL = SP_CAR0 + C3_CAR_N, SP_PILLR, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_AIMC, SP_AIMN, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_HXA, SP_HXB, SP_HXX, SP_HXY, SP_CAR0, SP_PILL = SP_CAR0 + C3_CAR_N, SP_PILLR, SP_PART1, SP_PART6 = SP_PART1 + 5, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -641,6 +641,8 @@ static uint64_t g_fg_sample_ns;
 static uint64_t g_fg_sample_real, g_fg_sample_generated;
 static int ov_round(const ov_ctl *c) { return c->w == c->h; }
 static const char *const C3H_NAME[3] = {"CRYSIS", "NANOSUIT", "NX2ARM"};   // the gear's row: + the game's menu, - the suit's, nx2Arm's (ov_c3_hub_draw)
+static const char *const C3P_NAME[6] = {"SIGHT", "BARREL", "UNDER", "AMMO", "ARROWS", "POWER"};   // (c3parti1) the weapon menu's keys: what each changes (loader.c dm_c3_wm_part)
+#define C3P_CAP 0.038f   // their capital, in heights of the raster (half the window)
 #define C3H_CAP 0.0148f   // (c3menutasti1) their names' capital, in window heights, as baked into the strip
 #define C3T_K 1.615f    // (c3unico4) the one jump / crouch key: how much taller than wide (front_android.c c3_hit_shape has the same)
 #define C3T_LINE 0.12f  // its line, in half heights under the middle
@@ -656,6 +658,7 @@ static uint32_t ov_layout_sprites(uint32_t w, uint32_t h) {   // places the spri
         if (i >= SP_HXA && i <= SP_HXY) hw = hh = 6;   // (c3esa1)
         if (i >= SP_LBL0 && i <= SP_LBL2) { float cp = h * C3H_CAP; hw = ceilf(ui_width(C3H_NAME[i - SP_LBL0], cp, cp * 0.08f) / 2 + 4); hh = ceilf(cp * 0.5f + 5); }   // (c3menutasti1)
         if (i >= SP_TLCAP && i <= SP_TLDN) { hw = disc * 0.95f; hh = hw * C3T_K; }   // (c3unico4)
+        if (i >= SP_PART1 && i <= SP_PART6) { float cp = h * C3P_CAP; hw = ceilf(ui_width(C3P_NAME[i - SP_PART1], cp, cp * 0.06f) / 2 + 4); hh = ceilf(cp * 0.5f + 5); }   // (c3parti1)
         if (i == SP_PILL || i == SP_PILLR) { hw = roundf((float)h * 0.100f); hh = roundf((float)h * 0.0426f); }   // (c3pill1) as sharp as the window (the raster is half of it)
         if (c) { ov_box(c, (float)w, (float)h, b);
             if (c->kind == OV_STICK_L || c->kind == OV_STICK_R) hw = hh = b[2] * OV_KNOB;
@@ -1505,6 +1508,9 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
     for (int i = 0; i < SP_N; i++) {   // the sprites (the knobs are drawn only as sprites, where the finger has them)
         float x = g_ov.sp[i][0], y = g_ov.sp[i][1], r = g_ov.sp[i][2], b[4] = {x, y, r, g_ov.sp[i][3]}; if (!r) continue;
         if (i == SP_DISC) cv_disc(&strip, x, y, r, C_WHITE);
+        else if (i >= SP_PART1 && i <= SP_PART6) { static const uint8_t k[2][4] = {{0, 0, 0, 90}, {236, 246, 242, 255}}; float cp = h * C3P_CAP, tr = cp * 0.06f, x0 = x - ui_width(C3P_NAME[i - SP_PART1], cp, tr) / 2;   // (c3parti1)
+            for (int q = 0; q < 8; q++) ui_text(&strip, x0 + 1.6f * cosf(q * 0.7854f), y + 1.6f * sinf(q * 0.7854f), C3P_NAME[i - SP_PART1], cp, 0.35f, tr, k[0]);
+            ui_text(&strip, x0, y, C3P_NAME[i - SP_PART1], cp, 0.35f, tr, k[1]); }
         else if (i == SP_PILL || i == SP_PILLR) {   // (c3pill1) the menu key: a dark ground, a thin edge in the look's colour, three lines; the second: its edge alone, red, over it when the game asks for + or -
             // (c3pill2) the user: like the other keys: a dark ground shaded from top to bottom, a thin edge, the upper right and the lower left corner cut
             static const uint8_t ed[3][4] = {{225, 236, 233, 150}, {135, 210, 185, 190}, {240, 32, 36, 255}}, li[4] = {226, 240, 235, 255};
@@ -2107,6 +2113,26 @@ static void ov_c3_caps_under(VkCommandBuffer cb, const ov_ctl *L) {
         ov_sprite(cb, SP_KEY, b[0], b[1], r, 0.85f);
     }
 }
+static void ov_c3_fillpoly(VkCommandBuffer cb, int sp, const float *p, int n, float a);
+int dm_c3_wm_part(uint32_t btn) __attribute__((weak));   // loader.c
+// (c3parti1) the user: in the weapon menu one pressed at random: the letters stand on the weapon, the keys at the thumb, and nothing told what a key changes. The key as the others of the look (two corners cut), in its
+// letter's colour, with the part's picture and name; the letter small on its corner, as on the weapon
+static void ov_c3_partkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L, int part) {
+    float hw = R * 1.45f, hh = R * 0.90f, q = hh * 0.36f, P[12] = {x - hw, y - hh, x + hw - q, y - hh, x + hw, y - hh + q, x + hw, y + hh, x - hw + q, y + hh, x - hw, y + hh - q};
+    float e = fmaxf(2.f, R * 0.045f) * (pressed ? 1.8f : 1.f), w = fmaxf(2.f, R * 0.085f), s = R * 0.50f, py = y - hh * 0.24f, *n = g_ov.sp[SP_PART1 + part - 1], wa = fminf(1.f, a * 1.4f), k = fminf(1.f, hw * 1.8f / (2 * n[2]));
+    ov_c3_fillpoly(cb, SP_BLACK, P, 6, 0.62f * a); ov_c3_fillpoly(cb, col, P, 6, (pressed ? 0.55f : 0.26f) * a);
+    for (int i = 0; i < 6; i++) { int m = (i + 1) % 6; ov_c3_line(cb, col, P[2 * i], P[2 * i + 1], P[2 * m], P[2 * m + 1], e, pressed ? 1.f : a); }
+    #define PL(x0, y0, x1, y1, lw) ov_c3_line(cb, SP_WHITE, x + (x0) * s, py + (y0) * s, x + (x1) * s, py + (y1) * s, lw, wa)
+    if (part == 1) { ov_sprite(cb, SP_RING, x, py, s * 0.72f, wa); PL(-1.f, 0, -0.35f, 0, w); PL(0.35f, 0, 1.f, 0, w); PL(0, -1.f, 0, -0.35f, w); PL(0, 0.35f, 0, 1.f, w); }   // a sight
+    else if (part == 2) { PL(-1.5f, 0, 0.5f, 0, w * 1.6f); PL(0.6f, 0, 1.4f, 0, w * 3.4f); }                                                  // a barrel and what is on its end
+    else if (part == 3) { PL(-1.5f, -0.5f, 1.5f, -0.5f, w * 1.4f); PL(-0.8f, 0.35f, 0.9f, 0.35f, w * 3.4f); }                                // under the barrel
+    else if (part == 4) { for (int i = -1; i <= 1; i++) { PL(i * 0.6f, -0.35f, i * 0.6f, 0.7f, w * 2.2f); PL(i * 0.6f, -0.75f, i * 0.6f, -0.5f, w * 1.2f); } }   // rounds
+    else if (part == 5) { PL(-1.4f, 0, 1.2f, 0, w); PL(0.75f, -0.42f, 1.3f, 0, w); PL(0.75f, 0.42f, 1.3f, 0, w); PL(-1.4f, 0, -1.65f, -0.35f, w); PL(-1.4f, 0, -1.65f, 0.35f, w); PL(-1.1f, 0, -1.35f, -0.35f, w); PL(-1.1f, 0, -1.35f, 0.35f, w); }   // an arrow
+    else for (int i = -1; i <= 1; i++) { PL(i * 0.7f - 0.3f, -0.6f, i * 0.7f + 0.3f, 0, w * 1.3f); PL(i * 0.7f - 0.3f, 0.6f, i * 0.7f + 0.3f, 0, w * 1.3f); }   // how hard the bow is drawn, as the game's own
+    #undef PL
+    ov_sprite_wh(cb, SP_PART1 + part - 1, x, y + hh * 0.62f, n[2] * k, n[3] * k, wa);
+    ov_c3_hexkey(cb, x - hw + R * 0.06f, y - hh + R * 0.06f, R * 0.40f, col, 0, 1.f, L);
+}
 static void ov_c3_wmhex_under(VkCommandBuffer cb, const ov_theme *t) {   // (c3wmhex2) the hexagons under the weapon menu's A/B/X/Y (the procedural texture bound here)
     if (!t) return; const ov_ctl *L = OV_LAYOUTS[t->layout]; uint32_t mask = dm_c3_ctx_mask(); float W = (float)g_sext.width, H = (float)g_sext.height;
     for (int i = 0; i < OV_N; i++) {
@@ -2115,6 +2141,7 @@ static void ov_c3_wmhex_under(VkCommandBuffer cb, const ov_theme *t) {   // (c3w
         for (int j = 0; j < t->n; j++) if (t->sp[j].ctl == i && t->sp[j].state == OVT_IDLE) { R = t->sp[j].w / t->scale * kc / 2; break; }
         if (R <= 0) R = fmaxf(b[2], b[3]);
         int bt = (int)c->btn, col = bt == DM_BTN_A ? SP_RED : bt == DM_BTN_B ? SP_VIOLET : bt == DM_BTN_X ? SP_BLUE : SP_GREEN;
+        int part = dm_c3_wm_part ? dm_c3_wm_part((uint32_t)bt) : 0; if (part) { ov_c3_partkey(cb, b[0], b[1], R, col, dm_overlay_pressed(i, 0) != 0, dm_overlay_opacity(), bt == DM_BTN_A ? 'A' : bt == DM_BTN_B ? 'B' : bt == DM_BTN_X ? 'X' : 'Y', part); continue; }
         ov_c3_hexkey(cb, b[0], b[1], R * 1.05f, col, dm_overlay_pressed(i, 0) != 0, dm_overlay_opacity(), bt == DM_BTN_A ? 'A' : bt == DM_BTN_B ? 'B' : bt == DM_BTN_X ? 'X' : 'Y');
     }
 }

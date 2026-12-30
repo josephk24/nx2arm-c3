@@ -1024,6 +1024,9 @@ static int c3_hit_shape(const ov_ctl *c, const float b[4], float H, float o[4]) 
     if (!on || !dm_is_c3() || dm_overlay_layout() != 1 || c->kind != OV_BUTTON || c->w <= 0) return 0;
     float t = fminf(b[2], b[3]), u = b[2] * 2 / c->w, hw, hh, rad, mg = 0.10f; int game = atomic_load(&g_cset) == 0;   // t: the table's half size; u: a window height at this key's size
     const float big = 0.0660f, small = 0.0540f; if (atomic_load(&g_cset) == 4 && ov_c3_car(c) >= 0) { o[0] = o[1] = u * big; o[2] = o[0] * 0.3f; o[3] = fmaxf(o[0] * 0.12f, OV_REACH_MIN * H * dm_overlay_scale() - o[0]); return 1; }   // (c3auto) every key a tile   // the theme's tiles (184 and 150 pixel sprites), half their side
+    { int dm_c3_wm_part(uint32_t) __attribute__((weak));   // (c3parti1) the weapon menu's keys with a part's name: wider, as drawn
+      if (atomic_load(&g_cset) == 2 && dm_c3_wm_part && c->btn < 0x10000 && dm_c3_wm_part((uint32_t)c->btn)) {
+        o[0] = u * big * 1.45f; o[1] = u * big * 0.90f; o[2] = o[1] * 0.3f; o[3] = fmaxf(o[1] * mg, OV_REACH_MIN * H * dm_overlay_scale() - o[1]); return 1; } }
     switch (c->btn) {
     case DM_BTN_B: if (game && dm_c3_jcswipe_on()) { hw = t * 0.94f; hh = t * 1.52f; rad = t * 0.25f; mg = 0.55f; break; }   // (c3unico4: as long as its picture, gfx_vk_present.c C3T_K)
           // TAP / SWIPE and the arrows: one tall key, a wide margin (c3unico1: 0.20 let a touch a little off turn the view; only this one key, the two apart have their own line)
