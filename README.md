@@ -72,14 +72,14 @@ Menu, GAME tab, **Edit layout**.
 - **Undo** takes back one change at a time. **Reset** gives the starting layout again. Nothing is kept until **Save**.
 - The menu key, the + and the suit key are part of the HUD and stay where they are.
 
-### The minimap at the top (beta)
+### The minimap at the top
 
 HUD tab, *Minimap place*: High. The minimap goes to the top left corner, always in the same place and of the same size, whatever the game's own
 **Safe Area** and the picture's shape (20:9, 16:9 or 16:10). A tap on it opens the visor, whose picture
 stands right under the map.
 The messages the game shows in that corner (the tutorial's box, the video calls, the panel of the alien weapons) go right under it, so nothing covers it.
 A key of yours that would lie on it moves beside it while you play, and so does the FPS counter.
-Still beta: with the visor open, the upper part of the map can leave the screen.
+With the visor open, the upper part of the map can leave the screen.
 
 The picture is from beta08: the map is in the same place in 1.0, the keys look different now.
 
