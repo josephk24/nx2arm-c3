@@ -609,8 +609,8 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
         apkStep = 0
         val saved = apkMetaStore.read(e.titleId)
         apkPackage = saved?.packageName?.takeIf { it.isNotBlank() } ?: packageName
-        apkVersion = saved?.versionName?.takeIf { it.isNotBlank() } ?: "1.0.0"
-        apkAuthor = saved?.author.orEmpty()
+        apkVersion = com.nx.android.data.AppVersion.of(context).ifBlank { "1.0.0" }   // nx2arm-c3 (c3apkname1): the app's own version, so an exported game says which release made it
+        apkAuthor = saved?.author?.takeIf { it.isNotBlank() } ?: "josephk24"   // (c3apkname1) the port's author, until the player writes another
         apkEmail = saved?.email.orEmpty()
         scope.launch {
             val (packBytes, romfsBytes) = withContext(Dispatchers.IO) {
