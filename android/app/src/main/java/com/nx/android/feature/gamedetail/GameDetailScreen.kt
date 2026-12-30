@@ -597,7 +597,10 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
     fun askExportApk() {
         val pack = e.pack ?: return
         val manifest = PortablePack.readManifest(pack.pack)
-        val packageName = manifest?.optString("package").orEmpty()
+        // nx2arm-c3 (c3apkname2): a name of our own. With the plain one (org.nx2a.t<title ID>) the phone refuses the game when the original nx2Arm, whose key is
+        // another, has already installed it under that very name
+        val plainName = manifest?.optString("package").orEmpty()
+        val packageName = if (plainName.startsWith("org.nx2a.t")) "org.nx2a.c3." + plainName.removePrefix("org.nx2a.") else plainName
         if (packageName.isEmpty()) { actions.onToast(locale.str(R.string.lib_apk_export_err_pack)); return }
         val romfs = if (pack.romfsAt.isNotEmpty()) File(pack.romfsAt) else File(pack.pack, PortablePack.ROMFS)
         if (!romfs.isDirectory) { actions.onToast(locale.str(R.string.lib_apk_export_err_romfs)); return }
@@ -608,7 +611,7 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
         )
         apkStep = 0
         val saved = apkMetaStore.read(e.titleId)
-        apkPackage = saved?.packageName?.takeIf { it.isNotBlank() } ?: packageName
+        apkPackage = saved?.packageName?.takeIf { it.isNotBlank() && it != plainName } ?: packageName
         apkVersion = com.nx.android.data.AppVersion.of(context).ifBlank { "1.0.0" }   // nx2arm-c3 (c3apkname1): the app's own version, so an exported game says which release made it
         apkAuthor = saved?.author?.takeIf { it.isNotBlank() } ?: "josephk24"   // (c3apkname1) the port's author, until the player writes another
         apkEmail = saved?.email.orEmpty()
