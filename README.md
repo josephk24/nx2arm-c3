@@ -45,7 +45,7 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 - A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
 - The Nanosuit look for keys and hints, and several looks for the health and energy bars at the top.
 - A pad editor for the game pad and for the menu pads.
-- Helpers for touch, all off at the start; turn on the ones you want: automatic armour, quick arrow choice, aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
+- Helpers for touch. Automatic armour is on at the start; turn on the others if you want them: quick arrow choice, aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
 - Saves export and import.
 - **Export APK** (beta) on the start page: installs your ported game as an app of its own on this phone. It holds your game's files: do not share it.
@@ -122,9 +122,9 @@ Tap the key with three lines. Changes apply at once, except the rows marked *res
 | Option | What it does | Start |
 |---|---|---|
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
-| Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | Off |
+| Bow: aim off after the shot | Leaves the aim by itself after an arrow. The row is there only with "Aim: lock with a tap" on | Off |
 | Bow: quick arrow choice | Hold the bow key and slide to an arrow. The dots on the key show which arrows you have | Off |
-| Automatic armour | Turns the armour on when you are hit | Off |
+| Automatic armour | Turns the armour on when you are hit | On |
 | Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open. The edges of the screen, the sound and the view tell it. Not with a controller | Off |
 | Silent kill button | Original: the melee key. Hand pop-up: a hand by the fire key | Original (melee key) |
 | Silent kill difficulty (*restart*) | How close you must be, and from which side. Original (2 m, 140): the game's own, from behind. Easy (3 m, 240): from beside too. Very easy (3 m, 360): from every side | Original (2 m, 140) |
@@ -136,8 +136,9 @@ If you update, your own choices stay as they are.
 | Option | What it does | Start |
 |---|---|---|
 | HUD | Tab, Bars or Arcs: ours, with the ammo count in the centre. Original: the game's own (when the row says *restart*, from the next start) | Original |
-| Minimap place | High (beta): the minimap in the top left corner, always in the same place. There a tap on the map opens the visor | Original |
+| Minimap place | High: the minimap in the top left corner, always in the same place. There a tap on the map opens the visor | Original |
 | Action cross | Groups some keys in one cross | No |
+| Use button | Pop-up: the hand comes only when there is something to take or use. Fixed: always in its place, dimmed, and it lights up then | Pop-up |
 | Written hints (*restart*) | The game's help sentences. The keys to press blink always, with Off too | On |
 
 ## Tips

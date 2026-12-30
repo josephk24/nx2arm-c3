@@ -242,7 +242,7 @@ static int c3sw_env(void) {   // the starting mask: what env.txt says (every swi
     return m;
 }
 int dm_c3_sw(int bit) { int m = atomic_load(&g_c3sw); if (m < 0) { m = c3sw_env(); atomic_store(&g_c3sw, m); }
-    if ((bit == C3SW_ZL || bit == C3SW_SLOW || bit == C3SW_SWIPE || bit == C3SW_HAND) && dm_c3_ctl_on()) return 0;   // (c3menu1) a physical controller: the touch helpers off
+    if ((bit == C3SW_ARMOUR || bit == C3SW_ZL || bit == C3SW_BOW || bit == C3SW_SLOW || bit == C3SW_SWIPE || bit == C3SW_HAND) && dm_c3_ctl_on()) return 0;   // (c3menu1) a physical controller: the touch helpers off
     if (bit == C3SW_HAND) return 1; if (bit == C3SW_USERING || bit == C3SW_USEKEY) return 0;   // (c3use2026-12-18) one hand for every action, always; the USE button only pop-up or fixed (the circle and the key are gone)
     return bit >= 0 && bit < C3SW_N && (m >> bit & 1); }
 static _Atomic int g_ui_it;   // nx2arm-c3: the menu in Italian (settings.txt lang_it=1), English by default
@@ -428,9 +428,9 @@ static void settings_load(void) {
     // A touch-only game's profile (DM_TOUCH): until the player sets Show gamepad themselves, the game starts with the gamepad hidden, so with dm_overlay_visible() == 2
     // every touch goes to the game's touch screen and only the menu button answers. The player's own switch is saved and wins on the next start.
     if (!seen_overlay) { const char *e = getenv("DM_TOUCH"); if (e && atoi(e)) atomic_store(&g_set_overlay, 0); }
-    if (dm_is_c3()) {   // one choice, no row (v1.0.0): the Nanosuit look, the USE hand as a pop-up, a key each to jump and to crouch, the classic cloak icon. The other ones' saved values are not used
+    if (dm_is_c3()) {   // one choice, no row (v1.0.0): the Nanosuit look, a key each to jump and to crouch, the classic cloak icon. The other ones' saved values are not used
         int m = atomic_load(&g_c3sw); if (m < 0) m = c3sw_env();
-        atomic_store(&g_c3sw, (m & ~(1 << C3SW_USEFIX | 1 << C3SW_USERING | 1 << C3SW_USEKEY | 1 << C3SW_JCTS)) | 1 << C3SW_JCOFF);
+        atomic_store(&g_c3sw, (m & ~(1 << C3SW_USERING | 1 << C3SW_USEKEY | 1 << C3SW_JCTS)) | 1 << C3SW_JCOFF);
         atomic_store(&g_c3ico, 1); atomic_store(&g_c3clk, 2); atomic_store(&g_c3ammo, 0); atomic_store(&g_c3hsz, 1);   // and our ammo count always in the centre, the high minimap at 80%
         if (!(atomic_load(&g_c3sw) >> C3SW_SLOW & 1)) atomic_store(&g_c3slow, 0);   // (a new port: the switch off with 5x saved beside it; the row said 5x, the start page Original)
         int h = atomic_load(&g_c3hst); if (h == 4) atomic_store(&g_c3hudo, 1); atomic_store(&g_c3hst, h == 2 ? 1 : h == 1 || h == 3 ? h : 0);   // the HUD row has no Off (the game's own instead) and no Bars + health (bars)
@@ -1139,10 +1139,11 @@ static void c3_pads_changed(void) {   // (c3pad1) the touch rows go or come back
 }
 int dm_menu_pad(void) { return dm_is_c3() && atomic_load(&g_pads) > 0; }
 int dm_menu_pad_row(int item) {   // (c3pad1) overlay_layout.h: the row shown for one of the table's while a controller plays, -1 none: those that count only for the touch keys are not there, nor the HUD and the silent kill (the game's own)
+    if (item == OVM_C3_BOW && dm_is_c3() && !dm_c3_sw(C3SW_ZL)) return -1;   // (c3menu10) it counts only with the aim locked by a tap: there only then
     if (!dm_menu_pad()) return item == OVM_PAD && dm_is_c3() ? -1 : item;   // (c3pad4) the face buttons row: with a controller only
     switch (item) {
     case OVM_EDIT: case OVM_OPACITY: case OVM_C3_RUN: case OVM_C3_SENS: case OVM_C3_SENSA: case OVM_HAPT:
-    case OVM_C3_ZL: case OVM_C3_BOW: case OVM_C3_ARR: case OVM_C3_AA: case OVM_C3_SLOW: case OVM_C3_SKP: case OVM_C3_KD:
+    case OVM_C3_ZL: case OVM_C3_BOW: case OVM_C3_ARR: case OVM_C3_AA: case OVM_C3_SLOW: case OVM_C3_USE: case OVM_C3_SKP: case OVM_C3_KD:
     case OVM_C3_HSTYLE: case OVM_C3_HUDPOS: case OVM_C3_ACT: case OVM_C3_HINTS: return -1;   // (nothing is left of the CRYSIS and HUD tabs: ovm_tabs)
     default: return item;
     }
@@ -2520,6 +2521,13 @@ static uint64_t c3_pc_arrows(uint64_t btn) {   // the pad's own ones: at the tou
     if (dn && !(dn & (dn - 1)) && dn == a && c3_pc_ask((uint32_t)dn)) { uint32_t dm_c3_hint_pressed(uint32_t); (void)dm_c3_hint_pressed((uint32_t)dn); out |= dn; dm_haptics_android_tap(); }
     return btn & ~out;
 }
+int dm_c3_pc_xwait(void) __attribute__((weak));
+static int c3_x_waits(void) { return dm_c3_pc_xwait && dm_is_c3() && !atomic_load(&g_pads) && dm_c3_ctx_mask() == ~0u && !dm_c3_car_pad() && dm_c3_pc_xwait(); }
+static uint64_t c3_pc_weapon(uint64_t btn) {   // (c3tocco2) the weapon key while the bow is still coming up: loader.c presses it as soon as the game takes it
+    static uint64_t was; static int out; uint64_t x = btn & DM_BTN_X; int dn = x && !was; was = x; if (!x) out = 0;
+    if (dn && (out = c3_x_waits())) { uint32_t dm_c3_hint_pressed(uint32_t); (void)dm_c3_hint_pressed(DM_BTN_X); dm_haptics_android_tap(); }
+    return out ? btn & ~(uint64_t)DM_BTN_X : btn;
+}
 void dm_c3_press(uint32_t bits, unsigned ms) { c3_pulse(bits, ms); }   // (patch-c3aa1) loader.c: the automatic armour presses L
 // (patch-c3icon5) the game's "use" (grab an object or a person) wants Y held 0.3 s (Libs/Config/defaultProfile.xml: nxpad nx_y onHold, holdTriggerDelay 0.3):
 // a quick tap on the USA / AFFERRA pop-up was too short. The pop-up now keeps its button held DM_C3_POP_HOLD_MS (default 450) however short the touch
@@ -2717,6 +2725,7 @@ static void c3_wheel_do(int ctl) {   // (patch-c3wsel1) control ctl's action, as
     if (b == DM_BTN_UP) { (void)dm_c3_hint_pressed(DM_BTN_UP); c3_visor_tap(); return; }   // the visor: Up tapped (patch-c3act2)
     // (patch-c3ing2) 250 ms for Left and Right: the game takes those only once held 0.15 s (defaultProfile.xml pressTriggerDelay); the others 200 ms
     if (c3_pc_ask(b)) { (void)dm_c3_hint_pressed(b); return; }   // (c3pc4)
+    if ((b & DM_BTN_X) && c3_x_waits()) { (void)dm_c3_hint_pressed(b); return; }   // (c3tocco2)
     if ((b & DM_BTN_X) && dm_c3_pc_off) dm_c3_pc_off();   // (c3pc4)
     uint32_t ah = dm_c3_hint_pressed(b); if (ah) c3_autohold(ah); else c3_pulse(b, b & (DM_BTN_LEFT | DM_BTN_RIGHT) ? 250 : 200);
 }
@@ -2891,7 +2900,7 @@ static void c3_hand_tap(void) {
 static uint64_t c3_pop_hit(float x, float y, float W, float H) {
     int dm_c3_use_state(void), dm_c3_grab_state(void); float u[3];
     static float use_hit = -1; if (use_hit < 0) { const char *e = getenv("DM_C3_USE_HIT"); use_hit = e && atof(e) > 0 ? (float)atof(e) : 1.45f; }   // (c3mano2) as wide as AFFERRA's (1.15: the user's thumb landed at 1.16, log 175451)
-    if ((dm_c3_use_state() || c3_hand_fresh()) && ov_c3_pop_box(OV_CTLS, W, H, 0, u) && hypotf(x - u[0], y - u[1]) < u[2] * use_hit) return DM_BTN_Y;
+    if (ov_c3_lock_ctl(OV_CTLS) < 0 && (dm_c3_use_state() || c3_hand_fresh()) && ov_c3_pop_box(OV_CTLS, W, H, 0, u) && hypotf(x - u[0], y - u[1]) < u[2] * use_hit) return DM_BTN_Y;
     int gs = dm_c3_grab_state();   // (patch-c3use8) 1: R3 "special", 2: Y "use" on a person
     static float grab_hit = -1; if (grab_hit < 0) { const char *e = getenv("DM_C3_GRAB_HIT"); grab_hit = e && atof(e) > 0 ? (float)atof(e) : 1.45f;
         e = getenv("DM_C3_GRAB_SCALE"); grab_hit *= e && atof(e) > 0 ? (float)atof(e) : 1.35f; }   // (patch-c3grab1) the touch area grows with the icon   // (patch-c3skin4) AFFERRA: a wider touch area (the user missed it)
@@ -2934,17 +2943,17 @@ static void touch_event(const struct dm_front_input *in) {
         int i = act == AMOTION_EVENT_ACTION_DOWN ? 0 : ai, id = in->p[i].id & 31;
         // the first finger down: no other is, so every pointer's control is stale (a lift the text entry took, tx_touch), which zone_stick would read as a held stick
         if (act == AMOTION_EVENT_ACTION_DOWN) { for (int k = 0; k < 32; k++) g_ptr_ctl[k] = 0; g_use_id = -1; g_back_id = -1; g_bk_id = -1; atomic_store(&g_bk_lit, -1); c3_wheel_reset(); g_hub_id = -1; atomic_store(&g_hub_item, -1); }
-        int c = ctl_at(in->p[i].x, in->p[i].y, W, H);
-        if (c < 0 && atomic_load(&g_cset) == 0 && dm_c3_ctx_mask() == ~0u) {   // (c3wheelhit1) the user: a swipe started just off the wheel turned the view. The wheel takes a
+        int c = ctl_at(in->p[i].x, in->p[i].y, W, H), lk = c >= 0 && dm_is_c3() && atomic_load(&g_cset) == 0 && ov_c3_lock_ctl(OV_CTLS) == c; if (lk) c = -1;   // (c3sparolucch1) the fire key is the padlock now: Y, as the finger holds it
+        if (!lk && c < 0 && atomic_load(&g_cset) == 0 && dm_c3_ctx_mask() == ~0u) {   // (c3wheelhit1) the user: a swipe started just off the wheel turned the view. The wheel takes a
             // touch up to DM_C3_WHEEL_HIT (default 1.8) times its half size from its centre, as far as the cross's small icons reach, when no other control has it
             static float wk = 0; if (wk <= 0) { const char *e = getenv("DM_C3_WHEEL_HIT"); wk = e && atof(e) > 0 ? (float)atof(e) : 1.8f; }
             int wi = we_wheel_ctl(); if (wi >= 0 && !ov_off(&OV_CTLS[wi]) && !dm_overlay_hidden(dm_overlay_layout(), wi)) { float wb[4]; ov_box(&OV_CTLS[wi], W, H, wb);
                 if (hypotf(in->p[i].x - wb[0], in->p[i].y - wb[1]) < fmaxf(wb[2], wb[3]) * wk) c = wi; }
         }
-        int bk = 0; if (c < 0 && c3_back_on()) { float o[3]; ov_c3_back_box(W, H, o); if (hypotf(in->p[i].x - o[0], in->p[i].y - o[1]) < o[2]) { g_back_id = id; bk = 1; g_back_moved = 0; g_back_x0 = in->p[i].x; g_back_y0 = in->p[i].y; g_back_gx = o[0] - in->p[i].x; g_back_gy = o[1] - in->p[i].y; dm_haptics_android_tap(); } }   // nx2arm-c3: the back key (nothing else under it)
-        int hub = c3_hub_down(id, in->p[i].x, in->p[i].y, W, H, c); if (hub) c = -1;   // (patch-c3hub1) on one of the gear's icons: nothing else's
-        uint64_t pr = c < 0 && !hub && !bk ? c3_suit_row(in->p[i].x, in->p[i].y, W, H) : 0;   // (c3righe1)
-        uint64_t pb = c < 0 && !hub && !bk && !pr ? c3_pop_hit(in->p[i].x, in->p[i].y, W, H) : 0;   // (patch-c3use1 / c3use6)
+        int bk = 0; if (!lk && c < 0 && c3_back_on()) { float o[3]; ov_c3_back_box(W, H, o); if (hypotf(in->p[i].x - o[0], in->p[i].y - o[1]) < o[2]) { g_back_id = id; bk = 1; g_back_moved = 0; g_back_x0 = in->p[i].x; g_back_y0 = in->p[i].y; g_back_gx = o[0] - in->p[i].x; g_back_gy = o[1] - in->p[i].y; dm_haptics_android_tap(); } }   // nx2arm-c3: the back key (nothing else under it)
+        int hub = lk ? 0 : c3_hub_down(id, in->p[i].x, in->p[i].y, W, H, c); if (hub) c = -1;   // (patch-c3hub1) on one of the gear's icons: nothing else's
+        uint64_t pr = !lk && c < 0 && !hub && !bk ? c3_suit_row(in->p[i].x, in->p[i].y, W, H) : 0;   // (c3righe1)
+        uint64_t pb = lk ? DM_BTN_Y : c < 0 && !hub && !bk && !pr ? c3_pop_hit(in->p[i].x, in->p[i].y, W, H) : 0;   // (patch-c3use1 / c3use6)
         if (!hub && !bk && !pb) { float r3[3]; int dm_c3_r3left(float, float, float *) __attribute__((weak));   // (c3giro1) the bow asks R3: its key by the left stick
             if (dm_c3_r3left && dm_c3_r3left(W, H, r3) && hypotf(in->p[i].x - r3[0], in->p[i].y - r3[1]) < r3[2] * 1.3f) { c = -1; pb = DM_BTN_RS; static int nr; if (nr++ < 100) LOG("[c3r3] the bow: R3 by the left stick"); } }
         if (c < 0 && !hub && !bk && !pb && dm_c3_ctx_mask() == ~0u) for (int z = 0; z < OV_N; z++) if (OV_CTLS[z].kind == OV_BUTTON && OV_CTLS[z].btn == DM_BTN_ZR && !ov_off(&OV_CTLS[z])) {   // (c3giro1, diagnostic) a touch near fire that took nothing
@@ -3141,7 +3150,7 @@ static void touch_event(const struct dm_front_input *in) {
             static int n; if (n++ < 200) LOG("[c3reload] the key: %s", only ? "reload only" : "Y as it is held"); }
         if (y && only) btn &= ~(uint64_t)DM_BTN_Y;
     }
-    btn = c3_pc_arrows(btn);   // (c3pc4)
+    btn = c3_pc_weapon(c3_pc_arrows(btn));   // (c3pc4, c3tocco2)
     btn |= pop;
     uint64_t previous = atomic_exchange(&g_touch_btn, btn);
     uint64_t down = btn & ~previous, up = previous & ~btn; int64_t now = mono_ns(); if (down) c3_det_keys(down);

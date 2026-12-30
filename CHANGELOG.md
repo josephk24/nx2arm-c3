@@ -17,17 +17,25 @@ New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. T
 Arrows that are finished show at once, with any weapon in hand.
 Slow motion in the weapon menu starts sooner and you can tell: the edges of the screen take a soft light, the sound slows down a little and the view turns more slowly.
 The aim key has a new, slimmer sight in a thin circle, easier to see on a bright scene; the game's hints show the same one. It lights up while you hold it. Slimmer bow pictures on the fire key.
+The minimap at the top is no longer a beta.
+With a controller connected every touch helper is off, automatic armour too; without it they are back as you left them.
 The top HUD can be changed while you play, also to the game's own.
 Smoother rhythm: each picture stays on the screen for the same time.
 Start page: Export APK installs your ported game as an app of its own on this phone. (beta)
 With a controller connected at the start, the game uses its own HUD, hints and silent kill. (beta)
 Fixed: the first start without a save could stop for good at the language page.
+Fixed: while you hacked, the padlock could go away with the other keys. It is on the fire key now, large, and it stays until the hacking ends.
+The key that skips a film shows its Y, as the game's message asks for it. In play the small Y on the reload key comes only when the game asks for it. In a new port the skip key stands where the reload key is.
+The pad editor shows the weapon menu's keys as they are in the game, with their pictures and names and as wide.
+Fixed: in the preview of the HUD row the weapon and its ammo were gone after two seconds.
+Use button is back, in the HUD tab: Pop-up (the hand comes when there is something to take) or Fixed (always in its place, dimmed, and it lights up).
+Fixed: the weapon key touched right after the bow key was lost; now it goes in as soon as the bow is ready.
 Fixed: turning the view under the grab hand no longer grabs by itself; slide over the hand, or tap it.
 The weapon menu's keys say what they change, with a picture and a name: sight, barrel, under the barrel, ammo, arrows, the bow's power.
 The menu key at the top is a wide key with three lines, easier to see and to hit than the gear. The menu's rows are larger, and its CRYSIS tab is called ASSIST.
 Silent kill difficulty is one row in the ASSIST tab: Original (2 m, 140), Easy (3 m, 240) or Very easy (3 m, 360).
 The melee key blinks red for a silent kill too; on the hand it stays light blue.
-A new port starts plain: the game's own HUD, automatic armour, slow motion and the bow helpers off, written hints on. If you update, your own settings stay.
+A new port starts plain: the game's own HUD, automatic armour and written hints on, slow motion and the bow helpers off. If you update, your own settings stay.
 
 ## v1.0.0 - 2026-12-26
 

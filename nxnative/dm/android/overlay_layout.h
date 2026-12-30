@@ -335,7 +335,7 @@ static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_PAD, OVM_EDIT, OVM
                                                            // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
                                                          {OVM_FPS, OVM_PIN, OVM_DYN, OVM_OC, OVM_MODE, OVM_SR, OVM_SHARP, -1, -1, -1, -1, -1, -1, -1},
                                                          {OVM_C3_ZL, OVM_C3_BOW, OVM_C3_ARR, OVM_C3_AA, OVM_C3_SLOW, OVM_C3_SKP, OVM_C3_KD, -1, -1, -1, -1, -1, -1, -1},
-                                                         {OVM_C3_HSTYLE, OVM_C3_HUDPOS, OVM_C3_ACT, OVM_C3_HINTS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
+                                                         {OVM_C3_HSTYLE, OVM_C3_HUDPOS, OVM_C3_ACT, OVM_C3_USE, OVM_C3_HINTS, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start
 static const char *const OVM_T_ENV[4] = {"DM_VK_ASYNC_PIPE", "DM_VK_ORDER_KEEP", "DM_VK_NAN_SANITIZE", "DM_C3_QVP"};
@@ -355,7 +355,7 @@ static const char *const OVM_TAB_NAMES_IT[OVM_TABS] = {"GIOCO", "GRAFICA", "AIUT
 #define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : dm_ui_it() ? OVM_TAB_NAMES_IT : OVM_TAB_NAMES_EN)
 #endif
 #define OVM_ROWS (OVM_PER_TAB + 2)   // logical row capacity: tabs, body actions, Resume
-#define OVM_VISIBLE 5              // fixed-size body viewport; extra items scroll instead of shrinking all text (c3menu8: 5, larger rows; 7 was a whole tab without scrolling)
+#define OVM_VISIBLE 6              // fixed-size body viewport; extra items scroll instead of shrinking all text (c3menu10: 6; 7 was hard to read and to touch, with 5 there was too much to scroll)
 #define OVM_VIEW_ROWS (OVM_VISIBLE + 2)
 #define OVM_SCROLL_UNITS 1024      // fixed-point rows for continuous dragging, with no row snapping
 int dm_menu_scroll_position(void);
@@ -632,6 +632,14 @@ static inline const ov_ctl *ov_c3_use_ctl(const ov_ctl *L) {
 // (patch-c3sep2) the d-pad's arrows as buttons of their own (patch-c3sep1): only on the game's pad; the menus keep the d-pad
 static inline int ov_c3_arrow(const ov_ctl *c) { return c->kind == OV_BUTTON && (c->btn & (DM_BTN_LEFT | DM_BTN_UP | DM_BTN_RIGHT | DM_BTN_DOWN)) != 0; }
 int dm_c3_use_state(void);
+// (c3sparolucch1) the user: the hacking's padlock on the fire key, large. No weapon is in hand while the visor is open, so that key is free then. The fire key's index, -1: it is not on the pad (the padlock by the hand's place then)
+int dm_overlay_gone(int layout, int ctl) __attribute__((weak)); int dm_overlay_layout(void);
+static inline int ov_c3_lock_ctl(const ov_ctl *L) {
+    int l = dm_overlay_layout();
+    if (dm_c3_use_state() != 3) return -1;
+    for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_BUTTON && L[i].btn == DM_BTN_ZR) return ov_off(&L[i]) || dm_overlay_hidden(l, i) || (dm_overlay_gone && dm_overlay_gone(l, i)) ? -1 : i;
+    return -1;
+}
 static inline int ov_c3_pop_box(const ov_ctl *L, float W, float H, int which, float o[3]) {
     { const ov_ctl *uc = ov_c3_use_ctl(L); float bu[4];   // (patch-c3sep2) the USA hand where the player put it
       if (uc) { ov_box(uc, W, H, bu); o[0] = bu[0]; o[1] = bu[1]; o[2] = fminf(bu[2], bu[3]);
@@ -712,7 +720,7 @@ static inline const ov_ctl *ov_c3_hub_ctl(const ov_ctl *L) { for (int i = 0; i <
 static inline int ov_c3_pill_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_PILL"); v = !(e && !atoi(e)); } return v && ov_c3_hub_on(); }
 static inline int ov_c3_pill_box(const ov_ctl *L, float W, float H, float o[4]) {
     const ov_ctl *m = ov_c3_pill_on() ? ov_c3_hub_ctl(L) : NULL; if (!m || ov_off(m)) return 0;
-    float b[4], y0, bh, h = ov_band(W, H, &y0, &bh) ? bh : H; ov_box(m, W, H, b); o[0] = b[0]; o[1] = b[1]; o[2] = h * 0.050f; o[3] = h * 0.0213f; return 1;
+    float b[4], y0, bh, h = ov_band(W, H, &y0, &bh) ? bh : H; ov_box(m, W, H, b); o[0] = b[0]; o[1] = b[1]; o[2] = h * 0.0575f; o[3] = h * 0.0245f; return 1;   // (c3pill4) 15% more: beyond it the arcs' weapon and the count are touched
 }
 static inline int ov_c3_pill_at(const ov_ctl *L, float W, float H, float x, float y) {   // a touch on it, with a small margin (none under it: the menu's tabs are there)
     float o[4]; return ov_c3_pill_box(L, W, H, o) && fabsf(x - o[0]) < o[2] * 1.5f && y < o[1] + o[3];

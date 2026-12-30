@@ -1022,9 +1022,11 @@ int dm_c3_wm_group(uint32_t btn) {
     int g = g_c3x_grp[__builtin_ctz(btn)]; return !g ? 0 : c3_wm_hidden(g) ? -1 : c3_wm_icon(g);   // (-1: a group this weapon has not, not drawn)
 }
 // (c3parti1) the user: the weapon menu's letters did not tell what they change. The part a key changes now, for its name and picture on the pad (c3_wm_icon's numbers), 0 none or not known
+static int g_c3x_ed_on(void); int dm_c3_ed_arma(void);   // (below) the layout editor; it shows the weapon menu's pad
 int dm_c3_wm_part(uint32_t btn);
 int dm_c3_wm_part(uint32_t btn) {
     static int en = -1; if (en < 0) en = c3_wm_opt("DM_C3_WM_PARTS");
+    if (en && g_c3x_ed_on()) return dm_c3_ed_arma() != 1 ? 0 : btn == 1u << 0 ? 1 : btn == 1u << 1 ? 4 : btn == 1u << 2 ? 2 : btn == 1u << 3 ? 3 : 0;   // (c3editor2) the editor had the letters alone, on smaller keys than the menu's: a gun's four
     if (!en || g_c3x_ctx != C3X_WEAPON || !g_c3x_wknown || !btn || (btn & (btn - 1)) || btn > 0x8000) return 0;
     int g = g_c3x_grp[__builtin_ctz(btn)]; return !g || c3_wm_hidden(g) ? 0 : c3_wm_icon(g);
 }
@@ -1168,6 +1170,7 @@ static volatile uint32_t g_c3x_ed;
 static int g_c3x_ed_on(void) { return g_c3x_ed != 0; }
 static int c3_ed_menus(void) { return g_c3x_ed == 0xf5cf; }
 static int c3_ed_suit(void) { return g_c3x_ed == 0xfdcf; }
+int dm_c3_ed_arma(void) { return !g_c3x_ed ? -1 : g_c3x_ed == 0x104080f; }   // gfx_vk_present.c: -1 no editor
 void dm_c3_ctx_edit(int set);
 void dm_c3_ctx_edit(int set) {   // 0 the game's, 1 the menus', 2 the weapon menu's, 3 the suit menu's (the bits: dm_c3_ctx_mask below)
     static const uint32_t M[5] = {~0u, 0xf5cf, 0x104080f, 0xfdcf, ~0u}; g_c3x_ed = set >= 0 && set < 5 ? M[set] : 0;   // (4: the vehicle's, c3auto)
@@ -1215,9 +1218,10 @@ int dm_c3_y_skip(void) {
 }
 int dm_c3_film_kind(void) { return g_c3x_ctx == C3X_FILM ? g_c3x_fkind : g_c3x_ctx == C3X_DEATH ? 3 : 0; }   // (3: death, respawn: the retry arrow)
 // (patch-c3ctx3) front_android.c: nx2Arm's menu opens / closes. Closing counts the HUD as fresh again, so the game's pad does not flash the pause pad meanwhile
+static _Atomic int64_t g_c3_am_t; static volatile int64_t g_c3x_frz_t;   // (c3anteprima1) when the menu stopped the game: what the HUD said last stays as fresh as it was then
 void dm_c3_ctx_freeze(int on) {
-    if (on) { (void)dm_c3_ctx_mask(); g_c3x_frozen = 1; LOG("[c3ctx] context kept while the menu is open (set %d)", dm_c3_ctx_set()); }
-    else { if (g_c3v_on >= 0) g_c3v_t = now_ns(); g_c3x_frozen = 0; }
+    if (on) { (void)dm_c3_ctx_mask(); if (!g_c3x_frozen) g_c3x_frz_t = now_ns(); g_c3x_frozen = 1; LOG("[c3ctx] context kept while the menu is open (set %d)", dm_c3_ctx_set()); }
+    else { if (g_c3v_on >= 0) g_c3v_t = now_ns(); if (g_c3x_frozen && g_c3x_frz_t - atomic_load(&g_c3_am_t) < 2000000000ll) atomic_store(&g_c3_am_t, (int64_t)now_ns()); g_c3x_frozen = 0; }
 }
 // the layout set of the context (front_android.c g_cset): 0 the game's, 1 menus (pause, title, legend menus), 2 the weapon menu, 3 films / loading / death
 int dm_c3_ctx_set(void) {
@@ -1629,7 +1633,7 @@ static void c3_hev_obs(const uint64_t *regs) {
 // {int kind; 8-byte value} from [event+8] to [event+0x10] (as for event 60, patch-c3en1). DM_C3_AEV=0 turns it off
 // (patch-c3bow1) the weapon in hand from the ammo element's event 76 (sent at every weapon change): +4 = 0 with the bow, an item id (0x75, 0x77) with a gun
 // (log 094042, the user: rifle first, then bow / rifle / bow ...). dm_c3_bow_now: 1 the bow, 0 a gun, -1 not known yet
-static volatile int g_c3_hudbow = -1;
+static volatile int g_c3_hudbow = -1; static _Atomic int64_t g_c3_bowin_t;   // (c3tocco2) since when the bow is in hand
 int dm_c3_bow_now(void);
 void dm_c3_weapon_name(char *out, int n);   // (below)
 int dm_c3_bow_now(void) {   // (c3arco1) by the names the HUD's ammo element keeps: the weapon's own ("...Bow...") or its ammunition's ("StickyArrow_Single"). The item in hand told it before
@@ -1653,7 +1657,7 @@ int dm_c3_det_now(void) { return (g_c3_c4 && (int64_t)now_ns() - atomic_load(&g_
 static _Atomic int g_c3_scn_had;   // (c3scena1) a weapon was in hand since this HUD was built
 static _Atomic int g_c3_am[4]; static _Atomic int64_t g_c3_am_t;   // (patch-c3ammo2) clip, clip size, reserve (arrows for the bow), weapon id; when last seen
 int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon) {   // 1 when the HUD's ammo element updated in the last 2 s
-    if ((int64_t)now_ns() - atomic_load(&g_c3_am_t) > 2000000000ll) return 0;
+    if ((g_c3x_frozen ? g_c3x_frz_t : (int64_t)now_ns()) - atomic_load(&g_c3_am_t) > 2000000000ll) return 0;   // (c3anteprima1) the user: with one row of the menu left over the picture, the weapon and its count were gone after two seconds
     *clip = atomic_load(&g_c3_am[0]); *size = atomic_load(&g_c3_am[1]); *reserve = atomic_load(&g_c3_am[2]); *weapon = atomic_load(&g_c3_am[3]); return 1;
 }
 // (patch-c3ammo3, diagnostic) the ammo element's whole object (first 0x200 bytes) compared word by word: each word that changed is logged as [c3amw] (offset, value,
@@ -1773,9 +1777,12 @@ int dm_c3_scene(void) {
     static int64_t t0; static int was; int64_t now = (int64_t)now_ns();
     if (g_c3x_ctx == C3X_FILM && g_c3x_fkind == 1) { atomic_store(&g_c3_scn_had, 0); atomic_store(&g_c3_am_t, 0); }   // a loading screen: what the level before had in hand is over
     int first = !atomic_load(&g_c3_scn_had);
+    // (c3lucch2) hacking takes the weapon away and closes the visor's own message, and it was taken for a scene: its padlock went with the rest of the pad. The hacking's message stays on for as long as it lasts
+    int hack = g_c3v_hack_t && now - g_c3v_hack_t < 1000000000ll;
     int in = !first && !atomic_load(&g_c3_am[3]) && now - atomic_load(&g_c3_am_t) < 2000000000ll && g_c3x_ctx == C3X_GAME && !g_c3x_car && !dm_c3_visor_on();
     if (first) in = g_c3v_on >= 0 && now - g_c3v_t < 300000000 && g_c3x_ctx == C3X_GAME && !g_c3x_car && !dm_c3_visor_on()
                     && (g_c3v_on != 1 || (g_c3x_skipcut_t && now - g_c3x_skipcut_t < 10000000000ll));
+    if (hack) in = 0;
     if (!in) t0 = 0; else if (!t0) t0 = now;
     int on = in && now - t0 > (first ? 1500000000ll : 700000000ll);
     if (on != was) { was = on; static int n; if (n++ < 200) LOG("[c3scene] %s", on ? first ? "no weapon since the level was loaded: its opening scene?" : "no weapon in hand: a scene?" : "the weapon is back, or a menu: over"); }
@@ -1792,7 +1799,7 @@ static void c3_aev_obs(const uint64_t *regs) {
     { uint64_t e = regs[1]; if (e >= 0x10000 && !(e & 3) && *(const int *)e == 76) { int it = *(const int *)(e + 4), b = it == 0;
         if (g_c3x_car && it != 0 && now_ns() - g_c3x_car_t > 700000000) c3_car_set(0, "a weapon in hand");   // (c3auto)
         if (it != g_c3_item) { g_c3_item = it; static int ni; if (ni++ < 300) LOG("[c3item] weapon in hand: item %#x (%d)%s", it, it, c3_det_id(it) ? " = the detonator" : ""); }
-        if (b != g_c3_hudbow) { g_c3_hudbow = b; static int n; if (n++ < 200) LOG("[c3bow] weapon in hand: %s", b ? "the bow" : "a gun"); } } }
+        if (b != g_c3_hudbow) { if (b) atomic_store(&g_c3_bowin_t, (int64_t)now_ns()); g_c3_hudbow = b; static int n; if (n++ < 200) LOG("[c3bow] weapon in hand: %s", b ? "the bow" : "a gun"); } } }
     static int on = -1; if (on < 0) { const char *d = getenv("DM_C3_AEV"); on = d && atoi(d); } if (!on) return;   // (patch-c3ing3: off unless DM_C3_AEV=1)
     uint64_t e = regs[1]; if (e < 0x10000 || (e & 3)) return;
     int ty = *(const int *)e; if (ty < 0 || ty >= 512) return;
@@ -2055,6 +2062,20 @@ int dm_c3_scene(void); int dm_c3_pc_key(int which); int dm_c3_pc_key(int which) 
     atomic_store(&g_pc_act_t, now_ns()); atomic_store(&g_pc_act, (atomic_load(&g_pc_act) & 1) | 1 << which); return 1;
 }
 void dm_c3_pc_off(void); void dm_c3_pc_off(void) { atomic_fetch_and(&g_pc_act, 1); }
+// (c3tocco2) the user: the weapon key right after the bow's did nothing. The game drops it for 0.7 s from the bow in hand (all the logs together: 36 touches sooner than that lost, from 0.70 s taken; its own
+// "busy", c3_gun_busy, does not tell of it). It waits here until then and goes in as a short press. 1: it waits; 0: nothing to wait for, the key as before. Only while the bow comes up: its double tap (the grenade)
+// is as it was the rest of the time
+#define C3_BOW_UP_NS 750000000ll
+static _Atomic int64_t g_pc_bow_t; static _Atomic int g_pc_bow_up;   // when the bow's command went in, when the bow was in hand; whether that command took it out (with the bow in hand it puts it away)
+static int c3_bow_comes(int64_t t) {   // 1 on its way or in hand too short a time, 0 not
+    if (g_c3_hudbow == 1) return t - atomic_load(&g_c3_bowin_t) < C3_BOW_UP_NS;
+    return atomic_load(&g_pc_bow_up) && t - atomic_load(&g_pc_bow_t) < 1200000000ll;
+}
+int dm_c3_pc_xwait(void); int dm_c3_pc_xwait(void) {
+    int64_t t = now_ns(); if (t - atomic_load(&g_pc_seen) > 150000000 || !c3_bow_comes(t) || dm_c3_scene()) return 0;
+    if (atomic_load(&g_pc_act) & 1 << 5) return 1;   // (already waiting)
+    atomic_store(&g_pc_act_t, t); atomic_store(&g_pc_act, (atomic_load(&g_pc_act) & 1) | 1 << 5); return 1;
+}
 // (c3menuarmi1) the weapon menu: on PC a key opens it and closes it at once; a controller holds - 0.3 s and lets it go. The front end's own handler of the actions (main+0x1b1adb0, the object at [game + 0xf8])
 // takes the PC's commands here too: "menu_open_customizeweapon" and "menu_close_customizeweapon". open: 1 it goes in at the next frame, 0 no way in now (- held, as before). Close: always left for the next frame,
 // where a menu already shut takes no notice of it; 0 when the player stands still and - has to be let go for it
@@ -2094,13 +2115,20 @@ static int c3_gun_busy(uint64_t pl) {   // the weapon in hand is still coming or
 static void c3_pre_obs(const uint64_t *regs) {
     uint64_t in = regs[0], b = g_c3h_base; if (in < 0x10000) return; int64_t now = now_ns(); atomic_store(&g_pc_seen, now); static int n;
     uint64_t pl = *(uint64_t *)(in + 0x310), g = *(uint64_t *)(b + 0x359e938); if (!pl || !g) return;
+    {   // (c3tocco2) the weapon key that waits for the bow. Once more, if 0.9 s later the bow is still there and nothing else was touched
+        static int64_t again; static uint32_t what; uint32_t touched = (uint32_t)(g_c3h_press[2] / 1000000 ^ g_c3h_press[15] / 1000000 ^ g_c3h_press[14] / 1000000); int64_t w = now - atomic_load(&g_pc_act_t);
+        if ((atomic_load(&g_pc_act) & 1 << 5) && !c3_bow_comes(now)) { atomic_fetch_and(&g_pc_act, ~(1 << 5)); if (dm_c3_press && g_c3x_ctx == C3X_GAME) { dm_c3_press(1u << 2, 90); again = now; what = touched; }
+            if (n++ < 200) LOG("[c3pc] the weapon key goes in %d ms after its touch, the bow in hand for %d ms", (int)(w / 1000000), g_c3_hudbow == 1 ? (int)((now - atomic_load(&g_c3_bowin_t)) / 1000000) : -1); }
+        if (again && (g_c3_hudbow != 1 || touched != what || g_c3x_ctx != C3X_GAME)) again = 0;
+        if (again && now - again > 900000000) { again = 0; if (dm_c3_press) dm_c3_press(1u << 2, 90); if (n++ < 200) LOG("[c3pc] the weapon key once more: the bow was still in hand"); }
+    }
     uint64_t acts = *(uint64_t *)(g + 0x178); int ask = atomic_load(&g_pc_act); if (acts) { c3_pc_menu(g, acts); c3_pc_hand(in, pl, acts); }
     if (acts && ask) {   // the bow and the explosives wait for the weapon before to be ready, 1.2 s at most: the game drops them until then
         static const struct { uint32_t off; const char *what; } A[5] = {{0x540, "nanovision"}, {0x138, "bow"}, {0x128, "explosives"}, {0x190, "fire mode"}, {0x158, "grenade"}}; int64_t age = now - atomic_load(&g_pc_act_t);
         for (int k = 0; k < 5; k++) if (ask >> k & 1) { int wt = k == 1 || k == 2 || k == 4;
             if (wt && c3_gun_busy(pl) && age < 1200000000LL) continue;
             atomic_fetch_and(&g_pc_act, ~(1 << k)); if (wt && age >= 1200000000LL) { if (n++ < 200) LOG("[c3pc] the %s: the weapon in hand was never ready, given up", A[k].what); continue; }
-            ((c3_act)(b + 0x178fd20))(in, (const uint64_t *)(acts + A[k].off), 1, 1.f); if (n++ < 200) LOG("[c3pc] the %s's own command%s", A[k].what, wt ? age > 60000000 ? ", after a wait" : "" : ""); }
+            ((c3_act)(b + 0x178fd20))(in, (const uint64_t *)(acts + A[k].off), 1, 1.f); if (k == 1) { atomic_store(&g_pc_bow_up, g_c3_hudbow != 1); atomic_store(&g_pc_bow_t, now); } if (n++ < 200) LOG("[c3pc] the %s's own command%s", A[k].what, wt ? age > 60000000 ? ", after a wait" : "" : ""); }
     }
 }
 static void c3_look_install(module_t *m) {   // Direct look: the finger's turn goes into the game's own. The gate is always in, whatever DM_C3_HINT says
