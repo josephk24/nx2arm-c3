@@ -807,6 +807,7 @@ static volatile uint8_t g_c3h_hold[24]; static volatile uint32_t g_c3h_take;
 int dm_c3_ammo(int *clip, int *size, int *reserve, int *weapon);   // (below) 1: known, the weapon's id in *weapon
 static volatile int g_c3v_gun; static volatile int64_t g_c3v_gunt;   // (c3mitra2) the message on screen is a heavy gun's: 1 tear it off or let it go (mounted), 2 let it go; since when
 static volatile int g_c3h_lasty, g_c3v_on = -1; static volatile int64_t g_c3v_t;
+static volatile int g_c3v_tut, g_c3v_nvoff;   // (c3lezione1) the message on the screen now is a tutorial's; it only tells how to leave the nanovision
 static volatile int g_c3v_visor;   // (c3lamp6) moved up: the visor hint is on screen
 static volatile int g_c3v_notuse;   // (patch-c3use11, c3_vis_obs) the prompt on screen is a hint naming another action: no USA / PRENDI pop-up
 static volatile int64_t g_c3g_last;   // (patch-c3use7) the last time the AFFERRA prompt was on screen; 0 once R3 is pressed
@@ -1102,6 +1103,7 @@ static void c3_set_obs(const uint64_t *regs) {
     atomic_store(&g_c3s_n, n > 6 ? -1 : n); if (n > 0) atomic_store(&g_c3s_seen, 1);
     static char was[160]; static int nl; if (strcmp(was, l) && nl++ < 300) { snprintf(was, sizeof was, "%s", l); LOG("[c3menu] the menu's line: %d keys:%s", n, l); }
 }
+int dm_c3_menu_seen(void); int dm_c3_menu_seen(void) { return atomic_load(&g_c3s_seen); }   // gfx_vk_present.c: a menu's line was drawn, the start is over
 static void c3_set_named(uint32_t bit) { atomic_fetch_or(&g_c3s_keys, bit); atomic_fetch_add(&g_c3s_got, 1); }
 static void c3_setkey_obs(const uint64_t *regs) {
     static const uint8_t bit[11] = {0, 1 << 1, 1 << 0, 1 << 3, 1 << 2, 0, 0, 0, 0, 1 << 6, 1 << 7}; uint32_t f = (uint32_t)regs[1];
@@ -1544,6 +1546,7 @@ void dm_c3_pick_name(char *o, int n) { o[0] = 0; if (g_c3v_pick_t && now_ns() - 
 static void c3_vis_obs(const uint64_t *regs) {
     int on = (int)(regs[20] & 1), was = g_c3v_on; g_c3v_t = now_ns(); g_c3v_on = on;
     if (!on) { g_c3v_visor = 0; g_c3v_gun = 0; }
+    { uint64_t e1 = regs[25]; const char *lb = on && e1 >= 0x10000 ? (const char *)e1 + 0x438 : ""; g_c3v_tut = !strncmp(lb, "@ui_tutorial", 12); g_c3v_nvoff = !strncmp(lb, "@ui_interaction_deactivatenanovision", 36); }   // (c3lezione1)
     if (!on && was != 0) { for (int i = 0; i < 24; i++) g_c3h_t[i] = 0; { static int nl7; if (nl7++ < 200) LOG("[c3lamp] message gone: the blinking stops"); } }   // (c3lamp3) the written hint is gone: every key stops
     { int nu = 0; uint64_t e0 = regs[25]; const char *name = NULL;   // (c3cervello1) the action the message names
       if (on && e0 >= 0x10000) { const char *a = (const char *)e0 + 0x4d8; int i = 0;
@@ -2051,13 +2054,20 @@ static void c3_hud3d_install(module_t *m) {
 // the use Y held 0.3 s, the bow, the explosives and the fire mode the arrows held 0.15 s. On PC each is a key of its own, and the touch has a key for each too. So the command goes straight in, as the
 // keyboard's would: on the Switch the game takes them as well, it only reads no keyboard. From the game's own thread, once a frame (c3_pre_obs). A controller's keys are not looked at. DM_C3_PCKEYS=0: as before
 static _Atomic int g_pc_act; static _Atomic int64_t g_pc_act_t, g_pc_seen;
+// (c3lezione1) the user: the tutorial stood still at the fire mode. A lesson waits for the key itself, and the command that goes straight in is not a key: it changed the mode, the lesson never knew (log 224937, 40
+// touches). So while a tutorial's message is on the screen, or a message that asks for that very key, the key is pressed as a controller's. key: the DM_BTN bit, 17 the nanovision, -1 any (a tutorial's message only)
+int dm_c3_lesson(int key); int dm_c3_lesson(int key) {
+    if (g_c3v_on != 1 || now_ns() - g_c3v_t > 500000000) return 0;
+    return g_c3v_tut || (key >= 0 && !(key == 17 && g_c3v_nvoff) && c3b_key() == key);
+}
 int dm_c3_pc_night(void); int dm_c3_pc_night(void) {   // front_android.c: 1 the command goes in at the next frame; 0 no way in now: Up held, as before
-    if (now_ns() - atomic_load(&g_pc_seen) > 150000000) return 0;
+    if (now_ns() - atomic_load(&g_pc_seen) > 150000000 || dm_c3_lesson(17)) return 0;
     atomic_fetch_or(&g_pc_act, 1); return 1;
 }
 // (c3pc4) the bow, the explosives and the fire mode: the cross's Down, Right and Left, which the game takes only once held 0.15 s (two of them together must not mix), a key each on PC. which: 1, 2, 3; 4 the grenade (c3bomba2)
 int dm_c3_scene(void); int dm_c3_pc_key(int which); int dm_c3_pc_key(int which) {
     if (now_ns() - atomic_load(&g_pc_seen) > 150000000 || dm_c3_scene()) return 0;
+    if (dm_c3_lesson(which == 1 ? 15 : which == 2 ? 14 : which == 3 ? 12 : -1)) return 0;
     if (which == 4 && g_c3v_bombmsg && now_ns() - g_c3v_t < 500000000) return 0;   // (c3bomba2) the game's own lesson asks for it: the way it teaches, the weapon key twice
     atomic_store(&g_pc_act_t, now_ns()); atomic_store(&g_pc_act, (atomic_load(&g_pc_act) & 1) | 1 << which); return 1;
 }
@@ -2082,7 +2092,7 @@ int dm_c3_pc_xwait(void); int dm_c3_pc_xwait(void) {
 static _Atomic int g_pc_menu;
 int dm_c3_pc_wm(int open); int dm_c3_pc_wm(int open) {
     int fresh = now_ns() - atomic_load(&g_pc_seen) < 150000000;
-    if (open && (!fresh || dm_c3_scene())) return 0;
+    if (open && (!fresh || dm_c3_scene() || dm_c3_lesson(-1))) return 0;
     atomic_store(&g_pc_menu, open ? 1 : 2); return fresh;
 }
 static void c3_pc_menu(uint64_t game, uint64_t acts) {

@@ -310,6 +310,23 @@ static int fps_opt_press(int item) {   // a menu item of the Counter or Style ta
 }
 // FPS_OPTS_END
 int dm_fps_opts(void) { return atomic_load(&g_fps_opts); }   // gfx_vk_present.c: the counter's options, packed (fpso_*)
+// (c3loghi1) the makers' logos at the start. Our port writes two lines into the game's nx.cfg that skip them (porter/mods/<title ID>/mods.json); on: the two lines go and the file is as the game has it, off: they are there.
+// Read once by the game at its start. Written beside it first, then put in its place; nothing changes when it is already so
+static void c3_intro_cfg(const char *rf, int on) {
+    static const char *const K[2] = {"g_skipIntro", "sys_intromoviesduringinit"}, *const V[2] = {"1", "0"}; static char in[16384], out[17000]; char p[700], t[710];
+    snprintf(p, sizeof p, "%s/engine/config/nx.cfg", rf); snprintf(t, sizeof t, "%s.new", p);
+    FILE *f = fopen(p, "rb"); if (!f) { LOG("[c3intro] %s cannot be read: the start stays as it is", p); return; }
+    size_t n = fread(in, 1, sizeof in - 1, f); fclose(f); if (!n || n == sizeof in - 1) return; in[n] = 0;
+    size_t o = 0; const char *nl = strstr(in, "\r\n") ? "\r\n" : "\n";
+    for (const char *s = in; *s; ) { const char *e = strchr(s, '\n'); size_t l = e ? (size_t)(e - s) + 1 : strlen(s); const char *w = s; while (*w == ' ' || *w == '\t') w++; int ours = 0;
+        for (int k = 0; k < 2; k++) { size_t kl = strlen(K[k]); if (!strncmp(w, K[k], kl) && (w[kl] == ' ' || w[kl] == '=' || w[kl] == '\t')) ours = 1; }
+        if (!ours) { memcpy(out + o, s, l); o += l; } s += l; }
+    if (!on) { if (o && out[o - 1] != '\n') o += (size_t)snprintf(out + o, 4, "%s", nl); for (int k = 0; k < 2; k++) o += (size_t)snprintf(out + o, 64, "%s = %s%s", K[k], V[k], nl); }
+    int same = o == n && !memcmp(in, out, n), ok = same;
+    if (!same && (f = fopen(t, "wb"))) { ok = fwrite(out, 1, o, f) == o; ok = !fclose(f) && ok; ok = ok && !rename(t, p); if (!ok) remove(t); }
+    LOG("[c3intro] the makers' logos at the start: %s%s", on ? "on, as the game has them" : "skipped", !ok ? " [RED] (nx.cfg could not be written: as the last time)" : same ? "" : " (nx.cfg changed)");
+}
+static _Atomic int g_c3intro = 1; int dm_c3_intro(void); int dm_c3_intro(void) { return atomic_load(&g_c3intro); }   // settings.txt c3intro=: the logos shown, read at the start
 static int g_cfg_low;   // 1 when this start loaded the quality set of 60 / 60 Low (nx.cfg.low), 0 for the 30 profile's (nx.cfg.full)
 static int profile_wants_low(void) { return 0; }   // nx2arm-c3: always the full quality set (Low broke the sky); no profile asks for a restart
 __attribute__((unused)) static int profile_wants_low_upstream(void) { const char *pe = getenv("DM_FPS_PIN"), *de = getenv("DM_DYN_SCALE"); int pin = pe ? atoi(pe) : 0, dyn = de && de[0] && strcmp(de, "0") != 0; return (pin != 30 && pin != 0) || (pin == 30 && dyn); }   // 30 keeps the full set; 30 Low, 40, 60 and 60 Low the low one
@@ -1876,6 +1893,8 @@ static int ed_wheel_ok(int sel) {   // (patch-c3wsel1) the chosen control can go
 static struct { int item, hover, outside; float fx, fy; } g_we = {-1, -1, 0, 0, 0};
 static _Atomic int g_we_open, g_we_item = -1, g_we_hover = -1, g_we_fx, g_we_fy;
 static int g_we_keep;   // (c3croce4) the wheel was open when a key was picked: it stays open while that key is dragged and after, until a touch on nothing or on a toolbar's pad
+static _Atomic int g_we_lit;   // (c3croce5) a key that can go in the wheel is being dragged: 1 the wheel's key is lit, 2 brighter, the finger is on its area
+int dm_c3_we_lit(void) { return atomic_load(&g_edit) && !atomic_load(&g_we_open) ? atomic_load(&g_we_lit) : 0; }
 static _Atomic int64_t g_we_ton;   // since when the dragged key's finger has been on the wheel's own key, 0: it is not
 static _Atomic int g_we_near;   // (c3wheeldrag2) the dragged key has come to the wheel: it opens (and stays open while the finger is over it)
 static int ed_wheel_ok_any(int sel) {   // (patch-c3wsel2) a button that can go in the wheel (a full wheel too: dropped on a place, it swaps)
@@ -1995,6 +2014,7 @@ static void we_show(void) {   // what the drawing reads
     int w = we_wheel_ctl(), dragging = g_ed.ptr >= 0 && !g_ed.bar && g_ed.sel >= 0 && g_ed.ptr2 < 0 && ed_wheel_ok_any(g_ed.sel);
     if (!dragging) { g_we_near = 0; atomic_store(&g_we_ton, 0); }   // (c3wheeldrag2) let go: closed again until the next key comes near
     atomic_store(&g_we_open, atomic_load(&g_cset) == 0 && w >= 0 && !dm_c3_cross_off() && (g_we.item >= 0 || g_ed.sel == w || g_we_keep || (dragging && g_we_near)));   // (c3cross4) the cross off: no wheel in the editor either
+    atomic_store(&g_we_lit, dragging && g_ed.moved && g_ed.sel != w && w >= 0 && !dm_c3_cross_off() ? atomic_load(&g_we_ton) ? 2 : 1 : 0);
     atomic_store(&g_we_item, g_we.item); atomic_store(&g_we_hover, g_we.hover); atomic_store(&g_we_fx, (int)g_we.fx); atomic_store(&g_we_fy, (int)g_we.fy);
 }
 static void *we_hold(void *a) {   // (c3croce4) the user: no key could be put in the wheel. A finger held still sends no move, so its 0.4 s were never seen to pass: they are counted here
@@ -2113,7 +2133,10 @@ static void ed_touch(const struct dm_front_input *in, float W, float H) {   // t
         if (!g_ed.moved && g_ed.ptr2 < 0) { if (!(got & 1) || hypotf(px[0] - g_ed.x0, py[0] - g_ed.y0) < H * 0.015f) return; g_ed.moved = 1; }   // (c3edpad1) a tap only chooses the control
         if ((got & 1) && g_ed.ptr2 < 0 && ed_wheel_ok_any(g_ed.sel)) { int out; g_we.hover = we_place_at(px[0], py[0], W, H, &out);   // (patch-c3wsel2) the place under the finger lights
             int w = we_wheel_ctl(); float wb[4]; int nb = 0;   // (c3wheeldrag2) the user: the wheel opens only when the key is brought to it, not as soon as one is dragged
-            if (w >= 0) { ov_box(&OV_CTLS[w], W, H, wb); nb = hypotf(px[0] - wb[0], py[0] - wb[1]) < fmaxf(wb[2], wb[3]) * 1.4f; }
+            if (w >= 0) { ov_box(&OV_CTLS[w], W, H, wb); float kb[4], rb = fmaxf(wb[2], wb[3]), rn = fmaxf(rb * 2.0f, H * 0.12f); ov_box(&OV_CTLS[g_ed.sel], W, H, kb);   // (c3croce5) the user: a precise point had to be found. A wider area, and the key's own middle counts as the finger does (a key taken by its edge)
+                // a key taken from inside that area (a neighbour being moved a little) keeps the narrow one: it does not open the wheel by itself
+                if (hypotf(g_ed.x0 - wb[0], g_ed.y0 - wb[1]) < rn) nb = hypotf(px[0] - wb[0], py[0] - wb[1]) < rb * 1.4f;
+                else nb = hypotf(px[0] - wb[0], py[0] - wb[1]) < rn || hypotf(kb[0] - wb[0], kb[1] - wb[1]) < rn; }
             // (c3wheeldrag3) the user: a key dragged near the wheel (top right) opened it and could not be placed there. The wheel opens only when the finger
             // stays ON the wheel's own key for 0.4 s; passing by does nothing. Open, it stays open while the finger is over it
             int64_t tn = mono_ns(), t_on = atomic_load(&g_we_ton);
@@ -2516,9 +2539,12 @@ static int c3_pc_ask(uint32_t b) {   // (c3pc4) one of the cross's Down, Right, 
     if (!k || !dm_c3_pc_key || !dm_is_c3() || atomic_load(&g_pads) || dm_c3_ctx_mask() != ~0u || dm_c3_car_pad() || !dm_c3_pc_key(k)) return 0;
     void dm_c3_hint_done(uint32_t); dm_c3_hint_done(b); return 1;
 }
+int dm_c3_lesson(int key) __attribute__((weak));
 static uint64_t c3_pc_arrows(uint64_t btn) {   // the pad's own ones: at the touch; the game does not get them as a controller's while the finger is down
     static uint64_t was, out; uint64_t a = btn & (DM_BTN_LEFT | DM_BTN_RIGHT | DM_BTN_DOWN), dn = a & ~was; was = a; out &= a;
     if (dn && !(dn & (dn - 1)) && dn == a && c3_pc_ask((uint32_t)dn)) { uint32_t dm_c3_hint_pressed(uint32_t); (void)dm_c3_hint_pressed((uint32_t)dn); out |= dn; dm_haptics_android_tap(); }
+    else if (dn && !(dn & (dn - 1)) && dn == a && dm_c3_lesson && dm_is_c3() && !atomic_load(&g_pads) && dm_c3_ctx_mask() == ~0u && !dm_c3_car_pad() && dm_c3_lesson(__builtin_ctzll(dn))) {   // (c3lezione1) a lesson: the key itself, long enough for the game (0.15 s) however short the touch
+        uint32_t dm_c3_hint_pressed(uint32_t); (void)dm_c3_hint_pressed((uint32_t)dn); out |= dn; dm_haptics_android_tap(); c3_pulse((uint32_t)dn, 250); static int n; if (n++ < 60) LOG("[c3lezione] the key itself, bit %d", (int)__builtin_ctzll(dn)); }
     return btn & ~out;
 }
 int dm_c3_pc_xwait(void) __attribute__((weak));
@@ -2628,9 +2654,9 @@ static void c3_macro_down(uint64_t down) {
             g_zl_latched = 0; atomic_store(&g_c3_mac_t[2], now); pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late, NULL)) pthread_detach(t); LOG("[c3act] MENU ARMA while aiming: the aim off first"); }
         else { atomic_store(&g_c3_mac_t[2], now); c3_wm_set(!atomic_load(&g_c3_wm)); } }
 }
-static int64_t c3_macro_pressed(uint64_t bit) {   // dm_overlay_pressed: lit a moment after the touch; MENU ARMA while it holds −
+static int64_t c3_macro_pressed(uint64_t bit) {   // dm_overlay_pressed: lit a moment after the touch
     int64_t now = mono_ns(); int k = bit == DM_C3_BTN_GRENADE ? 0 : bit == DM_C3_BTN_NIGHTVIS ? 1 : 2;
-    if (k == 2 && atomic_load(&g_c3_wm)) return atomic_load(&g_c3_mac_t[2]) ? atomic_load(&g_c3_mac_t[2]) : 1;
+    // (c3verde1) the user: in the tutorial it stayed green for 2 or 3 seconds. It was lit for as long as the menu was waited for, 3 s where the game does not open it; now a moment after the touch, as the others
     int64_t t = atomic_load(&g_c3_mac_t[k]); return t && now - t < 250000000 ? t : 0;
 }
 // patch-c3wheel1 (NxBridge, Crysis 3): the actions' wheel (overlay_layout.h ov_c3_wheel_*). The finger on it: held DM_C3_WHEEL_MS (default 180) or moved
@@ -3790,6 +3816,7 @@ int dm_front_boot(const char *root, const char *internal, int32_t dpi, int32_t s
     if (!romfs_readable(env, activity, internal, sdk)) { g_quit = 1; return 1; }   // after the save manager's requests, which need no RomFS
     c3_pad_start(env);   // before anything asks which HUD this run has
     settings_load();
+    if (dm_is_c3() && getenv("DM_ROMFS")) c3_intro_cfg(getenv("DM_ROMFS"), dm_c3_intro());   // (c3loghi1)
     g_vm = jvm;
     { pthread_t w; if (!pthread_create(&w, NULL, pad_watch, jvm)) pthread_detach(w); }
     { pthread_t w; if (!pthread_create(&w, NULL, temp_watch, jvm)) pthread_detach(w); }

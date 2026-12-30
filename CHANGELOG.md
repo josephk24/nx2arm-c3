@@ -32,6 +32,9 @@ Use button is back, in the HUD tab: Pop-up (the hand comes when there is somethi
 Fixed: the weapon key touched right after the bow key was lost; now it goes in as soon as the bow is ready.
 Fixed: turning the view under the grab hand no longer grabs by itself; slide over the hand, or tap it.
 The weapon menu's keys say what they change, with a picture and a name: sight, barrel, under the barrel, ammo, arrows, the bow's power.
+The makers' logos are back at the start of the game, in the middle of the screen.
+The reload key has a new picture: a round arrow with a bullet in it.
+In the pad editor the action cross lights up when you drag a key that can go in it, and it is easier to hit: hold the key over it for a moment and it opens.
 The menu key at the top is a wide key with three lines, easier to see and to hit than the gear. The menu's rows are larger, and its CRYSIS tab is called ASSIST.
 Silent kill difficulty is one row in the ASSIST tab: Original (2 m, 140), Easy (3 m, 240) or Very easy (3 m, 360).
 The melee key blinks red for a silent kill too; on the hand it stays light blue.

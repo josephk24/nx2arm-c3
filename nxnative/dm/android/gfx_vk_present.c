@@ -100,6 +100,7 @@ static ANativeWindow *g_win;
 static VkImageView g_sview[8];
 // Where the game's picture lies in the window (fractions: x, y, width, height; aspect kept, black borders around it), for the front end's touch points, which hle_touch.c
 // takes relative to the picture: normalized by the whole window, a tap in Unpacking's 3040x1904 window (97 px borders) was off by up to 5% of the height
+static _Atomic int g_c3_logo_w;   // (c3loghi1) the whole picture's width while a logo's part of it is shown, 0 otherwise
 static _Atomic uint32_t g_pic[4] = {0, 0, 1u << 20, 1u << 20};
 static void vk_pic_set(float x, float y, float w, float h) { atomic_store(&g_pic[0], (uint32_t)(x * (1 << 20))); atomic_store(&g_pic[1], (uint32_t)(y * (1 << 20))); atomic_store(&g_pic[2], (uint32_t)(w * (1 << 20))); atomic_store(&g_pic[3], (uint32_t)(h * (1 << 20))); }
 void dm_picture_rect(float r[4]) { for (int i = 0; i < 4; i++) r[i] = (float)atomic_load(&g_pic[i]) / (1 << 20); }
@@ -3264,6 +3265,9 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
             if (dm_overlay_hidden(dm_overlay_layout(), i)) ov_block(cb, SP_BLACK, b[0] - b[2], b[1] - b[3], b[0] + b[2], b[1] + b[3], 0.60f);   // hidden in play: darkened here
             // patch-c3run5 (NxBridge): al posto del rettangolo, un disco grande quanto l'area di tocco vera (tonda): chiaro, piu' acceso per il comando scelto
             { float rr = fminf(b[2], b[3]); (void)t; ov_sprite(cb, SP_DISC, b[0], b[1], rr, i == sel ? 0.45f : 0.15f); } }
+        int dm_c3_we_lit(void) __attribute__((weak)); int wl = dm_c3_we_lit ? dm_c3_we_lit() : 0;
+        if (wl) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_BUTTON && OV_CTLS[i].btn == DM_C3_BTN_WHEEL) {   // (c3croce5) the user: a light on the wheel's key while a key that can go in is dragged
+            float b[4]; ov_box(&OV_CTLS[i], W, H, b); float q = fminf(b[2], b[3]); if (wl > 1) ov_sprite(cb, SP_DISC, b[0], b[1], q * 1.15f, 0.35f); ov_sprite(cb, SP_GLOWR, b[0], b[1], q * 1.15f / 0.78f, wl > 1 ? 1.f : 0.75f); break; }
         if ((menu & OVE_DRAGGING) && sel >= 0 && sel < OV_N) { float b[4]; ov_box(&OV_CTLS[sel], W, H, b); float g = fmaxf(1, H * 0.0018f);   // (c3edpad1) two lines through the dragged control: what it is level with
             ov_block(cb, SP_ACCENT, 0, b[1] - g / 2, W, b[1] + g / 2, 0.55f); ov_block(cb, SP_ACCENT, b[0] - g / 2, 0, b[0] + g / 2, H, 0.55f); }
         float tb[4], pr[4], a[4], p[4], y0 = (float)(g_ov.h + g_ov.sh); ov_ed_rects(tb, pr); ov_ed_rect(W, H, a); ov_ed_prompt_rect(W, H, p);
@@ -3752,6 +3756,9 @@ static enum present_result present_window(vkimg_t *im, const int crop[4], double
                   dx = ((int)g_sext.width - dw) / 2; dy = ((int)g_sext.height - dh) / 2; } }
     { float y0, bh; if (!stretch && dm_overlay_visible() == 1 && ov_band((float)g_sext.width, (float)g_sext.height, &y0, &bh)) {   // the picture across the top, the gamepad under it (ov_band: never on an external display, whose gamepad stays on the phone)
           s = fmin((double)g_sext.width / cw, (double)y0 / ch); dw = (int)(cw * s); dh = (int)(ch * s); dx = ((int)g_sext.width - dw) / 2; dy = ((int)y0 - dh) / 2; } }
+    if (g_c3_logo_w && crop && cw * 5 / 4 >= g_c3_logo_w - 4 && cw < g_c3_logo_w) {   // (c3loghi1) the logos' part of the picture, its shape kept, in the middle
+        if (!stretch) { s = fmin((double)g_sext.width / g_c3_logo_w, (double)g_sext.height / ch); dw = (int)(g_c3_logo_w * s); dh = (int)(ch * s); dy = ((int)g_sext.height - dh) / 2; }
+        dw = (int)((double)dw * cw / g_c3_logo_w); dx = ((int)g_sext.width - dw) / 2; }
     vk_pic_set((float)dx / g_sext.width, (float)dy / g_sext.height, (float)dw / g_sext.width, (float)dh / g_sext.height);
     if (dh > 0) atomic_store(&g_c3_pic_aspect, (int)(dw * 10000.0 / dh));
     int external = dm_external_active();
@@ -4207,6 +4214,16 @@ static uint64_t present_enqueue(vkimg_t *im, const int crop[4], uint64_t n, doub
 }
 void dm_perf_frame(double period); void dm_perf_frame_cost(int64_t replay_ns, int64_t gpu_ns);   // perf_android.c
 extern struct { uint64_t draws, skip_prog, skip_rt, skip_pipe, passes, folded, dispatches, pipes_built, rt_kept, ns_exec, ns_desc, ns_pipe, max_pass_draws; } g_vkst;   // (the replay's counters, gfx_vk_exec.c: declared once here, nx2arm-c3 [c3flash] reads them too)
+// (c3loghi1) the makers' logos: 16:9 films the game puts at the left of its picture, which is 20:9 here (1920 of 2400 pixels, the user's screenshot). As long as they last that part alone is shown, in the
+// middle (present_window). They last from the start to the first picture made of more than a film's few draws, or the first line of a menu; never again after that. Only with the wide picture
+#define C3_LOGO_DRAWS 12
+static int c3_logo_now(uint64_t draws, uint64_t n) {
+    static int over; int dm_c3_intro(void) __attribute__((weak)), dm_c3_menu_seen(void) __attribute__((weak)); static uint64_t was = ~0ull; static int lines;
+    if (over) return 0; if (!dm_is_c3 || !dm_is_c3() || !dm_c3_intro || !dm_c3_intro() || (dm_c3_aspect && dm_c3_aspect())) { over = 1; return 0; }
+    if (draws != was && lines < 60) { lines++; VKLOG("[c3intro] picture %llu: %llu draws", (unsigned long long)n, (unsigned long long)draws); } was = draws;
+    if (draws > C3_LOGO_DRAWS || (dm_c3_menu_seen && dm_c3_menu_seen())) { over = 1; VKLOG("[c3intro] the logos are over at picture %llu (%llu draws)", (unsigned long long)n, (unsigned long long)draws); return 0; }
+    return 1;
+}
 uint64_t mtl_present(const tex_t *t, double period, const int crop[4]) {
     vk_init();
     { uint64_t vk_replay_ns(void); double vk_gpu_ms_recent(void);   // what else the frame costs: its replay and its GPU time
@@ -4291,6 +4308,8 @@ uint64_t mtl_present(const tex_t *t, double period, const int crop[4]) {
         void dm_vi_layer_crop(int c[4]); dm_vi_layer_crop(vcrop);
         if (vcrop[2] > 0 && vcrop[3] > 0 && vcrop[0] + vcrop[2] <= (int)im->w && vcrop[1] + vcrop[3] <= (int)im->h) crop = vcrop;
     }
+    int lcrop[4]; { static uint64_t ld; uint64_t d = g_vkst.draws - ld; ld = g_vkst.draws; static int since; if (g_c3_logo_w && ++since > 12) g_c3_logo_w = 0;   // (c3loghi1; the last ones may still be in the line)
+        if (c3_logo_now(d, n) && im) { int full = crop && crop[2] > 0 ? crop[2] : (int)im->w; lcrop[0] = crop ? crop[0] : 0; lcrop[1] = crop ? crop[1] : 0; lcrop[2] = full * 4 / 5; lcrop[3] = crop && crop[3] > 0 ? crop[3] : (int)im->h; crop = lcrop; g_c3_logo_w = full; since = 0; } }
     if (c3_fade_hide && c3_fade_hide()) { im = NULL; crop = NULL; }   // nx2arm-c3 (DM_C3_DRVTEST): a dark present of a mode under test is not shown, the last picture stays up
     return present_enqueue(im, crop, n, period, ready_ns);
 }
