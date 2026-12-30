@@ -16,7 +16,7 @@ The left stick reaches full speed at the ring you see, not far outside it.
 New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. The dots on the key show which arrows you have: the ringed one is on the bow, an empty grey one is finished. A row in the ASSIST tab turns it on or off.
 Arrows that are finished show at once, with any weapon in hand.
 Slow motion in the weapon menu starts sooner and you can tell: the edges of the screen take a soft light, the sound slows down a little and the view turns more slowly.
-The aim key lights up while you hold it. Slimmer bow pictures on the fire key.
+The aim key has a new, slimmer sight in a thin circle, easier to see on a bright scene; the game's hints show the same one. It lights up while you hold it. Slimmer bow pictures on the fire key.
 The top HUD can be changed while you play, also to the game's own.
 Smoother rhythm: each picture stays on the screen for the same time.
 Start page: Export APK installs your ported game as an app of its own on this phone. (beta)

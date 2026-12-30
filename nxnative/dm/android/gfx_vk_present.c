@@ -589,7 +589,7 @@ static void barrier(VkCommandBuffer cb, VkImage img, VkImageLayout from, VkImage
 // counter's characters (OV_FPS_CHARS, gh rows: one cell each), from which the counter is put together on every present, so a changing number needs no upload.
 // With a theme in the APK (overlay_theme.c), the gamepad is its sprites instead: an atlas per layout in a texture of its own (g_tt), uploaded once, every
 // control drawn from it on each present; the procedural layer is then only the menu's panel, the dimming and the counter.
-enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_AIMC, SP_AIMN, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_HXA, SP_HXB, SP_HXX, SP_HXY, SP_CAR0, SP_PILL = SP_CAR0 + C3_CAR_N, SP_PILLR, SP_PART1, SP_PART6 = SP_PART1 + 5, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
+enum { SP_DISC = OV_N, SP_BLACK, SP_WHITE, SP_ACCENT, SP_GREEN, SP_AMBER, SP_RED, SP_GREY, SP_GDISC, SP_RING, SP_KEY, SP_RDISC, SP_GLOW, SP_RY, SP_RV, SP_RG, SP_VIOLET, SP_MINT, SP_BLUE, SP_EYE, SP_FRING, SP_BULLET, SP_CHEVL, SP_CHEVR, SP_XPC, SP_XPG, SP_GLOWR, SP_KEYG, SP_KEYR, SP_KEYF, SP_XPW, SP_EYEW, SP_EYEC, SP_CAP, SP_PALE, SP_ORANGE, SP_SIGHT, SP_SIGHTM, SP_SIGHTR, SP_AIMC, SP_AIMN, SP_SDCAP, SP_SDBLK, SP_SQCAP, SP_SQRIM, SP_SQRIMR, SP_CHVUW, SP_CHVUM, SP_CHVDW, SP_CHVDB, SP_SLID, SP_LBL0, SP_LBL1, SP_LBL2, SP_TLCAP, SP_TLBLK, SP_TLRED, SP_TLRIM, SP_TLRIMM, SP_TLRIMR, SP_TLUP, SP_TLDN, SP_HXA, SP_HXB, SP_HXX, SP_HXY, SP_CAR0, SP_PILL = SP_CAR0 + C3_CAR_N, SP_PILLR, SP_PART1, SP_PART6 = SP_PART1 + 5, SP_AIMT, SP_N };   // (SP_RY/RV/RG: nx2arm-c3, the gear's half-moon: yellow, violet, green rings)   // (SP_RING: nx2arm-c3, the USE button as a white circle)   // (SP_GDISC: patch-c3hint6, the green halo)   // (black, white, accent: solid blocks, the dimming and the layout editor's frames; green, amber, red, grey: the frame-time graph's bars and target line)
 #define OV_FPS_CHARS "0123456789 FPS-CBATOURNIQM.()DELGVYWX渲染显示提交"   /* (patch-c3hub1: X, for NX2ARM) */   // (the temperature rows: "SOC 52C", "BAT 38C"; the driver row: "TURNIP 27.0.0", "QCOM 512.676.53", "NVIDIA ...", "ID 1AB2 ...")
 int dm_overlay_gone(int layout, int ctl) __attribute__((weak));   // (patch-c3gone1) front_android.c
 int dm_c3_film_kind(void) __attribute__((weak));   // (patch-c3load1) loader.c
@@ -1550,6 +1550,7 @@ static void ov_raster(uint8_t *px, uint32_t w, uint32_t h, uint32_t sh) {
         }
         else if (i == SP_PALE) { static const uint8_t pa[4] = {212, 249, 234, 255}; cv_rrect(&strip, x - r, y - r, x + r, y + r, 0, pa); }   // (c3tacche1) the energy's ticks
         else if (i >= SP_SIGHT && i <= SP_SIGHTR) { static const uint8_t k[3][4] = {{255, 255, 255, 255}, {150, 208, 190, 255}, {232, 24, 28, 255}}; cv_sight(&strip, x, y, r, k[i - SP_SIGHT], i == SP_SIGHTM); }   // (c3storto2) Colour, Nanosuit, asked for
+        else if (i == SP_AIMT) { static const uint8_t k[2][4] = {{225, 236, 233, 255}, {135, 210, 185, 255}}; cv_ring(&strip, x, y, r, fmaxf(1.f, r * 0.026f), k[dm_c3_icostyle && dm_c3_icostyle() == 1]); }   // (c3mira5)
         else if (i == SP_AIMC || i == SP_AIMN) { static const uint8_t k[2][4] = {{110, 215, 255, 255}, {135, 210, 185, 255}}; cv_ring(&strip, x, y, r, fmaxf(2, r * 0.07f), k[i - SP_AIMC]); }   // (c3cerchio1) Colour, Nanosuit
         else if (i == SP_SLID) cv_sliders(&strip, x, y, r, C_WHITE);   // (c3menutasti1)
         else if (i >= SP_LBL0 && i <= SP_LBL2) { static const uint8_t k[2][4] = {{0, 0, 0, 90}, {232, 245, 240, 255}}; float cp = h * C3H_CAP, tr = cp * 0.08f, x0 = x - ui_width(C3H_NAME[i - SP_LBL0], cp, tr) / 2;
@@ -2284,8 +2285,14 @@ static int ov_c3_weapontex(VkCommandBuffer cb, int k, float x, float y, float w)
     ov_tsp(cb, t, &m, x, y, w * t->scale / 212.f, 1.f);
     vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL); return 1;
 }
+static void ov_c3_aim_disc(VkCommandBuffer cb, const ov_theme *t, int edit) {   // (c3mira5) the user: the sight alone was lost on a bright scene: a thin circle and a faint dark ground under it, as large as the ring of the aim switch
+    const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height, op = dm_overlay_opacity(); if (dm_c3_ctx_mask() != ~0u) return;
+    for (int i = 0; i < OV_N; i++) { const ov_ctl *c = &L[i]; if (!ov_c3_aimbare(t, c) || ov_off(c) || (!edit && dm_overlay_hidden(dm_overlay_layout(), i)) || (dm_overlay_gone && dm_overlay_gone(t->layout, i))) continue;
+        float b[4]; ov_box(c, W, H, b); float u = ov_band_h(W, H) / t->dh * dm_overlay_scale() * ov_cscale(c) / t->scale, x = b[0];
+        ov_sprite(cb, ov_c3_nano() ? SP_SDBLK : SP_SDCAP, x, b[1], 78.f * u, 0.45f * op); ov_sprite(cb, SP_AIMT, x, b[1], 80.f * u, 0.75f * op); }
+}
 static void ov_c3_own_under(VkCommandBuffer cb, const ov_theme *t, int edit) {
-    if (!t) return; g_c3_drawedit = edit;
+    if (!t) return; g_c3_drawedit = edit; ov_c3_aim_disc(cb, t, edit);
     const ov_ctl *L = OV_LAYOUTS[t->layout]; float W = (float)g_sext.width, H = (float)g_sext.height, op = dm_overlay_opacity();
     uint32_t hmask = dm_c3_hint_mask && !edit ? dm_c3_hint_mask() : 0;
     struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); double tt = (double)ts.tv_sec + ts.tv_nsec / 1e9;
