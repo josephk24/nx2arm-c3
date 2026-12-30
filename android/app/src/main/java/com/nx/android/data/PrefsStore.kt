@@ -46,7 +46,7 @@ class PrefsStore @Inject constructor(@ApplicationContext ctx: Context) {
         // installs over an earlier one)
         const val LIB_EXPORTS = "lib.exports"
 
-        /** The channel the APK export rides on: "adb" (the wireless debugging wire) or "shizuku" (the tester build only) */
+        /** The channel the APK export rides on: "adb" (the wireless debugging wire) or "shizuku" (the player's Shizuku app) */
         const val LIB_EXPORT_CHANNEL = "lib.export.channel"
         // the guided setup
         const val OB_STEP = "ob.step"

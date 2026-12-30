@@ -1210,7 +1210,7 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
     if (apkPlan != null && apkStep == 0) {
         val shizuku = apkUsing == ExportChannel.SHIZUKU
         // Shizuku 的「改用」按钮只在管理器装着时才有意义（服务与授权弹窗都是它的）
-        val shizukuThere = remember { ShizukuChannel.installed(context) }
+        val shizukuThere = remember(apkProbe) { ShizukuChannel.installed(context) }
         ExportCard(
             title = locale.str(R.string.lib_apk_channel_title),
             maxWidth = 320.dp,

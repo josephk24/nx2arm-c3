@@ -573,7 +573,7 @@
     <string name="lib_apk_channel_ready">The channel is ready</string>
     <string name="lib_apk_channel_unpaired">Not paired: type the code into the notification</string>
     <string name="lib_apk_refresh">Refresh</string>
-    <string name="lib_apk_channel_body">Install and data ride on Wireless debugging. Pair first: Settings › Developer options › Wireless debugging › Pair device with pairing code, and type the code into the notification.</string>
+    <string name="lib_apk_channel_body">Install and data ride on Wireless debugging. Pair first: Settings › Developer options › Wireless debugging › Pair device with pairing code, and type the code into the notification. It needs Wi-Fi and no USB cable. No Wi-Fi, or it does not work? Install the free Shizuku app, start it, then come back here: a Use Shizuku button appears.</string>
     <string name="lib_apk_next">Next</string>
     <string name="lib_apk_field_version">Version</string>
     <string name="lib_apk_version_used">This version has been exported already. It installs fine over the old one; pick another if you want to tell them apart.</string>

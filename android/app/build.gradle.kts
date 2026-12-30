@@ -116,10 +116,7 @@ android {
             if (jniLibsDir.asFile.exists()) {
                 jniLibs.srcDir(jniLibsDir.asFile.absolutePath)
             }
-            // nx2arm-c3 (c3shizuku1): the Shizuku channel (the APK export's second shell) is the tester build's alone; the public one has an empty stand-in
-            kotlin.directories.add(if (project.hasProperty("withPatch")) "src/withPatch/java" else "src/noPatch/java")
         }
-        if (project.hasProperty("withPatch")) getByName("release") { manifest.srcFile("src/withPatch/AndroidManifest.xml") }
     }
 
     // The payload is big: no compression of the assets that are already compressed (the environment's archive),
@@ -164,10 +161,9 @@ android {
     }
 
     dependencies {
-        if (project.hasProperty("withPatch")) {   // nx2arm-c3 (c3shizuku1)
-            implementation("dev.rikka.shizuku:api:13.1.5")
-            implementation("dev.rikka.shizuku:provider:13.1.5")
-        }
+        // nx2arm-c3 (c3shizuku2): the APK export's second shell, for the players who have the Shizuku app
+        implementation("dev.rikka.shizuku:api:13.1.5")
+        implementation("dev.rikka.shizuku:provider:13.1.5")
         implementation(platform("androidx.compose:compose-bom:2026.09.00"))
         implementation("androidx.compose.ui:ui")
         implementation("androidx.compose.ui:ui-tooling-preview")

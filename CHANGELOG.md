@@ -21,7 +21,7 @@ The minimap at the top is no longer a beta.
 With a controller connected every touch helper is off, automatic armour too; without it they are back as you left them.
 The top HUD can be changed while you play, also to the game's own.
 Smoother rhythm: each picture stays on the screen for the same time.
-Start page: Export APK installs your ported game as an app of its own on this phone. (beta)
+Start page: Export APK installs your ported game as an app of its own on this phone, through Wireless debugging or the Shizuku app. (beta)
 With a controller connected at the start, the game uses its own HUD, hints and silent kill. (beta)
 Fixed: the first start without a save could stop for good at the language page.
 Fixed: while you hacked, the padlock could go away with the other keys. It is on the fire key now, large, and it stays until the hacking ends.

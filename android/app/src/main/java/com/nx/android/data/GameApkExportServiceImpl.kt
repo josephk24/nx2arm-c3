@@ -130,7 +130,7 @@ class GameApkExportServiceImpl @Inject constructor(
     /** Which channel the exports ride on: the player's pick in prefs, ADB when nothing (or something
      *  unrecognizable) is stored. */
     override fun usingChannel(): ExportChannel =
-        if (com.nx.android.BuildConfig.WITH_PATCH) ExportChannel.of(prefs.str(PrefsStore.LIB_EXPORT_CHANNEL)) else ExportChannel.ADB   // nx2arm-c3 (c3shizuku1): Shizuku is the tester build's
+        ExportChannel.of(prefs.str(PrefsStore.LIB_EXPORT_CHANNEL))
 
     override fun useChannel(channel: ExportChannel) {
         prefs.put(PrefsStore.LIB_EXPORT_CHANNEL, channel.id)
