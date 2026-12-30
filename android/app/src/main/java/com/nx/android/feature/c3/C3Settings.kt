@@ -139,7 +139,7 @@ object C3Rows {
                 { s -> when (s.get("c3ka") ?: 360) { 140 -> 0; 360 -> 2; else -> 1 } }, { s, v -> s.set("c3ka", listOf(140, 240, 360)[v]) }),
         )),
         Triple("HUD", "HUD", listOf(
-            C3Row("HUD", "HUD", "How health, energy and ammo are drawn. Tab, Bars, Arcs: ours. Original: the game's own, from the next start, with ours off.",
+            C3Row("HUD", "HUD", "How health, energy and ammo are drawn. Tab, Bars, Arcs: ours. Original: the game's own, with ours off. Chosen here it counts from the next start; in the game's menu it can change at once.",
                 "Come si vedono salute, energia e munizioni. Scheda, Barre, Semicerchi: i nostri. Originale: quello del gioco, dal prossimo avvio, con i nostri spenti.",
                 listOf("Tab" to "Scheda", "Bars" to "Barre", "Arcs" to "Semicerchi", "Original" to "Originale"),
                 { s -> if (s.get("c3hudorig") == 1 || s.get("c3top") == 4) 3 else when (s.get("c3top") ?: 0) { 1, 2 -> 1; 3 -> 2; else -> 0 } },

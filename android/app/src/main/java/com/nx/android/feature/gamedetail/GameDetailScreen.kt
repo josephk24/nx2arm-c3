@@ -242,7 +242,7 @@ fun GameDetailRoute(lib: LibraryState, port: PortState,
                     e: GameEntry, installedDrivers: List<Driver>, actions: AppActions, onGoBuilds: () -> Unit,
                     onRequest: (PickerRequest) -> Unit, onClose: () -> Unit, navActive: Boolean = false,
                     onOpenAgent: () -> Unit = {}, agentVisible: Boolean = true,
-                     onExportBuildCore: ((String, String) -> Unit)? = null) {
+                     onExportBuildCore: ((String, String) -> Unit)? = null, exportApk: Boolean = false) {
     val viewModel: GameDetailViewModel = hiltViewModel(key = "game-detail-${e.key}")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(e.titleId, e.pack?.pack) { viewModel.open(e.titleId, e.pack?.pack) }
@@ -269,7 +269,7 @@ fun GameDetailRoute(lib: LibraryState, port: PortState,
         viewModel::selectMod, viewModel::importMod, viewModel::deleteMod,
         actions, onGoBuilds, onRequest, onClose,
         navActive = navActive, onOpenAgent = onOpenAgent, agentVisible = agentVisible,
-        onExportBuildCore = onExportBuildCore,
+        onExportBuildCore = onExportBuildCore, exportApk = exportApk,
         onRebuildRequest = { pack, label -> rebuildCoreFor = pack to label })
 }
 
@@ -292,6 +292,7 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
                         navActive: Boolean = false, onOpenAgent: () -> Unit = {},
                         agentVisible: Boolean = true,
                         onExportBuildCore: ((String, String) -> Unit)? = null,
+                        exportApk: Boolean = false,   // nx2arm-c3 (c3expapk1): opened by the start page's Export APK: straight to its two steps, and closed with them
                         onRebuildRequest: (File, String) -> Unit = { _, _ -> }) {
     val locale = LocalAppLocale.current
     val status = lib.statusOf(e)
@@ -358,6 +359,8 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
     // 所选通道：弹框开着读一次 prefs；切换在「改用」按钮处落 prefs，探测回来顺带重读
     var apkUsing by remember { mutableStateOf<ExportChannel?>(null) }
     var apkProbe by remember { mutableStateOf(0) }
+    var apkAsked by remember { mutableStateOf(false) }     // nx2arm-c3 (c3expapk1): the start page's request was made
+    var apkStarted by remember { mutableStateOf(false) }   // the work was handed to the service, which has not begun yet
     // 进度与结果在 exportState 那口里：活儿跑在前台 ExportService 里，App 退到后台也不死
     // 正在搬移/删除时：返回键不做事（别把进行中的动作打断，面板也别关）
     BackHandler(enabled = moving || removing || exporting || exportState.running || apkPlan != null) { }
@@ -644,6 +647,7 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
         if (meta.packageName.isBlank()) return
         apkMetaStore.write(e.titleId, meta)
         apkMetaStore.recordUsed(e.titleId, meta.versionName)
+        apkStarted = true
         apkPlan = null
         try {
             ExportService.start(context, ref, meta)
@@ -735,6 +739,19 @@ private fun GameDetailScreen(lib: LibraryState, port: PortState,
                 actions.onToast(locale.str(R.string.lib_log_export_failed, failureText(locale, it)))
             }
         }
+    }
+
+    // nx2arm-c3 (c3expapk1): from the start page: the steps open by themselves; closed, or the result read, the page goes too
+    LaunchedEffect(exportApk) {
+        if (exportApk && !apkAsked) {
+            if (!exportState.running && exportState.result == null) askExportApk()
+            apkAsked = true
+        }
+    }
+    LaunchedEffect(apkAsked, apkPlan != null, apkStarted, exportState.running, exportState.result != null) {
+        if (!exportApk || !apkAsked) return@LaunchedEffect
+        if (exportState.running || exportState.result != null) apkStarted = false
+        else if (apkPlan == null && !apkStarted) onClose()
     }
 
     Box(

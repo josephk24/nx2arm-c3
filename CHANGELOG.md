@@ -8,6 +8,20 @@ players on the released version are not pushed onto an alpha.
 
 The release page has the APK and the full notes: <https://github.com/zFitness/nx2androidX/releases>.
 
+## v1.1.0
+
+The touch keys answer at the touch. The weapon menu, the hand, the bow, the explosives, the fire mode and night vision use the game's own keyboard commands: a controller's keys wait to see if you hold them, these do not.
+Grabbing an enemy, taking a weapon and opening the weapon menu happen as soon as you press.
+The left stick reaches full speed at the ring you see, not far outside it.
+New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. The dots on the key show which arrows you have: the ringed one is on the bow, an empty grey one is finished. A row in the CRYSIS tab turns it off.
+Arrows that are finished show at once, with any weapon in hand.
+Slow motion in the weapon menu starts sooner and you can tell: the edges of the screen take a soft light, the sound slows down a little and the view turns more slowly.
+The aim key lights up while you hold it. Slimmer bow pictures on the fire key.
+The top HUD can be changed while you play, also to the game's own.
+Smoother rhythm: each picture stays on the screen for the same time.
+Start page: Export APK installs your ported game as an app of its own on this phone. (beta)
+With a controller connected at the start, the game uses its own HUD, hints and silent kill. (beta)
+
 ## v1.0.0 - 2026-12-26
 
 No longer a beta. Thank you for your patience with so many versions in just a few days!

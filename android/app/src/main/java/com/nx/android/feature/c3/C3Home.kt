@@ -99,6 +99,7 @@ fun C3Home(
     onRequest: (PickerRequest) -> Unit,
     onDrivers: () -> Unit,
     onAdvanced: () -> Unit,
+    onExportApk: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -321,6 +322,8 @@ fun C3Home(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // the manual zip picker is for the maintainer's tester build only; the public build keeps the "Patch available" banner above
                         if (com.nx.android.BuildConfig.WITH_PATCH) SmallButton(t("Apply patch", "Applica patch"), true, Modifier.weight(1f)) { patch("pick") }
+                        // (c3expapk1) the ported game as an app of its own on this phone (nx2Arm's Export APK)
+                        SmallButton(t("Export APK", "Esporta APK"), entry != null && !running, Modifier.weight(1f)) { onExportApk() }
                         SmallButton(t("Send log", "Invia log"), true, Modifier.weight(1f)) {
                             // (c3fail1) the failed port's own log: PortState clears buildId when the port ends, so the newest record is the one to send
                             val last = port.history.firstOrNull()

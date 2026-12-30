@@ -138,13 +138,13 @@ static void pull_end(aout *a) { atomic_store_explicit(&a->pulling, 0, memory_ord
 // (c3lento3) Crysis 3 only (compiled for no other title): while the weapon menu slows the game down the sound is slowed as well: the user: the voices and the noises slower, as in films. Here, in what the sound card
 // is given: this game mixes by itself and hands the result to AudioOut; the effect was in hle_audren.c (c3slowaudio1), which it never goes through, and nothing was ever heard (log 023107).
 // Really played slower they would fall behind and have to catch up: so it is a tape that slows: two readers go through the last 0.1 s at that speed (lower and stretched) and jump back up to the present in
-// turns, each silent as it jumps. Never more than 0.1 s late, and nothing to make up for afterwards. The speed slides down in 0.45 s and up again; a little muffled and quieter too
+// turns, each silent as it jumps. Never more than 0.1 s late, and nothing to make up for afterwards. The speed slides down in 0.45 s and up again; muffled and quieter too, the voices still understood
 int dm_c3_slow_audio(void);   // loader.c: 1 while the weapon menu's slow-down is on
 static _Atomic unsigned g_c3_slow_n; unsigned dm_c3_slow_sound(void); unsigned dm_c3_slow_sound(void) { return atomic_exchange(&g_c3_slow_n, 0); }   // how many blocks were slowed, for the log
 static void c3_slow_sound(int16_t *pcm, int fr) {
-    enum { RN = 16384, G = 4800 }; static float ring[RN][2], amt, lp_l, lp_r, ph; static uint32_t wr; float dm_c3_slow(void) __attribute__((weak));
+    enum { RN = 16384, G = 4800 }; static float ring[RN][2], amt, lp_l, lp_r, ph; static uint32_t wr;
     float tgt = dm_c3_slow_audio() ? 1.f : 0.f;
-    static float low = 0.5f; if (tgt > 0 && dm_c3_slow) { float k = dm_c3_slow(); low = k > 0.4f ? 0.70f : k > 0.15f ? 0.52f : 0.42f; }   // 2x, 5x, 10x
+    const float low = 0.80f;   // (c3lento4) the same at 2x, 5x and 10x: at 0.52 somebody speaking as the menu opened could not be understood
     int act = amt != tgt || amt > 0.f; if (act) atomic_fetch_add_explicit(&g_c3_slow_n, 1, memory_order_relaxed); if (!act) { lp_l = lp_r = ph = 0.f; }
     for (int i = 0; i < fr; i++) {
         float l = (float)pcm[2 * i], r = (float)pcm[2 * i + 1]; ring[wr % RN][0] = l; ring[wr % RN][1] = r;
@@ -155,7 +155,7 @@ static void c3_slow_sound(int16_t *pcm, int fr) {
             for (int h = 0; h < 2; h++) {
                 float q = ph + 0.5f * (float)h; if (q >= 1.f) q -= 1.f; float d = q * (float)G, w = sinf(3.1415927f * q); w *= w; uint32_t di = (uint32_t)d; float f = d - (float)di;
                 const float *x0 = ring[(wr - di) % RN], *x1 = ring[(wr - di - 1u) % RN]; for (int c = 0; c < 2; c++) o[c] += w * (x0[c] + (x1[c] - x0[c]) * f); }
-            lp_l += 0.22f * (o[0] - lp_l); lp_r += 0.22f * (o[1] - lp_r); float g = 1.f - 0.20f * e;
+            lp_l += 0.13f * (o[0] - lp_l); lp_r += 0.13f * (o[1] - lp_r); float g = 1.f - 0.30f * e;
             l = (l + (lp_l - l) * wet) * g; r = (r + (lp_r - r) * wet) * g;
             pcm[2 * i] = (int16_t)fmaxf(-32768.f, fminf(32767.f, l)); pcm[2 * i + 1] = (int16_t)fmaxf(-32768.f, fminf(32767.f, r));
         }

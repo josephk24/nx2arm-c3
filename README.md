@@ -4,7 +4,7 @@
 Not an emulator: the game's own arm64 code runs on the phone, the Switch's system services are stood in
 for by a host, and its NVN graphics are replayed on Vulkan. Porting happens on the phone, no computer needed.
 
-> **Version 1.0.** Tested on one phone only: Xiaomi 12, Android 15 (HyperOS), around 30 fps with the settings it ships with.
+> **Version 1.1.** Tested on one phone only: Xiaomi 12, Android 15 (HyperOS), around 30 fps with the settings it ships with.
 > Other phones may crash, run slower or look wrong. Reports are welcome (see [Feedback](#feedback)).
 
 ## What you need
@@ -48,6 +48,7 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 - Helpers for touch: automatic armour, and if you want them: aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
 - Saves export and import.
+- **Export APK** (beta) on the start page: installs your ported game as an app of its own on this phone. It holds your game's files: do not share it.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
 
 ## Playing with the touch gamepad
@@ -57,6 +58,7 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 - **Fire with the bow**: hold to draw, let go to shoot. To put the arrow back, press the melee key while it is drawn.
 - **Hand**: appears near the fire key when there is something to use, pick up or grab.
 - **Silent kill**: cloaked and behind an enemy, the melee key blinks: press it.
+- **Bow key**: takes the bow. Hold it and slide a little towards a dot to change the arrow: green normal (up), blue electric (right), red explosive (down), orange air burst (left).
 - **Explosives key**: picks grenades, C4 or the JAW in turn.
 - **Night vision and weapon menu** have their own keys, one tap each.
 
@@ -120,8 +122,9 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 |---|---|---|
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
 | Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
+| Bow: quick arrow choice | Hold the bow key and slide to an arrow. The dots on the key show which arrows you have | On |
 | Automatic armour | Turns the armour on when you are hit | On |
-| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open | 5x |
+| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open. The edges of the screen, the sound and the view tell it. Not with a controller | 5x |
 | Silent kill button | Original: the melee key. Hand pop-up: a hand by the fire key | Original |
 | Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | Original (2 m) |
 | Kill angle (*restart*) | From which side it works: 140 (the game's own), 240 or 360 degrees | Original (140) |
@@ -132,7 +135,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 
 | Option | What it does | Start |
 |---|---|---|
-| HUD | Tab, Bars or Arcs: ours, with the ammo count in the centre. Original (*restart*): the game's own | Tab |
+| HUD | Tab, Bars or Arcs: ours, with the ammo count in the centre. Original: the game's own (when the row says *restart*, from the next start) | Tab |
 | Minimap place | High (beta): the minimap in the top left corner, always in the same place. There a tap on the map opens the visor | Original |
 | Action cross | Groups some keys in one cross | No |
 | Written hints (*restart*) | The game's help sentences. The keys to press blink always, with Off too | On |
@@ -149,7 +152,7 @@ With the game's own values (2 m, 140) the silent kill shows only when you are ve
 - The vehicles' touch gamepad is tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
-- With a controller the game's hints keep the smaller size made for the touch pad, and two small arrows show when you can grab someone.
+- The changes made for controllers in 1.1 have been tried very little.
 - Crysis 1 and 2 are not in this build. For Crysis 1 there is a [build pack](build-packs/README.md) for the original nx2Arm.
 
 ## Feedback

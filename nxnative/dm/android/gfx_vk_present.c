@@ -3187,9 +3187,11 @@ static void ov_render(VkCommandBuffer cb, int mode, int menu, int fps) {
         int dm_c3_zl_on(void) __attribute__((weak)); uint32_t dm_c3_ctx_mask(void);
         if (menu < 0 && !scn && mode == 1 && th && th->layout == 1 && dm_c3_zl_on && dm_c3_ctx_mask() == ~0u)
             for (int i = 0; i < OV_N; i++) { const ov_ctl *c = &OV_CTLS[i]; if (c->kind != OV_BUTTON || c->btn != DM_BTN_ZL || ov_off(c) || (dm_overlay_gone && dm_overlay_gone(dm_overlay_layout(), i))) continue;
-                if (!dm_c3_zl_on() && !(ov_c3_aimbare(th, c) && !(dm_c3_sw && dm_c3_sw(C3SW_ZL)) && dm_overlay_pressed(i, 0))) break;   // (c3mira2) the user: without the lock the key held had nothing: it has no cap to light. The same ring as long as the finger is on it
-                float b[4]; ov_box(c, W, H, b); float u = ov_band_h(W, H) / th->dh * dm_overlay_scale() * ov_cscale(c) / th->scale;
-                ov_sprite(cb, ov_c3_nano() ? SP_AIMN : SP_AIMC, b[0] + (ov_c3_nano() ? 0.f : 7.f) * u, b[1], 80.f * u, 0.95f); break; }
+                int pr = ov_c3_aimbare(th, c) && dm_overlay_pressed(i, 0) != 0, lk = dm_c3_zl_on(); if (!pr && !lk) break;
+                float b[4]; ov_box(c, W, H, b); float u = ov_band_h(W, H) / th->dh * dm_overlay_scale() * ov_cscale(c) / th->scale, ax = b[0] + (ov_c3_nano() ? 0.f : 7.f) * u;
+                if (lk) ov_sprite(cb, ov_c3_nano() ? SP_AIMN : SP_AIMC, ax, b[1], 80.f * u, 0.95f);
+                if (pr) ov_sprite(cb, SP_GLOWR, ax, b[1], 80.f * u / 0.74f, 1.f);   // (c3mira4) the user: the finger on it: the cyan outline of every pressed key, round as the fire key's. It has no cap, and had none
+                break; }
     }
     if (menu < 0 && !scn) ov_c3_press_glows(cb);   // nx2arm-c3: the pressed keys' cyan outlines (the procedural texture bound again)
     if (menu < 0) { ov_c3_wheel_name(cb); ov_c3_hub_names(cb); }   // (patch-c3wheel1 / c3hub1)

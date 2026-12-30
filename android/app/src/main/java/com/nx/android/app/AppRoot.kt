@@ -260,13 +260,21 @@ fun AppRoot(
                             buildLogId.isNotEmpty() || envCheckOpen || ossNotice
                     // nx2arm-c3: the one start page; nx2Arm's own pages only behind its gear's "Advanced"
                     var classic by rememberSaveable { mutableStateOf(false) }
+                    var apkPage by rememberSaveable { mutableStateOf(false) }   // (c3expapk1)
                     if (!classic) {
                     C3Home(
                         prefs = prefs, port = port, library = library, drivers = drivers,
                         envReady = environmentSetup.ready, actions = actions,
                         onRequest = { pickerReq = it }, onDrivers = { driversOpen = true },
-                        onAdvanced = { classic = true },
+                        onAdvanced = { classic = true }, onExportApk = { apkPage = true },
                     )
+                    if (apkPage) {   // (c3expapk1) the game's page of nx2Arm does it, opened on its Export APK
+                        val c3Entry = library.games.firstOrNull { g -> g.titleId.equals(com.nx.android.feature.c3.C3Rows.TITLE_ID, true) && g.pack != null }
+                        val c3Drivers by drivers.drivers.collectAsStateWithLifecycle()
+                        if (c3Entry == null) apkPage = false
+                        else GameDetailRoute(library, port, c3Entry, c3Drivers, actions, onGoBuilds = {}, onRequest = { pickerReq = it },
+                            onClose = { apkPage = false }, agentVisible = false, exportApk = true)
+                    }
                     // nx2arm-c3 (c3upd2): the new version's notice on our start page too (it was only on nx2Arm's own pages)
                     val c3Update: UpdateViewModel = hiltViewModel()
                     UpdatePopup(c3Update)
