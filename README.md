@@ -23,7 +23,7 @@ This repository and its releases contain **no game files and no keys**. You brin
 2. In the app, pick `prod.keys`, the base game file and the firmware (optional). Wait for the one-time environment setup.
 3. Press **PORT** and keep the app open: about 7 minutes on the test phone (Snapdragon 8 Gen 1). Afterwards the game runs without the original
    files: you can move them to a computer to free the space, and bring them back only to port again.
-4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the gear at the top.
+4. Press **PLAY**. All settings (layout, graphics, controls) are in the game's own menu: tap the key with three lines at the top.
    The gear on the app's start page has them too, each one explained.
 
 **The language page at the first start**: press **A**, wait about 5 seconds, press **A** again. If nothing moves, press **Send log**
@@ -45,7 +45,7 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 - A touch gamepad laid out for Crysis 3. The game's on-screen hints show the same icons as the keys, and the key a hint asks for blinks.
 - The Nanosuit look for keys and hints, and several looks for the health and energy bars at the top.
 - A pad editor for the game pad and for the menu pads.
-- Helpers for touch: automatic armour, and if you want them: aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
+- Helpers for touch, all off at the start; turn on the ones you want: automatic armour, quick arrow choice, aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
 - Saves export and import.
 - **Export APK** (beta) on the start page: installs your ported game as an app of its own on this phone. It holds your game's files: do not share it.
@@ -53,12 +53,12 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 
 ## Playing with the touch gamepad
 
-- **Gear, top centre**: opens the menu. The **+** (pause) and the **suit menu** are in its row.
-- **Aim**: hold the aim key. Prefer a tap on, a tap off? Turn on *Aim: lock with a tap* in the CRYSIS tab.
+- **Key with three lines, top centre** (a tab with our Tab HUD): opens the menu. The **+** (pause) and the **suit menu** are in its row.
+- **Aim**: hold the aim key. Prefer a tap on, a tap off? Turn on *Aim: lock with a tap* in the ASSIST tab.
 - **Fire with the bow**: hold to draw, let go to shoot. To put the arrow back, press the melee key while it is drawn.
 - **Hand**: appears near the fire key when there is something to use, pick up or grab.
 - **Silent kill**: cloaked and behind an enemy, the melee key blinks: press it.
-- **Bow key**: takes the bow. Hold it and slide a little towards a dot to change the arrow: green normal (up), blue electric (right), red explosive (down), orange air burst (left).
+- **Bow key**: takes the bow. With *Bow: quick arrow choice* on (ASSIST tab), hold it and slide a little towards a dot to change the arrow: green normal (up), blue electric (right), red explosive (down), orange air burst (left).
 - **Explosives key**: picks grenades, C4 or the JAW in turn.
 - **Night vision and weapon menu** have their own keys, one tap each.
 
@@ -69,7 +69,7 @@ Menu, GAME tab, **Edit layout**.
 - The arrows (or a swipe over the name) change the pad: game, menus, weapon menu, suit menu.
 - Drag a key to move it. Pinch, or use **-** and **+**, to resize it. With no key chosen, **-** and **+** resize them all.
 - **Undo** takes back one change at a time. **Reset** gives the starting layout again. Nothing is kept until **Save**.
-- The gear, the + and the suit key are part of the HUD and stay where they are.
+- The menu key, the + and the suit key are part of the HUD and stay where they are.
 
 ### The minimap at the top (beta)
 
@@ -86,7 +86,7 @@ The picture is from beta08: the map is in the same place in 1.0, the keys look d
 
 ## Options
 
-Tap the gear. Changes apply at once, except the rows marked *restart*: close the game and open it again.
+Tap the key with three lines. Changes apply at once, except the rows marked *restart*: close the game and open it again.
 
 ### GAME
 
@@ -116,26 +116,25 @@ Tap the gear. Changes apply at once, except the rows marked *restart*: close the
 | Super resolution | Sharpens the enlarged picture, costs little | On |
 | Sharpness | How much Super resolution sharpens, 0 to 100% | 25% |
 
-### CRYSIS
+### ASSIST
 
 | Option | What it does | Start |
 |---|---|---|
 | Aim: lock with a tap | On: tap to aim. Off: hold to aim | Off |
-| Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | On |
-| Bow: quick arrow choice | Hold the bow key and slide to an arrow. The dots on the key show which arrows you have | On |
-| Automatic armour | Turns the armour on when you are hit | On |
-| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open. The edges of the screen, the sound and the view tell it. Not with a controller | 5x |
-| Silent kill button | Original: the melee key. Hand pop-up: a hand by the fire key | Original |
-| Kill distance (*restart*) | How close you must be for a silent kill: 2 m (the game's own) or 3 m | Original (2 m) |
-| Kill angle (*restart*) | From which side it works: 140 (the game's own), 240 or 360 degrees | Original (140) |
+| Bow: aim off after the shot | Leaves the aim by itself after an arrow. Only with "Aim: lock with a tap" on | Off |
+| Bow: quick arrow choice | Hold the bow key and slide to an arrow. The dots on the key show which arrows you have | Off |
+| Automatic armour | Turns the armour on when you are hit | Off |
+| Slow motion in the weapon menu | Slows the game 2x, 5x or 10x while the weapon menu is open. The edges of the screen, the sound and the view tell it. Not with a controller | Off |
+| Silent kill button | Original: the melee key. Hand pop-up: a hand by the fire key | Original (melee key) |
+| Silent kill difficulty (*restart*) | How close you must be, and from which side. Original (2 m, 140): the game's own, from behind. Easy (3 m, 240): from beside too. Very easy (3 m, 360): from every side | Original (2 m, 140) |
 
-With the game's own values (2 m, 140) the silent kill shows only when you are very close and behind the enemy. If you want it easier, choose 3 m and 360. A port made before beta09 keeps 5x, 3 m and 360.
+If you update, your own choices stay as they are.
 
 ### HUD
 
 | Option | What it does | Start |
 |---|---|---|
-| HUD | Tab, Bars or Arcs: ours, with the ammo count in the centre. Original: the game's own (when the row says *restart*, from the next start) | Tab |
+| HUD | Tab, Bars or Arcs: ours, with the ammo count in the centre. Original: the game's own (when the row says *restart*, from the next start) | Original |
 | Minimap place | High (beta): the minimap in the top left corner, always in the same place. There a tap on the map opens the visor | Original |
 | Action cross | Groups some keys in one cross | No |
 | Written hints (*restart*) | The game's help sentences. The keys to press blink always, with Off too | On |

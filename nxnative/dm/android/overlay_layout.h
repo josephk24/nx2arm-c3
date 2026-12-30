@@ -28,7 +28,7 @@ static inline const char *tr_it(const char *en) {
         {"Frame generation", "Generazione fotogrammi"}, {"Target FPS", "FPS obiettivo"}, {"Audio output", "Uscita audio"}, {"Stick area", "Area degli stick"},
         {"FPS row", "Riga FPS"}, {"SOC row", "Riga temperatura"}, {"BAT row", "Riga batteria e watt"}, {"Driver row", "Riga driver"}, {"Graph row", "Grafico dei tempi"},
         {"Position", "Posizione"}, {"Colour", "Colore"}, {"Outline", "Contorno"}, {"Size", "Grandezza"}, {"Resume", "Riprendi"}, {"Exit game", "Esci"},
-        {"Exit game?", "Uscire dal gioco?"}, {"Bow: quick arrow choice", "Arco: scelta rapida frecce"}, {"Original (2 m)", "Originale (2 m)"}, {"Original (140)", "Originale (140)"}, {"Hand pop-up", "Mano a comparsa"}, {"Original (off)", "Originale (no)"}, {"Vehicle pad", "Pad del veicolo"}, {"Written hints (restart)", "Suggerimenti scritti (riavvio)"}, {"Original (restart)", "Originale (riavvio)"}, {"Silent kill button", "Tasto"}, {"Melee key", "Tasto pugno"}, {"Hand", "Mano"}, {"Profile", "Profilo FPS"}, {"Profile (restart)", "Profilo FPS (al riavvio)"}, {"GPU turbo", "GPU turbo"}, {"Dynamic resolution", "Risoluzione dinamica"}, {"Language", "Lingua"}, {"Touch feedback", "Feedback tattile"}, {"Fixed (beta)", "Fisso (beta)"}, {"Circle (beta)", "Cerchio (beta)"}, {"Key (beta)", "Tasto (beta)"}, {"Off", "No"}, {"Light", "Leggero"}, {"Medium", "Medio"}, {"Strong", "Forte"}, {"Background pipelines", "Pipeline in sottofondo"}, {"Keep the draw order", "Ordine dei disegni"}, {"Fix NaN pixels (restart)", "Correggi pixel NaN (riavvio)"}, {"Per-queue NVN state (restart)", "Stato per coda NVN (riavvio)"}, {"Automatic armour", "Armatura automatica"}, {"Aim: lock with a tap", "Mira: blocca con un tocco"}, {"Bow: aim off after the shot", "Arco: togli mira dopo il tiro"}, {"Slow motion in the weapon menu", "Rallentatore nel menu armi"}, {"Action swipe", "Swipe delle azioni"}, {"Outline on the pressed button", "Contorno sul tasto premuto"}, {"Use button", "Tasto USA"}, {"One hand for every action (beta)", "Una mano per ogni azione (beta)"}, {"Minimap size", "Dimensione mappa"}, {"Minimap place", "Posizione mappa"}, {"Minimap place (beta)", "Posizione mappa (beta)"}, {"Action cross", "Attiva croce"}, {"Jump / crouch", "Salto/abbassati"}, {"Icons (restart)", "Icone (riavvio)"}, {"Direct look (beta)", "Visuale diretta (beta)"}, {"Kill distance (restart)", "Distanza (riavvio)"}, {"Kill angle (restart)", "Angolo (riavvio)"}, {"Original ammo (restart)", "Munizioni orig. (riavvio)"}, {"Colour", "Colorate"}, {"Green", "Verdi"}, {"One key: arrows", "Un tasto: frecce"}, {"One key: swipe", "Un tasto: scorri"}, {"Two keys", "Due tasti"}, {"Swipe", "Scorri"}, {"Cross", "Croce"}, {"Wheel", "Ruota"}, {"Centre HUD", "HUD centrale"}, {"Flat", "Piatto"}, {"Arcs", "Semicerchi"}, {"Off", "Spento"}, {"Top tab", "Scheda in alto"}, {"Gear", "Ingranaggio"}, {"Ammo in the centre", "Munizioni al centro"}, {"Physical controller", "Controller fisico"}, {"Cloak key", "Tasto invisibilit\xc3\xa0"}, {"Top HUD", "HUD in alto"}, {"Tab", "Scheda"}, {"Bars", "Barre"}, {"Bars + health", "Barre + salute"}, {"Bars + health (beta)", "Barre + salute (beta)"}, {"Arcs (beta)", "Semicerchi (beta)"}, {"Cross (beta)", "Croce (beta)"}, {"Automatic (beta)", "Automatico (beta)"}, {"Eye", "Occhio"}, {"Circle", "Cerchio"}, {"Classic", "Classica"}, {"Automatic", "Automatico"}, {"Yes", "S\xc3\xac"}, {"No", "No"}, {"Visor", "Visore"}, {"Cloak", "Invisibilità"}, {"None", "Nessuno"}, {"High", "Alta"}, {"Middle", "Media"}, {"Low", "Bassa"}, {"Original", "Originale"}, {"Pop-up", "A comparsa"}, {"Fixed", "Fisso"}, {"Circle", "Cerchio"}, {"Key", "Tasto"}, {"Show FPS, watts, battery temp.", "Mostra FPS, watt, temp. batteria"},
+        {"Exit game?", "Uscire dal gioco?"}, {"Bow: quick arrow choice", "Arco: scelta rapida frecce"}, {"Original (2 m, 140)", "Originale (2 m, 140)"}, {"Easy (3 m, 240)", "Facile (3 m, 240)"}, {"Very easy (3 m, 360)", "Molto facile (3 m, 360)"}, {"Silent kill difficulty (restart)", "Difficolt\xc3\xa0 (riavvio)"}, {"Hand pop-up", "Mano a comparsa"}, {"Original (off)", "Originale (no)"}, {"Vehicle pad", "Pad del veicolo"}, {"Written hints (restart)", "Suggerimenti scritti (riavvio)"}, {"Original (restart)", "Originale (riavvio)"}, {"Silent kill button", "Tasto"}, {"Melee key", "Tasto pugno"}, {"Original (melee key)", "Originale (tasto pugno)"}, {"Hand", "Mano"}, {"Profile", "Profilo FPS"}, {"Profile (restart)", "Profilo FPS (al riavvio)"}, {"GPU turbo", "GPU turbo"}, {"Dynamic resolution", "Risoluzione dinamica"}, {"Language", "Lingua"}, {"Touch feedback", "Feedback tattile"}, {"Fixed (beta)", "Fisso (beta)"}, {"Circle (beta)", "Cerchio (beta)"}, {"Key (beta)", "Tasto (beta)"}, {"Off", "No"}, {"Light", "Leggero"}, {"Medium", "Medio"}, {"Strong", "Forte"}, {"Background pipelines", "Pipeline in sottofondo"}, {"Keep the draw order", "Ordine dei disegni"}, {"Fix NaN pixels (restart)", "Correggi pixel NaN (riavvio)"}, {"Per-queue NVN state (restart)", "Stato per coda NVN (riavvio)"}, {"Automatic armour", "Armatura automatica"}, {"Aim: lock with a tap", "Mira: blocca con un tocco"}, {"Bow: aim off after the shot", "Arco: togli mira dopo il tiro"}, {"Slow motion in the weapon menu", "Rallentatore nel menu armi"}, {"Action swipe", "Swipe delle azioni"}, {"Outline on the pressed button", "Contorno sul tasto premuto"}, {"Use button", "Tasto USA"}, {"One hand for every action (beta)", "Una mano per ogni azione (beta)"}, {"Minimap size", "Dimensione mappa"}, {"Minimap place", "Posizione mappa"}, {"Minimap place (beta)", "Posizione mappa (beta)"}, {"Action cross", "Attiva croce"}, {"Jump / crouch", "Salto/abbassati"}, {"Icons (restart)", "Icone (riavvio)"}, {"Direct look (beta)", "Visuale diretta (beta)"}, {"Kill distance (restart)", "Distanza (riavvio)"}, {"Kill angle (restart)", "Angolo (riavvio)"}, {"Original ammo (restart)", "Munizioni orig. (riavvio)"}, {"Colour", "Colorate"}, {"Green", "Verdi"}, {"One key: arrows", "Un tasto: frecce"}, {"One key: swipe", "Un tasto: scorri"}, {"Two keys", "Due tasti"}, {"Swipe", "Scorri"}, {"Cross", "Croce"}, {"Wheel", "Ruota"}, {"Centre HUD", "HUD centrale"}, {"Flat", "Piatto"}, {"Arcs", "Semicerchi"}, {"Off", "Spento"}, {"Top tab", "Scheda in alto"}, {"Gear", "Ingranaggio"}, {"Ammo in the centre", "Munizioni al centro"}, {"Physical controller", "Controller fisico"}, {"Cloak key", "Tasto invisibilit\xc3\xa0"}, {"Top HUD", "HUD in alto"}, {"Tab", "Scheda"}, {"Bars", "Barre"}, {"Bars + health", "Barre + salute"}, {"Bars + health (beta)", "Barre + salute (beta)"}, {"Arcs (beta)", "Semicerchi (beta)"}, {"Cross (beta)", "Croce (beta)"}, {"Automatic (beta)", "Automatico (beta)"}, {"Eye", "Occhio"}, {"Circle", "Cerchio"}, {"Classic", "Classica"}, {"Automatic", "Automatico"}, {"Yes", "S\xc3\xac"}, {"No", "No"}, {"Visor", "Visore"}, {"Cloak", "Invisibilità"}, {"None", "Nessuno"}, {"High", "Alta"}, {"Middle", "Media"}, {"Low", "Bassa"}, {"Original", "Originale"}, {"Pop-up", "A comparsa"}, {"Fixed", "Fisso"}, {"Circle", "Cerchio"}, {"Key", "Tasto"}, {"Show FPS, watts, battery temp.", "Mostra FPS, watt, temp. batteria"},
         {"Motion aiming", "Giroscopio"}, {"Edit", "Apri editor"}, {"Export", "Esporta"}, {"Import", "Importa"}, {"Select", "Scegli"},
         {"Docked", "Dock"}, {"Handheld", "Portatile"}, {"Label", "Scritta"}, {"No limit", "Senza limite"}, {"Half", "Met\xc3\xa0 schermo"}, {"Circle", "Cerchio"},
         {"ON", "ON"}, {"OFF", "OFF"}, {"Back", "Indietro"}, {"Cancel", "Annulla"}, {"Reset", "Ripristina"}, {"Save", "Salva"}, {"Hide", "Nascondi"}, {"Show", "Mostra"},
@@ -334,7 +334,7 @@ static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"手柄", "游戏", "画�
 static const int OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_PAD, OVM_EDIT, OVM_OPACITY, OVM_C3_RUN, OVM_C3_SENS, OVM_C3_SENSA, OVM_MOTION, OVM_C3_SENSG, OVM_C3_SENSGA, OVM_RUMBLE, OVM_HAPT, OVM_EXPORT, OVM_IMPORT, OVM_LANG},   // (c3ctlauto1) no Physical controller row: it works by itself
                                                            // (c3menu5) the full rows are back for testing (the beta short list hid them); the action swipe row stays removed
                                                          {OVM_FPS, OVM_PIN, OVM_DYN, OVM_OC, OVM_MODE, OVM_SR, OVM_SHARP, -1, -1, -1, -1, -1, -1, -1},
-                                                         {OVM_C3_ZL, OVM_C3_BOW, OVM_C3_ARR, OVM_C3_AA, OVM_C3_SLOW, OVM_C3_SKP, OVM_C3_KD, OVM_C3_KA, -1, -1, -1, -1, -1, -1},
+                                                         {OVM_C3_ZL, OVM_C3_BOW, OVM_C3_ARR, OVM_C3_AA, OVM_C3_SLOW, OVM_C3_SKP, OVM_C3_KD, -1, -1, -1, -1, -1, -1, -1},
                                                          {OVM_C3_HSTYLE, OVM_C3_HUDPOS, OVM_C3_ACT, OVM_C3_HINTS, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1}};
 // nx2arm-c3: the Tests tab's rows: the env.txt switches of the graphics fixes, kept in settings.txt tst_<name>= (they win over env.txt at the next start);
 // the background pipelines and the draw order act at once, the NaN fix and the per-queue state at the next start
@@ -345,9 +345,9 @@ enum { C3SW_ARMOUR, C3SW_ZL, C3SW_BOW, C3SW_SLOW, C3SW_SWIPE, C3SW_RING, C3SW_US
 //   // C3SW_HAND (beta): one hand for every action (the pop-up and the prompts: pick up, grab, silent kill; not the padlock)
 //   // C3SW_USEKEY (with USEFIX): a plain key with USE on it that blinks red   // C3SW_USERING (with USEFIX): the fixed USE button as an empty white circle that fills   // C3SW_USEFIX: the USE hand fixed on screen (fills when there is something to use) instead of the pop-up
 int dm_c3_sw(int bit);
-static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"GAME", "GRAPHICS", "CRYSIS", "HUD"};
+static const char *const OVM_TAB_NAMES_EN[OVM_TABS] = {"GAME", "GRAPHICS", "ASSIST", "HUD"};
 static const char *const OVM_TAB_NAMES_ZH[OVM_TABS] = {"游戏", "画面", "Crysis", "HUD"};
-static const char *const OVM_TAB_NAMES_IT[OVM_TABS] = {"GIOCO", "GRAFICA", "CRYSIS", "HUD"};
+static const char *const OVM_TAB_NAMES_IT[OVM_TABS] = {"GIOCO", "GRAFICA", "AIUTI", "HUD"};
 #endif
 #ifdef DM_LINUX
 #define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : OVM_TAB_NAMES_EN)
@@ -355,7 +355,7 @@ static const char *const OVM_TAB_NAMES_IT[OVM_TABS] = {"GIOCO", "GRAFICA", "CRYS
 #define OVM_TAB_NAMES (dm_ui_zh() ? OVM_TAB_NAMES_ZH : dm_ui_it() ? OVM_TAB_NAMES_IT : OVM_TAB_NAMES_EN)
 #endif
 #define OVM_ROWS (OVM_PER_TAB + 2)   // logical row capacity: tabs, body actions, Resume
-#define OVM_VISIBLE 7              // fixed-size body viewport; extra items scroll instead of shrinking all text (nx2arm-c3: 7, a whole tab without scrolling)
+#define OVM_VISIBLE 5              // fixed-size body viewport; extra items scroll instead of shrinking all text (c3menu8: 5, larger rows; 7 was a whole tab without scrolling)
 #define OVM_VIEW_ROWS (OVM_VISIBLE + 2)
 #define OVM_SCROLL_UNITS 1024      // fixed-point rows for continuous dragging, with no row snapping
 int dm_menu_scroll_position(void);
@@ -392,7 +392,7 @@ static inline int ov_menu_item(int tab, int row) {
     return item == OVM_AUDIO && !dm_menu_audio_available() ? -1 : item;
 }
 #define OV_MENU_ROW 0.115f   // row height, of the window's height
-#define OV_MENU_W 1.62f      // panel width, of the window's height (nx2arm-c3: the mock-up's wide panel; at most 96% of the width)
+#define OV_MENU_W 1.55f      // panel width, of the window's height (nx2arm-c3: the mock-up's wide panel; a narrower window makes the whole panel smaller, ov_menu_rect)
 #define OV_MENU_PAD 0.03f
 #define OV_C3_VAL_W 0.30f   // (c3menu7) Crysis 3's menu: the share of a row its value takes, at the right (the arrows at its ends)
 int dm_ov_choices(int item);   // gfx_vk_present.c: how many values a row steps through, 0 for the others
@@ -418,11 +418,12 @@ static inline int ov_c3_sens_no(int item) { return item == OVM_C3_SENS ? 0 : ite
 int dm_menu_state(void);
 enum { OVX_IDLE, OVX_BUSY, OVX_DONE, OVX_NOSAVE, OVX_FAILED };   // Export save: the button; copying; the export's name; the game has not saved yet; failed
 int dm_save_note(char *out, int cap);   // front_android.c: the outcome (OVX_*) and the last export's name, or why it failed
-static inline float ov_menu_scale(void) { float s = dm_overlay_scale(), fit = 0.80f / (OVM_VIEW_ROWS * OV_MENU_ROW + 2 * OV_MENU_PAD); return s < fit ? s : fit; }   // (c3menu4) at most 80% of the height
+static inline float ov_menu_scale(void) { float s = dm_overlay_scale(), fit = 0.73f; return s < fit ? s : fit; }   // the layout editor's toolbar and prompt
 static inline void ov_menu_rect(float W, float H, float r[4]) {   // x, y, width, height in window pixels
-    float s = ov_menu_scale(), pw = OV_MENU_W * H * s, ph = (OVM_VIEW_ROWS * OV_MENU_ROW + 2 * OV_MENU_PAD) * H * s;
-    if (pw > W * 0.96f) pw = W * 0.96f;
-    r[0] = (W - pw) / 2; r[1] = 0.17f * H; r[2] = pw; r[3] = ph;   // (c3menu4) the panel starts at 17% of the height: the gear row at the top centre stays free and tappable
+    // (c3menu9) the user: the menu was hard to read and to touch, then a little too large: fewer and taller rows in 80% of the height; the menu button stays free above it and closes it (ov_c3_pill_at)
+    const float rows = OVM_VIEW_ROWS * OV_MENU_ROW + 2 * OV_MENU_PAD; float s = fminf(dm_overlay_scale(), 0.80f / rows);
+    s = fminf(s, W * 0.96f / (OV_MENU_W * H));   // a narrow window (16:10, 4:3): all of it smaller, its letters with it, so names and values keep apart
+    r[2] = OV_MENU_W * H * s; r[3] = rows * H * s; r[0] = (W - r[2]) / 2; r[1] = fmaxf((H - r[3]) / 2, fminf(0.105f * H, H - r[3]));
 }
 static inline void ov_menu_rowrect(const float p[4], float slot, float r[4]) {
     float u = p[3] / (OVM_VIEW_ROWS * OV_MENU_ROW + 2 * OV_MENU_PAD);
@@ -707,6 +708,15 @@ static inline void ov_c3_back_box(float W, float H, float o[3]) {
 #define OV_C3_HUB_N 3
 static inline int ov_c3_hub_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_HUB"); v = !(e && !atoi(e)); } return v; }
 static inline const ov_ctl *ov_c3_hub_ctl(const ov_ctl *L) { for (int i = 0; i < OV_N; i++) if (L[i].kind == OV_MENU) return &L[i]; return NULL; }
+// (c3pill1) the user: without the tab the gear was hard to find and to hit: a wide key with three lines in its place (DM_C3_PILL=0: the gear). o: its centre, half width, half height
+static inline int ov_c3_pill_on(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_PILL"); v = !(e && !atoi(e)); } return v && ov_c3_hub_on(); }
+static inline int ov_c3_pill_box(const ov_ctl *L, float W, float H, float o[4]) {
+    const ov_ctl *m = ov_c3_pill_on() ? ov_c3_hub_ctl(L) : NULL; if (!m || ov_off(m)) return 0;
+    float b[4], y0, bh, h = ov_band(W, H, &y0, &bh) ? bh : H; ov_box(m, W, H, b); o[0] = b[0]; o[1] = b[1]; o[2] = h * 0.050f; o[3] = h * 0.0213f; return 1;
+}
+static inline int ov_c3_pill_at(const ov_ctl *L, float W, float H, float x, float y) {   // a touch on it, with a small margin (none under it: the menu's tabs are there)
+    float o[4]; return ov_c3_pill_box(L, W, H, o) && fabsf(x - o[0]) < o[2] * 1.5f && y < o[1] + o[3];
+}
 // item i's centre and an icon's width, in pixels: in a row under the gear (above it when the gear is in the lower half), kept on the screen
 // (patch-c3hub2) n icons in the row (the game's pad 3; the menus' pads fewer), i its place
 static inline int ov_c3_hub_in_tab(void) { return dm_c3_tab_on && dm_c3_tab_on(); }   // (c3tabrow1) the tab stands for the gear: the row sits inside the tab

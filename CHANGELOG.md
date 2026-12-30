@@ -13,7 +13,7 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 The touch keys answer at the touch. The weapon menu, the hand, the bow, the explosives, the fire mode and night vision use the game's own keyboard commands: a controller's keys wait to see if you hold them, these do not.
 Grabbing an enemy, taking a weapon and opening the weapon menu happen as soon as you press.
 The left stick reaches full speed at the ring you see, not far outside it.
-New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. The dots on the key show which arrows you have: the ringed one is on the bow, an empty grey one is finished. A row in the CRYSIS tab turns it off.
+New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. The dots on the key show which arrows you have: the ringed one is on the bow, an empty grey one is finished. A row in the ASSIST tab turns it on or off.
 Arrows that are finished show at once, with any weapon in hand.
 Slow motion in the weapon menu starts sooner and you can tell: the edges of the screen take a soft light, the sound slows down a little and the view turns more slowly.
 The aim key lights up while you hold it. Slimmer bow pictures on the fire key.
@@ -21,6 +21,12 @@ The top HUD can be changed while you play, also to the game's own.
 Smoother rhythm: each picture stays on the screen for the same time.
 Start page: Export APK installs your ported game as an app of its own on this phone. (beta)
 With a controller connected at the start, the game uses its own HUD, hints and silent kill. (beta)
+Fixed: the first start without a save could stop for good at the language page.
+Fixed: turning the view under the grab hand no longer grabs by itself; slide over the hand, or tap it.
+The menu key at the top is a wide key with three lines, easier to see and to hit than the gear. The menu's rows are larger, and its CRYSIS tab is called ASSIST.
+Silent kill difficulty is one row in the ASSIST tab: Original (2 m, 140), Easy (3 m, 240) or Very easy (3 m, 360).
+The melee key blinks red for a silent kill too; on the hand it stays light blue.
+A new port starts plain: the game's own HUD, automatic armour, slow motion and the bow helpers off, written hints on. If you update, your own settings stay.
 
 ## v1.0.0 - 2026-12-26
 

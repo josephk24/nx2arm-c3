@@ -117,7 +117,7 @@ object C3Rows {
             steps("Sharpness", "Nitidezza", "sharpness", 0, listOf(0, 25, 50, 75, 100), listOf(0, 25, 50, 75, 100).map { "$it%" to "$it%" },
                 "How much Super resolution sharpens the picture. It counts only with it on.", "Quanto la Super risoluzione rende nitida l'immagine. Vale solo con quella accesa."),
         )),
-        Triple("CRYSIS", "CRYSIS", listOf(
+        Triple("ASSIST", "AIUTI", listOf(
             bit("Aim: lock with a tap", "Mira: blocca con un tocco", 1, "Off: you aim while you hold the key. On: one tap aims, the next tap stops.", "No: miri finché tieni premuto. Sì: un tocco mira, il tocco dopo smette."),
             bit("Bow: aim off after the shot", "Arco: esci dalla mira dopo il tiro", 2, "After an arrow the aim is let go by itself. It counts only with \"Aim: lock with a tap\" on: when you hold the key, you aim until you lift your finger.", "Dopo una freccia la mira si toglie da sola. Vale solo con \"Mira: blocca con un tocco\" acceso: se tieni premuto, miri finché non alzi il dito.")
                 .copy(counts = { s -> mask(s) shr 1 and 1 == 1 }),
@@ -127,16 +127,14 @@ object C3Rows {
                 listOf("Original (off)" to "Originale (no)", "2x" to "2x", "5x" to "5x", "10x" to "10x"),
                 { s -> if (mask(s) shr 3 and 1 == 0) 0 else when (s.get("c3slowx") ?: 5) { 0 -> 0; 2, 3 -> 1; 10 -> 3; else -> 2 } },
                 { s, v -> s.set("c3slowx", SLOW[v]); put(s, 1 shl 3, (if (v > 0) 1 else 0) shl 3) }),
-            steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Original" to "Originale", "Hand pop-up" to "Mano a comparsa"),
+            steps("Silent kill button", "Tasto uccisione silenziosa", "c3silpop", 0, listOf(0, 1), listOf("Original (melee key)" to "Originale (tasto pugno)", "Hand pop-up" to "Mano a comparsa"),
                 "Where you press for the silent kill. Original: the melee key, which blinks. Hand pop-up: a hand by the fire key. On the hand the edge beats: light blue for the silent kill, red to grab.",
                 "Dove premi per l'uccisione silenziosa. Originale: il tasto pugno, che lampeggia. Mano a comparsa: una mano vicino al tasto fuoco. Sulla mano lampeggia il bordo: celeste per l'uccisione silenziosa, rosso per afferrare."),
-            steps("Kill distance", "Uccisione silenziosa: distanza", "c3kd", 3, listOf(2, 3), listOf("Original (2 m)" to "Originale (2 m)", "3 m" to "3 m"),
-                "How close you must be for the silent kill, cloaked. Original shows it only from very close: if you do not see it, choose 3 m. From the next start.",
-                "Quanto devi essere vicino per l'uccisione silenziosa col mantello. Originale: solo da molto vicino. Se non la vedi, scegli 3 m. Dal prossimo avvio."),
-            C3Row("Kill angle", "Uccisione silenziosa: angolo", "From which side the silent kill works. Original: from behind. 360: from every side. From the next start.",
-                "Da che lato funziona l'uccisione silenziosa. Originale: da dietro. 360: da ogni lato. Dal prossimo avvio.",
-                listOf("Original (140)" to "Originale (140)", "240" to "240", "360" to "360"),
-                { s -> when (s.get("c3ka") ?: 360) { 140 -> 0; 360 -> 2; else -> 1 } }, { s, v -> s.set("c3ka", listOf(140, 240, 360)[v]) }),
+            C3Row("Silent kill difficulty", "Difficoltà uccisione silenziosa", "How close you must be, and from which side, for the silent kill, cloaked. Original: 2 m, from behind. Easy: 3 m, from behind and beside. Very easy: 3 m, from every side. From the next start.",
+                "Quanto devi essere vicino, e da che lato, per l'uccisione silenziosa col mantello. Originale: 2 m, da dietro. Facile: 3 m, da dietro e di lato. Molto facile: 3 m, da ogni lato. Dal prossimo avvio.",
+                listOf("Original (2 m, 140)" to "Originale (2 m, 140)", "Easy (3 m, 240)" to "Facile (3 m, 240)", "Very easy (3 m, 360)" to "Molto facile (3 m, 360)"),
+                { s -> val a = s.get("c3ka") ?: 360; if (a == 360) 2 else if (a == 140 && (s.get("c3kd") ?: 3) == 2) 0 else 1 },
+                { s, v -> s.set("c3kd", if (v == 0) 2 else 3); s.set("c3ka", listOf(140, 240, 360)[v]) }),
         )),
         Triple("HUD", "HUD", listOf(
             C3Row("HUD", "HUD", "How health, energy and ammo are drawn. Tab, Bars, Arcs: ours. Original: the game's own, with ours off. Chosen here it counts from the next start; in the game's menu it can change at once.",

@@ -244,8 +244,49 @@ static inline uint64_t ld64(uint64_t a) { return __atomic_load_n((uint64_t *)a, 
 static inline void st32(uint64_t a, uint32_t v) { __atomic_store_n((uint32_t *)a, v, __ATOMIC_SEQ_CST); }
 static inline int cas32(uint64_t a, uint32_t *exp, uint32_t v) { return __atomic_compare_exchange_n((uint32_t *)a, exp, v, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST); }
 
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+// Crysis 3 Remastered (1.3.0): a deadlock of its own. Its main thread handles a press in a Flash page holding that page's mutex; what the press starts (the language chosen on the first start) waits for the
+// render thread to finish (the sleep loop that returns to main+0x14329cc). When that one still has the page to draw it waits for the same mutex, and neither goes on: the picture stands still for ever.
+// While the main thread is in that loop it touches nothing the mutex guards, so the render thread is lent the mutex; the main thread stays in its sleep until it has it back, exactly as it was, so the two never hold it together.
+// nn::os::MutexType around the lock word (addr): nest count at -0x10, owner at -8, both put back with the word
+#define C3_FLUSH_WAIT 0x14329ccull
+static struct { uint64_t addr, old[3]; thr_t *owner, *to; } g_lend;           // under G
+static _Atomic int g_lock_waits;                                              // threads in ArbitrateLock's wait
+static int lend_back(uint64_t addr) {   // (holding G) the calling thread lets go of the lock it was lent
+    if (g_lend.addr != addr || g_lend.to != pthread_getspecific(g_keythr)) return 0;
+    int more = 0; for (thr_t *t = g_wait; t; t = t->next) if (t->wkind == 1 && t->waddr == addr) more = 1;
+    memcpy((void *)(addr - 0x18), g_lend.old, sizeof g_lend.old); st32(addr, g_lend.owner->handle | (more ? WAITERS_BIT : 0));
+    g_lend.addr = 0; pthread_cond_signal(&g_lend.owner->cv); return 1;
+}
+static const char *thr_name(thr_t *t, char *buf, size_t n);
+static void lend_locks(uint64_t fp) {   // the calling thread sleeps (SleepThread): is it in that loop, with the render thread waiting for a lock of its?
+    if (!atomic_load(&g_lock_waits)) return;
+    thr_t *me = pthread_getspecific(g_keythr); if (!me || me->arg) return;   // (the main thread alone has no ThreadType argument, as in thr_name)
+    static int told; if (!told) { told = 1; LOG("[c3lock] watching for the main and the render thread waiting for each other"); }
+    int in = 0; for (int k = 0; k < 6 && fp && !(fp & 7); k++) { uint64_t fr[2]; vm_size_t got = 0;
+        if (vm_read_overwrite(mach_task_self(), fp, sizeof fr, (vm_address_t)fr, &got) || got != sizeof fr) break;
+        module_t *m = module_of((void *)fr[1]); if (m && !strcmp(m->name, "main")) { in = fr[1] - (uint64_t)m->base == C3_FLUSH_WAIT; break; }
+        if (fr[0] <= fp) break; fp = fr[0]; }
+    if (!in) return;
+    G_lock();
+    for (thr_t *w = g_wait; w; w = w->next) { char nb[32];
+        if (w->wkind != 1 || ld32(w->waddr) != (me->handle | WAITERS_BIT) || strcmp(thr_name(w, nb, sizeof nb), "RenderThread")) continue;
+        uint64_t addr = w->waddr; uint64_t *f = (uint64_t *)(addr - 0x18); uint32_t nest = (uint32_t)f[1]; static int bad, n;
+        if (!nest || nest > 100 || !f[2]) { if (bad++ < 3) LOG("[RED] [c3lock] the render thread waits for a lock of the main thread's that does not look like a mutex: %016llx %016llx %016llx",
+                (unsigned long long)f[0], (unsigned long long)f[1], (unsigned long long)f[2]); break; }
+        g_lend.addr = addr; g_lend.owner = me; g_lend.to = w; memcpy(g_lend.old, f, sizeof g_lend.old);
+        *(uint32_t *)(addr - 0x10) = 0; f[2] = 0; st32(addr, w->wtag | WAITERS_BIT);   // (the waiters bit: its release then comes through ArbitrateUnlock, to lend_back)
+        if (++n <= 20 || !(n & (n - 1))) LOG("[c3lock] main and render thread waited for each other: the mutex lent to the render thread (%d)", n);
+        wake(w, 0); while (g_lend.addr) pthread_cond_wait(&me->cv, &G);
+        break; }
+    pthread_mutex_unlock(&G);
+}
+#endif
 // Release the lock at addr: hand it to the first thread waiting on it, or clear it to zero (holding G)
 static void lock_handoff(uint64_t addr) {
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+    if (lend_back(addr)) return;
+#endif
     thr_t *w = pick(1, addr); int more = 0;
     if (!w) { st32(addr, 0); return; }
     for (thr_t *t = g_wait; t; t = t->next) if (t != w && t->wkind == 1 && t->waddr == addr) { more = 1; break; }
@@ -797,6 +838,9 @@ static int svc_thread_impl(int num, uint64_t *regs) {
     case 0x0B: {  // SleepThread(x0 ns); 0/-1/-2 = the various kinds of yield
         int64_t ns = (int64_t)regs[0];
         wait_bt("SleepThread", ns, regs[29]);
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+        lend_locks(regs[29]);
+#endif
         if ((ns > 0 && dm_detclock_enabled()) || ns >= 20000) dm_guest_sleep_ns(ns);
         // Yield (0 / -1 / -2), and sleeps shorter than 20 µs, which sleep_precise would return from at once: Super Mario Galaxy's Hagi polls with SleepThread(100 ns) (main+0x517c),
         // which kept a core at 100% (1.4 billion calls in 200 s); as yields they get the back-off below.
@@ -863,7 +907,13 @@ static int svc_thread_impl(int num, uint64_t *regs) {
             // waiter is never held up by a utility-class owner on a slow core
             thr_t *o = g_qos_map ? h_peek((uint32_t)regs[0], O_THREAD) : NULL;
             pthread_override_t ov = o && o->pt && !o->exited && t->qos > o->qos ? pthread_override_qos_class_start_np(o->pt, (qos_class_t)t->qos, 0) : NULL;
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+            atomic_fetch_add(&g_lock_waits, 1);
+#endif
             r = block(t, 1, -1);
+#if DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+            atomic_fetch_sub(&g_lock_waits, 1);
+#endif
             if (ov) pthread_override_qos_class_end_np(ov); }
         pthread_mutex_unlock(&G);
         regs[0] = (uint64_t)r; return 1;

@@ -27,14 +27,14 @@ class C3RowsTest {
         val s = file("c3sw=1597\nc3slowx=5\nc3kd=3\nc3ka=360\nc3act=1\nc3top=0\n")
         fun shown(en: String) = rows.first { it.en == en }.let { it.choices[it.read(s)].first }
         assertEquals("On", shown("Automatic armour")); assertEquals("Off", shown("Aim: lock with a tap"))
-        assertEquals("5x", shown("Slow motion in the weapon menu")); assertEquals("3 m", shown("Kill distance")); assertEquals("360", shown("Kill angle"))
+        assertEquals("5x", shown("Slow motion in the weapon menu")); assertEquals("Very easy (3 m, 360)", shown("Silent kill difficulty"))
         assertEquals("No", shown("Action cross"));
     }
 
     @Test fun theOldValues() {
         fun shown(text: String, en: String) = file(text).let { s -> rows.first { it.en == en }.let { it.choices[it.read(s)].first } }
         assertEquals("Bars", shown("c3top=2\n", "HUD")); assertEquals("Original", shown("c3top=4\n", "HUD")); assertEquals("Original", shown("c3top=1\nc3hudorig=1\n", "HUD"))
-        assertEquals("240", shown("c3ka=180\n", "Kill angle")); assertEquals("2x", shown("c3sw=1597\nc3slowx=3\n", "Slow motion in the weapon menu"))
+        assertEquals("Easy (3 m, 240)", shown("c3ka=180\n", "Silent kill difficulty")); assertEquals("Original (2 m, 140)", shown("c3kd=2\nc3ka=140\n", "Silent kill difficulty")); assertEquals("2x", shown("c3sw=1597\nc3slowx=3\n", "Slow motion in the weapon menu"))
         assertEquals("50", shown("overlay=1\n", "Look sensitivity")); assertEquals("20", shown("c3looka=23\n", "Aim sensitivity"))
     }
 
