@@ -11,6 +11,7 @@
 #define _GNU_SOURCE
 #endif
 #include <math.h>
+#include <pthread.h>
 #include <stdatomic.h>
 #include <stdint.h>
 #include <string.h>
@@ -69,9 +70,11 @@ static double zoom_k(const uint8_t *pl) {
     static float last = 1, told = 1; static int n; if (n < 24 && z == last && fabsf(z - told) > 0.02f) { n++; told = z; LOG("[c3dlook] zoom: the field of view x %.2f, the finger's turn x %.2f", z, k); } last = z;
     return k;
 }
+_Atomic uint64_t dm_c3_game_thr;   // (c3frecce) the game's own thread, as the player's view is made on it
 void dm_c3_look_obs(const uint64_t *regs) {   // main+0x179b918, once a frame for every character: x19 the CPlayerRotation
     uint8_t *rot = (uint8_t *)(uintptr_t)regs[19], *pl; memcpy(&pl, rot + ROT_PLAYER, sizeof pl);
     if (!pl || pl[PL_CLIENT] != 1) return;
+    atomic_store(&dm_c3_game_thr, (uint64_t)pthread_self());
     int64_t now = mono(), was = atomic_exchange(&g_seen, now); uint32_t tied; memcpy(&tied, pl + PL_TIED, 4); atomic_store(&g_tied, tied != 0);
     double up = (double)atomic_exchange(&g_turn[0], 0) * 1e-9, left = (double)atomic_exchange(&g_turn[1], 0) * 1e-9;
     int state = tied ? 1 : pl[PL_HELD1] || pl[PL_HELD2] || pl[PL_HELD3] ? 2 : 0;

@@ -266,6 +266,8 @@ static int g_nshown;
 static _Atomic int g_android_game_mode, g_game_mode_performance;
 static _Atomic int g_fps_pin = -1;
 static _Atomic int g_fg_display_fps;
+static _Atomic int g_c3_tie = 1;   // (c3passo1) DM_C3_TIE: period_tie below
+int dm_is_c3(void) __attribute__((weak));
 void dm_perf_framegen_rate(int fps) { atomic_store(&g_fg_display_fps, fps); }   // the Vulkan present thread publishes the usable display rate
 void dm_perf_game_mode(int mode) { atomic_store(&g_android_game_mode, mode); }   // main-thread onResume; policy changes stay on the presenting thread
 static int adaptive_enabled(void) {
@@ -275,6 +277,7 @@ static void game_mode_sync(void) {   // presenting thread only: publish cached p
     static unsigned frames; static int explicit_override;
     if (frames++ % 30 == 0) {
         atomic_store(&g_adapt, dm_pacing_adaptive(&explicit_override));   // dm_pacing.c
+        if (dm_is_c3 && dm_is_c3()) { const char *e = getenv("DM_C3_TIE"); atomic_store(&g_c3_tie, !(e && !atoi(e))); }
         int v = dm_pacing_pin();
         int pin = v == 60 ? 0 : v == 40 ? 1 : v == 30 ? 2 : -1;
         if (pin != g_fps_pin) { g_fps_pin = pin; LOG("[perf] adaptive frame rate %s", pin < 0 ? "free again" : "pinned"); }
@@ -324,7 +327,17 @@ static uint64_t fg_render_period(void) {
 static int64_t g_period_now;   // the period dm_present_period_adapt last returned (the game's, or the adaptive step's when longer), ns
 double dm_perf_period_ms(void) { int64_t p = __atomic_load_n(&g_period_now, __ATOMIC_RELAXED); return p > 0 ? (double)p / 1e6 : 0; }   // the frame-time graph's target (gfx_vk_present.c); 0: not known yet (no caller on this line: the app's performance HUD reads the host's frame counters instead)
 static uint64_t period_adapt(uint64_t period);
-uint64_t dm_present_period_adapt(uint64_t period) { uint64_t r = period_adapt(period); if (r) __atomic_store_n(&g_period_now, (int64_t)r, __ATOMIC_RELAXED); return r; }
+// (c3passo1) Crysis 3: a frame lasts a whole number of the display's own refreshes. The panel of a "60 Hz" phone runs at 60.7 Hz (16.46 ms) while the game was held at 33.33 ms: the two drifted apart and one
+// picture in 40 stayed on for three refreshes in place of two (7-8 in 300 in the logs of 2026-12-29), with nothing late. Two refreshes are 32.93 ms. DM_C3_TIE=0: as before
+__attribute__((weak)) double vk_refresh_ms(void);
+static uint64_t period_tie(uint64_t p) {
+    static double held; if (!p || !dm_is_c3 || !dm_is_c3() || !atomic_load(&g_c3_tie)) return p;
+    double r = vk_refresh_ms() * 1e6; if (r < 4e6) return p;
+    if (held == 0 || r > held * 1.0005 || r < held * 0.9995) { held = r; LOG("[c3passo] the display's refresh is %.3f ms: the frames last whole refreshes", r / 1e6); }   // (read again every 120 pictures, a few ns apart each time)
+    int k = (int)((double)p / held + 0.5); double t = k * held, d = t - (double)p; if (d < 0) d = -d;
+    return k > 0 && d < (double)p * 0.02 ? (uint64_t)t : p;
+}
+uint64_t dm_present_period_adapt(uint64_t period) { uint64_t r = period_tie(period_adapt(period)); if (r) __atomic_store_n(&g_period_now, (int64_t)r, __ATOMIC_RELAXED); return r; }
 static uint64_t period_adapt(uint64_t period) {
     g_game_period = period;
     if (!period) return period;

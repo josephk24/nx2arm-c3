@@ -158,6 +158,15 @@ static int c3_sens_fit(int v) { return v < OV_C3_SENS_MIN ? OV_C3_SENS_MIN : v >
 static double c3_sens_k(int v) { return v <= 50 ? 0.1 + 0.9 * (v - 1) / 49.0 : 1.0 + (v - 50) / 50.0; }   // 1: a tenth of the speed, 50: the speed, 100: twice
 static int c3_sens_old(int pct) { return c3_sens_fit((int)lround(pct <= 100 ? 1 + (pct / 100.0 - 0.1) / 0.9 * 49 : 50 + (pct - 100) / 2.0)); }   // a percent (c3sens=, the test patches of 27/12)
 static _Atomic int g_c3runp;   // (c3corsa1) the Run distance slider, percent of the stick's radius; 0: never moved, env.txt's DM_RUN_AT
+// (c3leva1) the user: the left stick did not feel 1:1. Its ring is drawn at 0.61 of its box, and full speed came only at the box's edge, 200 pixels from the middle against the ring's 120: a finger on the ring
+// walked at 0.6. On the game's pad full speed is at the ring now; the still middle stays as wide as it was, and between the two the speed goes up evenly. The run's distance is measured apart (c3run=). A vehicle's
+// steering and the menus keep the whole box. DM_C3_STICK_REACH: another part of the box, 1 as before
+static _Atomic int g_cset;
+static void c3_left_stick(float x, float y, float r, float *dx, float *dy) {
+    static float k = 0; if (k <= 0) { const char *e = getenv("DM_C3_STICK_REACH"); k = e && atof(e) >= 0.3 && atof(e) <= 1 ? (float)atof(e) : 0.61f; }
+    float m = r > 0 ? hypotf(x, y) / r : 0; if (!dm_is_c3() || atomic_load(&g_cset) != 0 || k >= 1 || m <= 0.05f) { ov_touch_stick(x, y, r, 0, dx, dy); return; }
+    float v = fminf((m - 0.05f) / (k - 0.05f), 1.f); *dx = x / (m * r) * v; *dy = y / (m * r) * v;
+}
 int dm_c3_run_pct(void);
 int dm_c3_run_pct(void) {
     int v = atomic_load(&g_c3runp); if (v > 0) return v;
@@ -169,14 +178,21 @@ static _Atomic int g_c3hudo = 0;   // (c3hudo1) the game's own weapon / ammo box
 static _Atomic int g_c3ico = 0;   // (c3styles1) the icon style: 0 colour, 1 green; what the next start uses (the running game keeps the one it started with)
 static _Atomic int g_c3hsz = 0, g_c3hpos = 1;   // the high minimap's size (0..3: 70 to 100 %); the minimap's place, 0 high, 1 where the game puts it
 int dm_c3_hudsz(void) { return 70 + 10 * atomic_load(&g_c3hsz); }   // percent (loader.c c3_hud3d_obs reads it live)
-int dm_c3_hudpos(void) { return atomic_load(&g_c3hpos); }
+static int g_c3pad0;   // (c3pad1) a controller was attached as the game started: this whole run has the game's own HUD, hints and silent kill; the player's own choices (settings.txt) are not touched. Written once, before the game's thread
+int dm_c3_padstart(void); int dm_c3_padstart(void) { return g_c3pad0; }   // hle_fs.c
+int dm_c3_hudpos(void) { return g_c3pad0 ? 1 : atomic_load(&g_c3hpos); }
+int dm_c3_hudpos_saved(void); int dm_c3_hudpos_saved(void) { return atomic_load(&g_c3hpos); }   // the menu's row
 // nx2arm-c3 (c3menu1): the menu's style rows, live; -1 until chosen: env.txt's value at the start (settings.txt keeps the choice)
 static _Atomic int g_c3act = -1, g_c3hst = -1, g_c3tabst = -1, g_c3ammo = -1, g_c3ctl = -1, g_c3clk = -1; static _Atomic int g_pads;
 static int envoff(const char *k) { const char *e = getenv(k); return e && !strcmp(e, "0"); }
 int dm_c3_cross_off(void) { int v = atomic_load(&g_c3act); if (v < 0) { const char *e = getenv("DM_C3_CROSS"); v = e && atoi(e) > 0 ? 0 : 1; atomic_store(&g_c3act, v); } return v == 1; }   // (c3beta1) the cross (the Left, Right, Down keys) is off from the start: the Actions row (c3act=) 1 off, 0 on; the Up key (the visor) always stays
 int dm_c3_act(void) { static int w = -1; if (w < 0) { const char *e = getenv("DM_C3_WHEEL"); w = e && atoi(e) > 0; } if (!w) return 0; int v = atomic_load(&g_c3act); if (v < 0) { v = envoff("DM_C3_CROSS"); atomic_store(&g_c3act, v); } return v; }   /* (c3beta1) the cross only; DM_C3_WHEEL=1 brings the old wheel back */   // 0 the cross, 1 the old wheel
-static int c3_orig_now(void) { static int v = -1; if (v < 0) v = atomic_load(&g_c3hudo) != 0; return v; }   // the game's own HUD in this run: its pak is read once, so going to it counts from the next start, and ours stays until then
-static int c3_ours_off(void) { return c3_orig_now() && atomic_load(&g_c3hudo); }   // chosen away from the game's own while it runs: ours come back at once, its box goes at the next start
+int dm_c3_panels(void) __attribute__((weak));   // loader.c
+static _Atomic int g_c3live;   // (c3hudvivo1) the game opened its pak with its own HUD film, and loader.c hides the weapon box's panel while a HUD of ours is chosen: the HUD row counts at once
+int dm_c3_box_hidden(void); int dm_c3_box_hidden(void) { return atomic_load(&g_c3live) && !atomic_load(&g_c3hudo); }
+int dm_c3_hudlive(void); int dm_c3_hudlive(void) { return atomic_load(&g_c3live); }   // gfx_vk_present.c: the row's words
+static int c3_orig_now(void) { if (atomic_load(&g_c3live)) return atomic_load(&g_c3hudo) != 0; static int v = -1; if (v < 0) v = g_c3pad0 || atomic_load(&g_c3hudo) != 0; return v; }   // the game's own HUD in this run: its pak is read once, so going to it counts from the next start, and ours stays until then
+static int c3_ours_off(void) { return c3_orig_now() && (g_c3pad0 || atomic_load(&g_c3hudo)); }   // chosen away from the game's own while it runs: ours come back at once, its box goes at the next start
 int dm_c3_top(void) { if (c3_ours_off()) return 4; int v = atomic_load(&g_c3hst); if (v < 0) { v = envoff("DM_C3_HUD") ? 4 : envoff("DM_C3_HUD_FLAT") ? 3 : envoff("DM_C3_TAB") ? 1 : 4; atomic_store(&g_c3hst, v);   /* (c3beta1) the top HUD is off (4) from the start; the menu row or settings.txt c3top= brings a style back */ } return v; }   // (c3menu3) the Top HUD row: 0 the tab, 1 bars, 2 bars + health, 3 arcs, 4 off
 int dm_c3_hstyle(void) { int v = dm_c3_top(); return v <= 2 ? 0 : v == 3 ? 1 : 2; }   // 0 flat, 1 arcs, 2 off
 int dm_c3_tabst(void) { return dm_c3_top() == 0 ? 0 : 1; }   // 0 the CRYSIS 3 tab, 1 the gear
@@ -186,8 +202,14 @@ int dm_c3_ctl_mode(void) { return 0; }   // (c3ctlauto1) always automatic: the r
 int dm_c3_ctl_on(void) { int m = dm_c3_ctl_mode(); return m == 1 || (m == 0 && atomic_load(&g_pads) > 0); }   // a physical controller plays: the touch helpers are off
 int dm_c3_hudsz_idx(void) { return atomic_load(&g_c3hsz); }
 int dm_c3_hudorig(void) { return c3_orig_now(); }
+int dm_c3_film(int); int dm_c3_film(int there) {   // hle_fs.c, as the game opens patch4.pak: 1 its own HUD film is wanted; there: that pak was found
+    if (g_c3pad0 || !dm_c3_panels || !dm_c3_panels() || envoff("DM_C3_HUDLIVE")) return c3_orig_now();   // the old way: the film chosen at the start
+    if (there) atomic_store(&g_c3live, 1);
+    return 1;
+}
 int dm_c3_hudrow(void);
 int dm_c3_hudrow(void) { int v = atomic_load(&g_c3hst); return atomic_load(&g_c3hudo) ? 3 : v == 1 ? 1 : v == 3 ? 2 : 0; }   // the HUD row: 0 the tab, 1 bars, 2 arcs, 3 the game's own (from the next start)
+static _Atomic int g_c3arr = 1; int dm_c3_arrow_menu(void); int dm_c3_arrow_menu(void) { return atomic_load(&g_c3arr); }   // (c3scelta1) the menu's row: the bow's key held opens the four arrows, with their dots on the key (live, loader.c)
 static _Atomic int g_c3hints = 1, g_c3silpop;   // (c3hints1) the game's written hints shown (0: hle_fs.c reads patch4*_nohint.pak, from the next start; the keys blink all the same); (c3silpop1) the silent kill: 0 on the melee key, 1 a knife by the fire key (live, loader.c)
 int dm_c3_hints_saved(void); int dm_c3_hints_saved(void) { return atomic_load(&g_c3hints); }
 int dm_c3_silpop(void); int dm_c3_silpop(void) { return atomic_load(&g_c3silpop); }
@@ -195,6 +217,7 @@ int dm_c3_kill_saved(int angle);
 int dm_c3_kill_saved(int angle) { int v = atomic_load(angle ? &g_c3ka : &g_c3kd); return angle && v ? v - 1 : v; }   // (c3kill1) the menu's value (live)
 int dm_c3_kill(int *m, int *deg);
 int dm_c3_kill(int *m, int *deg) {   // (c3kill1) hle_fs.c: the variant the game reads this run (the values at its first call)
+    if (g_c3pad0) { *m = 2; *deg = 140; return 1; }   // (c3pad1) a controller: the game's own
     static int d = -1, a = -1; if (d < 0) { d = atomic_load(&g_c3kd); a = atomic_load(&g_c3ka); }
     *m = d ? 3 : 2; *deg = a == 3 ? 360 : a == 2 ? 240 : a == 1 ? 180 : 140; return 1;
 }   // (c3hudo1) hle_fs.c and the menu
@@ -338,6 +361,7 @@ static void settings_load(void) {
         else if (sscanf(line, "c3icons=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3ico, v);
         else if (!strncmp(line, "c3dlr=", 6)) { double ry = 0, rp = 0; void dm_c3_dlook_set_ratios(double, double); if (sscanf(line + 6, "%lf,%lf", &ry, &rp) == 2) dm_c3_dlook_set_ratios(ry, rp); }   // (c3dlook5) the direct look's learnt ratios
         else if (sscanf(line, "c3hints=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3hints, v);   // (c3hints1)
+        else if (sscanf(line, "c3arr=%d", &v) == 1) atomic_store(&g_c3arr, v != 0);   // (c3scelta1)
         else if (sscanf(line, "c3silpop=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3silpop, v);   // (c3silpop1)
         else if (sscanf(line, "c3hudorig=%d", &v) == 1 && v >= 0 && v < 2) atomic_store(&g_c3hudo, v);   // (c3hudo1)
         else if (sscanf(line, "c3kd=%d", &v) == 1 && (v == 2 || v == 3)) atomic_store(&g_c3kd, v == 3);   // (c3kill1) metres, as the app's rows wrote them
@@ -430,7 +454,7 @@ static void settings_save(void) {
     { double ry, rp; int dm_c3_dlook_ratios(double *, double *); if (dm_c3_dlook_ratios(&ry, &rp)) fprintf(f, "c3dlr=%.4f,%.4f\n", ry, rp); }   // (c3dlook5)
     for (int k = 0; k < 4; k++) if (atomic_load(&g_c3sens[k]) != 50) fprintf(f, k == 3 ? "c3gyroa=%d\n" : k == 2 ? "c3gyro=%d\n" : k ? "c3looka=%d\n" : "c3look=%d\n", atomic_load(&g_c3sens[k]));   // only once moved
     if (atomic_load(&g_c3runp) > 0) fprintf(f, "c3run=%d\n", atomic_load(&g_c3runp));   // (c3corsa1) only once moved
-    fprintf(f, "c3hints=%d\nc3silpop=%d\n", atomic_load(&g_c3hints), atomic_load(&g_c3silpop));
+    fprintf(f, "c3hints=%d\nc3silpop=%d\nc3arr=%d\n", atomic_load(&g_c3hints), atomic_load(&g_c3silpop), atomic_load(&g_c3arr));
     fprintf(f, "c3map=%d,0\n", atomic_load(&g_c3hpos));   // (c3mapkeep1)
     fprintf(f, "c3hudsz=%d\nc3hudpos=%d\nc3icons=%d\nc3hudorig=%d\n", atomic_load(&g_c3hsz), atomic_load(&g_c3hpos), atomic_load(&g_c3ico), atomic_load(&g_c3hudo));
     { int a = atomic_load(&g_c3act), h = atomic_load(&g_c3hst), t = atomic_load(&g_c3tabst), m = atomic_load(&g_c3ammo), c = atomic_load(&g_c3ctl);   // (c3menu1) only once chosen
@@ -463,10 +487,14 @@ int dm_game_held(void) { return atomic_load(&g_bg) || atomic_load(&g_menu); }
 static pthread_mutex_t g_hold_mu = PTHREAD_MUTEX_INITIALIZER; static int g_held;
 static _Atomic int g_ime_on;
 static _Atomic int g_tx_on;   // text entry open (front_text_input): the game is held as by the menu
+static _Atomic int g_pulse; static _Atomic uint64_t g_pulse_end; static int g_clk_held;   // (c3riga1) solo_pulse: the clock alone goes on for a moment under the open menu, its sound still off
 static void hold_sync(void) {
     pthread_mutex_lock(&g_hold_mu);
-    int want = atomic_load(&g_bg) || atomic_load(&g_menu) || atomic_load(&g_tx_on) || atomic_load(&g_ime_on);
-    if (want != g_held) { g_held = want; if (want) { dm_movie_hold(1); dm_audio_suspend(1); guest_clock_freeze_for(1, 1); } else { guest_clock_freeze_for(1, 0); dm_audio_suspend(0); dm_movie_hold(0); } }
+    int other = atomic_load(&g_bg) || atomic_load(&g_tx_on) || atomic_load(&g_ime_on), want = other || atomic_load(&g_menu), clk = other || (atomic_load(&g_menu) && !atomic_load(&g_pulse));
+    if (want && !g_held) { dm_movie_hold(1); dm_audio_suspend(1); }
+    if (clk != g_clk_held) { g_clk_held = clk; guest_clock_freeze_for(1, clk); }
+    if (!want && g_held) { dm_audio_suspend(0); dm_movie_hold(0); }
+    g_held = want;
     pthread_mutex_unlock(&g_hold_mu);
 }
 static void shake_sensor(int on);   // the accelerometer, off in the background (input, below)
@@ -734,7 +762,7 @@ int dm_overlay_layout(void) {   // the phone's layout in a window at least OV_PH
     ANativeWindow *w = phone_window(); int ww = w ? ANativeWindow_getWidth(w) : 0, wh = w ? ANativeWindow_getHeight(w) : 0, ext = dm_external_active();
     if (ww != last_w || wh != last_h || ext != last_x) { last_w = ww; last_h = wh; last_x = ext; phone = ov_layout_for_size(ww, wh);   // (an external display takes the band away: ov_band)
         { const char *t = getenv("DM_OVERLAY_TABLET"); if (!(t && atoi(t))) phone = 1; }   // nx2arm-c3: always the phone's layout (ours), also in a small or split-screen window; DM_OVERLAY_TABLET=1 brings the tablet's back
-        if (wh > 0) LOG("[overlay] window %dx%d: the %s layout", ww, wh, phone ? "phone" : "tablet"); }
+        if (wh > 0) { LOG("[overlay] window %dx%d: the %s layout", ww, wh, phone ? "phone" : "tablet"); } }
     return phone;
 }
 static void c3_wm_set(int on); static _Atomic int g_c3_wm, g_c3_wm_seen; static _Atomic int64_t g_c3_mac_t[3];   // (c3act3: seen = the weapon menu opened since − was taken)   // (patch-c3act1, below)
@@ -770,7 +798,7 @@ static float c3_pic(float p[4]) {   // where the game's picture is in the window
 }
 static int c3_maptap(float m[4]) {   // the high minimap's rectangle (parts of the window), 0 with the minimap where the game puts it: a touch there is the visor key, which sits small on its lower right corner.
     // (c3mappa1) loader.c puts the minimap there and says where it is, for every Safe Area and picture shape; the old way (dm_c3_hud3d 0): its rectangle at 70 %, grown with the size
-    if (atomic_load(&g_c3hpos) == 1) return 0;
+    if (dm_c3_hudpos() == 1) return 0;
     if (dm_c3_hud3d && dm_c3_hud3d()) {
         float p[4], b[4], a = c3_pic(p); if (!dm_c3_map_box || !dm_c3_map_box(b)) c3h_map_default(a, (float)dm_c3_hudsz(), b);
         m[0] = p[0] + b[0] * p[2]; m[1] = p[1] + b[1] * p[3]; m[2] = p[0] + b[2] * p[2]; m[3] = p[1] + b[3] * p[3]; return 1;
@@ -921,8 +949,10 @@ static int64_t c3_macro_pressed(uint64_t bit);   // (patch-c3act1, below)
 static _Atomic int64_t g_wh_t0;   // (patch-c3wheel1, below) when the finger on the wheel went down, 0 = none
 int64_t dm_c3_btn_down(uint64_t bit);
 int64_t dm_c3_btn_down(uint64_t bit) { return bit && bit < 1u << 16 ? atomic_load(&g_press_t[__builtin_ctzll(bit)]) : 0; }   // (c3jcs7) a Switch button held now, whatever control sends it (the jump key's swipe sends the crouch, A)
+static _Atomic int g_bk_lit; static _Atomic int64_t g_bk_t;   // (below)
 int64_t dm_overlay_pressed(int ctl, uint64_t bit) {
     if (ctl < 0 || ctl >= OV_N) return 0;
+    if (atomic_load(&g_bk_lit) == ctl) return atomic_load(&g_bk_t);   // (c3frecce2) the bow's key while its finger is down
     if (OV_CTLS[ctl].kind == OV_BUTTON && OV_CTLS[ctl].btn == DM_C3_BTN_WHEEL) return atomic_load(&g_wh_t0);   // (patch-c3wheel1) lit while held
     if (OV_CTLS[ctl].kind == OV_BUTTON && (OV_CTLS[ctl].btn & DM_C3_MACROS)) return c3_macro_pressed(OV_CTLS[ctl].btn);   // (patch-c3act1)
     if (OV_CTLS[ctl].kind == OV_MENU) return atomic_load(&g_menu_t);
@@ -978,10 +1008,11 @@ JNIEXPORT jfloatArray JNICALL Java_org_nx2a_ExternalActivity_externalOverlay(JNI
 }
 static int g_ptr_ctl[32];   // pointer id → control index + 1 (0 = the touch screen)
 static float g_ptr_origin[32][2];
+int dm_c3_solo(void);
 int dm_c3_tab_on(void) {   // nx2arm-c3 (c3tab1): in play, with our flat HUD and no health bar (DM_C3_TAB=0 off): the tab at the top centre is the menu button
     static int on = -1;
     if (on < 0) { const char *p = getenv("DM_C3_HUD_HP"); on = !(p && atoi(p)); }   // (c3menu1: the tab and the HUD's style are the menu's, live)
-    return on && dm_c3_tabst() == 0 && dm_c3_hstyle() == 0 && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && !atomic_load(&g_menu);
+    return on && dm_c3_tabst() == 0 && dm_c3_hstyle() == 0 && dm_c3_ctx_mask() == ~0u && !atomic_load(&g_edit) && (!atomic_load(&g_menu) || dm_c3_solo());
 }
 int dm_c3_jcswipe_on(void);
 // (c3aree1) Crysis 3's phone pad: a touch counts where the key is drawn, plus a small margin. Before, every key was a circle of its table size, whatever its picture: the corners of the
@@ -1024,6 +1055,20 @@ int dm_c3_hit_area(int i, float W, float H, float o[3]) {   // gfx_vk_present.c,
     float b[4], q[4]; if (i < 0 || i >= OV_N) return 0;
     ov_box(&OV_CTLS[i], W, H, b); if (!c3_hit_shape(&OV_CTLS[i], b, H, q)) return 0;
     o[0] = q[0] + q[3]; o[1] = q[1] + q[3]; o[2] = q[2] + q[3]; return 1;
+}
+// (c3righe1) the user: the suit menu's three packages are pressed where they are: a finger on a row holds its key (X, Y or B) as long as it stays, a tap loads the package, two seconds store it.
+// The film is 1280 x 720, whole and in the middle of the game's picture (measured on a 20:9 picture: the rows from 920 to 1197, 403 to 577); a control in the way comes first. DM_C3_ROWS=0: off
+int dm_c3_suit_menu(void) __attribute__((weak));   // loader.c
+static int c3_row_at(float u, float v, float shape) {   // u, v: in the picture, 0..1; shape: the picture's own width over height. 0..2, -1 none
+    float k = fminf(1.f, shape * 9 / 16), fx = 640 + (u - 0.5f) * shape / k * 720, fy = 360 + (v - 0.5f) / k * 720;
+    return fx < 910 || fx >= 1204 || fy < 400 || fy >= 583 ? -1 : fy < 461 ? 0 : fy < 521 ? 1 : 2;
+}
+static uint64_t c3_suit_row(float x, float y, float W, float H) {
+    static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_ROWS"); en = !(e && !atoi(e)); } if (!en || !dm_is_c3() || !dm_c3_suit_menu || !dm_c3_suit_menu() || !dm_overlay_visible()) return 0;
+    float p[4] = {0, 0, 1, 1}; if (dm_picture_rect) dm_picture_rect(p); if (p[2] <= 0 || p[3] <= 0) { p[0] = p[1] = 0; p[2] = p[3] = 1; }
+    int a = dm_c3_aspect(), r = c3_row_at((x / W - p[0]) / p[2], (y / H - p[1]) / p[3], a == 1 ? 16.f / 9 : a == 2 ? 1.6f : 20.f / 9);
+    static int n; if (n++ < 100) LOG("[c3righe] a touch at %.3f %.3f of the picture: row %d", (x / W - p[0]) / p[2], (y / H - p[1]) / p[3], r + 1);
+    return r < 0 ? 0 : r == 0 ? DM_BTN_X : r == 1 ? DM_BTN_Y : DM_BTN_B;
 }
 static int ctl_at(float x, float y, float W, float H) {   // the control under (x, y) in pixels, -1 if none (in the layout editor: every control, shown or not)
     if (dm_overlay_visible() && dm_c3_ctx_mask() == ~0u && !dm_c3_car_pad() && !atomic_load(&g_edit) && !atomic_load(&g_menu)) {   // nx2arm-c3 (c3mapcloak1): a touch on the minimap is the cloak key (R)
@@ -1082,6 +1127,49 @@ static void menu_drag(const ov_ctl *m, float x, float y, float W, float H) {   /
 // when it is a gamepad or a joystick and not virtual (the tablet's own keys, touch screen and pen are neither), and once it has sent input: Xiaomi phones
 // keep a system device "uinput-xiaomi" attached for good that says it is a gamepad (issues #22, #210). The count controls vibration routing.
 // When the last used controller goes, the overlay can return and vibration returns to the phone ----
+static _Atomic int g_fps_ver, g_menu_tab, g_menu_hi, g_menu_scroll, g_solo;   // (defined below)
+void dm_overlay_redraw(void);
+static void c3_pads_changed(void) {   // (c3pad1) the touch rows go or come back: the open menu is drawn again, from the top, its tab and highlighted row on ones that are there
+    if (!dm_is_c3()) return;
+    if (atomic_load(&g_menu_tab) >= ovm_tabs()) atomic_store(&g_menu_tab, 0);
+    atomic_store(&g_solo, 0); atomic_store(&g_menu_scroll, 0); atomic_store(&g_menu_hi, -1); atomic_fetch_add(&g_fps_ver, 1); dm_overlay_redraw();
+}
+int dm_menu_pad(void) { return dm_is_c3() && atomic_load(&g_pads) > 0; }
+int dm_menu_pad_row(int item) {   // (c3pad1) overlay_layout.h: the row shown for one of the table's while a controller plays, -1 none: those that count only for the touch keys are not there, nor the HUD and the silent kill (the game's own)
+    if (!dm_menu_pad()) return item == OVM_PAD && dm_is_c3() ? -1 : item;   // (c3pad4) the face buttons row: with a controller only
+    switch (item) {
+    case OVM_EDIT: case OVM_OPACITY: case OVM_C3_RUN: case OVM_C3_SENS: case OVM_C3_SENSA: case OVM_HAPT:
+    case OVM_C3_ZL: case OVM_C3_BOW: case OVM_C3_ARR: case OVM_C3_AA: case OVM_C3_SLOW: case OVM_C3_SKP: case OVM_C3_KD: case OVM_C3_KA:
+    case OVM_C3_HSTYLE: case OVM_C3_HUDPOS: case OVM_C3_ACT: case OVM_C3_HINTS: return -1;   // (nothing is left of the CRYSIS and HUD tabs: ovm_tabs)
+    default: return item;
+    }
+}
+static void c3_pad_start(JNIEnv *E) {   // (c3pad1) is a controller attached as the game starts? Asked once, before the game's thread. Nothing has come from it yet (pad_watch counts only used ones), so what is no
+    // real controller is told by what it is: it must have sticks, and an id of its own (Xiaomi's "uinput-..." and other system devices say they are gamepads, issues #22, #210). DM_C3_PAD=0 / 1 (env.txt): never / always
+    const char *e = getenv("DM_C3_PAD"); if (!dm_is_c3()) return;
+    if (e && *e) { g_c3pad0 = atoi(e) > 0; LOG("[c3pad] DM_C3_PAD=%s", e); return; }
+    jclass c = (*E)->FindClass(E, "android/view/InputDevice"); if (jx(E) || !c) return;
+    jmethodID ids = (*E)->GetStaticMethodID(E, c, "getDeviceIds", "()[I"), get = (*E)->GetStaticMethodID(E, c, "getDevice", "(I)Landroid/view/InputDevice;"), src = (*E)->GetMethodID(E, c, "getSources", "()I"),
+        virt = (*E)->GetMethodID(E, c, "isVirtual", "()Z"), name = (*E)->GetMethodID(E, c, "getName", "()Ljava/lang/String;"), ven = (*E)->GetMethodID(E, c, "getVendorId", "()I"), prod = (*E)->GetMethodID(E, c, "getProductId", "()I");
+    if (jx(E) || !ids || !get || !src || !virt || !name || !ven || !prod) { LOG("[c3pad] [RED] InputDevice cannot be asked: started as without a controller"); return; }
+    jintArray arr = (*E)->CallStaticObjectMethod(E, c, ids); if (jx(E) || !arr) return;
+    jsize n = (*E)->GetArrayLength(E, arr); jint *v = (*E)->GetIntArrayElements(E, arr, NULL);
+    for (jsize i = 0; v && i < n; i++) {
+        jobject d = (*E)->CallStaticObjectMethod(E, c, get, v[i]); if (jx(E) || !d) continue;
+        jint s = (*E)->CallIntMethod(E, d, src), a = (*E)->CallIntMethod(E, d, ven), b = (*E)->CallIntMethod(E, d, prod); jboolean vi = (*E)->CallBooleanMethod(E, d, virt);
+        if (!jx(E) && !vi && (s & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK) {
+            jstring js = (*E)->CallObjectMethod(E, d, name); const char *nm = !jx(E) && js ? (*E)->GetStringUTFChars(E, js, NULL) : NULL;
+            int real = (a || b) && !(nm && !strncmp(nm, "uinput", 6)); if (real) g_c3pad0 = 1;
+            LOG("[c3pad] at the start: %s (sources 0x%x, %04x:%04x): %s", nm ? nm : "?", s, a, b, real ? "a controller" : "a system device, not counted");
+            if (nm) (*E)->ReleaseStringUTFChars(E, js, nm);
+            if (js) (*E)->DeleteLocalRef(E, js);
+        }
+        (*E)->DeleteLocalRef(E, d);
+    }
+    if (v) (*E)->ReleaseIntArrayElements(E, arr, v, JNI_ABORT);
+    (*E)->DeleteLocalRef(E, arr); (*E)->DeleteLocalRef(E, c);
+    LOG("[c3pad] this run: %s", g_c3pad0 ? "controller (the game's own HUD, hints and silent kill)" : "touch");
+}
 static void *pad_watch(void *a) {
     JavaVM *vm = a; JNIEnv *E; pthread_setname_np(pthread_self(), "padwatch");
     if ((*vm)->AttachCurrentThread(vm, &E, NULL) != JNI_OK) { LOG("[RED] [input] cannot attach to the Java VM: attached controllers are not watched"); return NULL; }
@@ -1124,7 +1212,8 @@ static void *pad_watch(void *a) {
             (*E)->DeleteLocalRef(E, arr);
         }
         for (int k = 0; k < np; k++) { int still = 0; for (int i = 0; i < n; i++) still |= ids[i] == prev[k]; if (!still) { LOG("[input] controller detached (device %d)", prev[k]); pad_gone(prev[k]); } }
-        if (atomic_exchange(&g_pads, nu) && !nu) {   // the last one went: the device's motor for rumble
+        int hadp = atomic_exchange(&g_pads, nu); if (!hadp != !nu) c3_pads_changed();
+        if (hadp && !nu) {   // the last one went: the device's motor for rumble
             atomic_store(&g_overlay, 1); dm_haptics_android_device(-1);
             LOG("[input] no controller in use: vibration returns to the phone");
         }
@@ -1213,6 +1302,28 @@ static _Atomic int g_tx_ver;   // the text entry's edit count: the panel is draw
 static _Atomic int g_ed_st;    // the layout editor's state for dm_menu_state (overlay_layout.h OVE_ST)
 static _Atomic int g_sp_on, g_sp_hi = -1, g_sp_ver;   // the save picker (below): open, its highlighted row, its edit count
 static _Atomic int g_sv_st;                           // Export save: its outcome (overlay_layout.h OVX_*); the export count no longer feeds dm_menu_state (bit 24 is the tab's third bit), the change toggle redraws the row
+// (c3riga1) the user: with the menu open the change could not be seen. As a row that changes what is on the screen is used, the rest of the menu goes and the row stays where it is, over the
+// picture with our keys and HUD as they are now; a touch anywhere else brings the menu back. DM_C3_SOLO=0: as before
+static _Atomic int g_solo;   // its item + 1
+int dm_c3_solo(void); int dm_c3_solo(void) { return atomic_load(&g_menu) && !atomic_load(&g_edit) && !atomic_load(&g_sp_on) && !atomic_load(&g_tx_on) ? atomic_load(&g_solo) : 0; }   // gfx_vk_present.c
+static void solo_enter(int item) {
+    if (atomic_load(&g_solo) == item + 1 || !dm_is_c3() || dm_ui_zh() || dm_external_active() || dm_overlay_visible() != 1 || envoff("DM_C3_SOLO") || ((item == OVM_C3_HSTYLE || item == OVM_C3_HUDPOS || item == OVM_C3_ACT) && dm_c3_ctx_mask() != ~0u)) return;   // (the HUD is not drawn over the game's menus)
+    atomic_store(&g_solo, item + 1); static int n; if (n++ < 60) LOG("[menu] only the row %d is left, to see what it does", item);
+}
+static void *solo_pulse_run(void *a) {
+    (void)a;
+    for (;;) {
+        while (now_ns() < atomic_load(&g_pulse_end) && atomic_load(&g_menu)) usleep(10000);
+        atomic_store(&g_pulse, 0); hold_sync(); dm_overlay_redraw();
+        if (now_ns() >= atomic_load(&g_pulse_end) || !atomic_load(&g_menu) || atomic_exchange(&g_pulse, 1)) return NULL;
+        hold_sync();   // (asked again as it ended)
+    }
+}
+static void solo_pulse(void) {   // the game's own weapon box shows or goes only in a new frame of the game: it goes on for a third of a second, no key pressed, and is held again
+    atomic_store(&g_pulse_end, now_ns() + 350000000ull); if (atomic_exchange(&g_pulse, 1)) return;
+    pthread_t t; if (pthread_create(&t, NULL, solo_pulse_run, NULL)) { atomic_store(&g_pulse, 0); return; }
+    pthread_detach(t); hold_sync(); static int n; if (n++ < 60) LOG("[menu] the game goes on for a moment, to show its HUD");
+}
 int dm_menu_sel(void);
 int dm_menu_sel(void) { return atomic_load(&g_menu_hi); }
 int dm_menu_state(void) {
@@ -1265,7 +1376,7 @@ static void menu_open(int hi) {
     { void dm_c3_ctx_freeze(int); dm_c3_ctx_freeze(1); }   // (patch-c3ctx3) the pad of the moment stays (and is the one the editor changes)
     if (atomic_load(&g_c3_wm)) c3_wm_set(0);   // (patch-c3wm3) MENU ARMA lets − go: the game closes its weapon menu when it goes on, so the menu does not leave it open
     // (06/12: the editor opened from the weapon menu, saved, and back in the game the weapon menu was still open, − still held, the pad still the weapon menu's)
-    atomic_store(&g_menu_hi, hi); atomic_store(&g_menu_scroll, 0); g_menu_ptr = -1;
+    atomic_store(&g_solo, 0); atomic_store(&g_menu_hi, hi); atomic_store(&g_menu_scroll, 0); g_menu_ptr = -1;
     if (atomic_load(&g_sv_st) != OVX_BUSY) atomic_store(&g_sv_st, OVX_IDLE);   // the last export's note goes (one still copying stays)
     dm_input_set(0, 0, 0, 0, 0); dm_touch_set(NULL, 0); atomic_store(&g_touch_btn, 0);   // nothing stays pressed in the game
     for (int i = 0; i < 16; i++) atomic_store(&g_press_t[i], 0);
@@ -1283,7 +1394,7 @@ static void menu_close(void) {
     if (atomic_load(&g_sp_on)) { sp_back(); return; }    // the save picker: back a step
     if (!atomic_exchange(&g_menu, 0)) return;
     { void dm_c3_ctx_freeze(int); dm_c3_ctx_freeze(0); }   // (patch-c3ctx3)
-    g_menu_ptr = -1; atomic_store(&g_menu_t, 0);
+    g_menu_ptr = -1; atomic_store(&g_menu_t, 0); atomic_store(&g_solo, 0);
     atomic_store(&g_menu_exit_armed, 0);   // an armed Exit game goes back to plain when the menu closes any other way (a touch outside, Back, +)
     hold_sync(); dm_haptics_suspend(4, 0); dm_overlay_redraw();
     LOG("[menu] closed: the game goes on (gamepad %s, opacity %d%%, sticks %s, rumble %s, face buttons by %s, frame rate %s %#x, super resolution %s (%d%% sharp), %s)", atomic_load(&g_set_overlay) ? "on" : "off", atomic_load(&g_set_opacity),
@@ -1297,7 +1408,7 @@ static void menu_sharp(int v) {   // the Sharpness slider: whole 25 percent step
 }
 static void menu_opacity(int v) {   // the slider: a new value is drawn at once and saved when the finger lifts (menu_touch) or with each controller step
     v = v < OV_OPACITY_MIN ? OV_OPACITY_MIN : v > OV_OPACITY_MAX ? OV_OPACITY_MAX : v;
-    if (atomic_exchange(&g_set_opacity, v) != v) { dm_haptics_android_tap(); dm_overlay_redraw(); }
+    if (atomic_exchange(&g_set_opacity, v) != v) { solo_enter(OVM_OPACITY); dm_haptics_android_tap(); dm_overlay_redraw(); }
 }
 static void menu_run(int v) {   // (c3corsa1) the Run distance slider: five steps (1, 1.5, 2, 2.5, 3), live (the change count draws the panel again, as for the other rows with no bit of their own)
     v = v < OV_C3_RUN_MIN ? OV_C3_RUN_MIN : v > OV_C3_RUN_MAX ? OV_C3_RUN_MAX : (v + 25) / 50 * 50;
@@ -1441,7 +1552,8 @@ static void menu_do(int item) {
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_HSTYLE) {
-        int v = (dm_c3_hudrow() + 1) % 4; atomic_store(&g_c3hudo, v == 3); if (v < 3) atomic_store(&g_c3hst, v == 2 ? 3 : v);
+        int was = atomic_load(&g_c3hudo), v = (dm_c3_hudrow() + 1) % 4; atomic_store(&g_c3hudo, v == 3); if (v < 3) atomic_store(&g_c3hst, v == 2 ? 3 : v);
+        solo_enter(OVM_C3_HSTYLE); if (was != (v == 3) && dm_c3_solo() && dm_c3_hudlive()) solo_pulse();   // (c3riga1)
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
     else if (item == OVM_C3_ACT || item == OVM_C3_TABST || item == OVM_C3_AMMO || item == OVM_C3_CTL || item == OVM_C3_CLOAKST) {   // nx2arm-c3 (c3menu1): the style rows, live
@@ -1452,12 +1564,15 @@ static void menu_do(int item) {
         else atomic_store(a, (atomic_load(a) + 1) % n);
         if (item == OVM_C3_CTL) atomic_store(&g_overlay, !dm_c3_ctl_on());   // the touch gamepad goes with a controller, back without
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
+        if (item == OVM_C3_ACT) solo_enter(item);   // (c3riga3) our keys: the game stays still
     }
     else if (item == OVM_C3_HUDSZ || item == OVM_C3_HUDPOS) {   // nx2arm-c3 (c3hud1): the minimap's size (no row) and place, one value on with each press, live
         _Atomic int *a = item == OVM_C3_HUDSZ ? &g_c3hsz : &g_c3hpos; int n = item == OVM_C3_HUDSZ ? 4 : 2;
         atomic_store(a, (atomic_load(a) + 1) % n);
         atomic_fetch_add(&g_fps_ver, 1); settings_save();
+        if (item == OVM_C3_HUDPOS) { solo_enter(item); if (dm_c3_solo()) solo_pulse(); }   // (c3riga2) the game draws the minimap, and the visor key goes with it
     }
+    else if (item == OVM_C3_ARR) { atomic_store(&g_c3arr, !atomic_load(&g_c3arr)); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // (c3scelta1) live
     else if (item == OVM_C3_HINTS || item == OVM_C3_SKP) {   // (c3hints1) from the next start; (c3silpop1) live
         _Atomic int *a = item == OVM_C3_HINTS ? &g_c3hints : &g_c3silpop; atomic_store(a, !atomic_load(a)); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
@@ -1529,6 +1644,8 @@ static void menu_touch(const struct dm_front_input *in, float W, float H) {   //
     int item = row >= 0 ? ov_menu_item(tab, row) : -1;
     if (act == AMOTION_EVENT_ACTION_DOWN || act == AMOTION_EVENT_ACTION_POINTER_DOWN) {
         if (g_menu_ptr >= 0) return;
+        if (dm_c3_solo() && item != atomic_load(&g_solo) - 1) {   // (c3riga1) anywhere but on the row left: the menu is back, and this touch does nothing else
+            atomic_store(&g_solo, 0); g_menu_ptr = id; g_menu_row = -9; g_menu_slide = -1; g_menu_gap = g_menu_scrolled = g_menu_can_scroll = 0; dm_haptics_android_tap(); dm_overlay_redraw(); return; }
         {   // an armed Exit game goes back to plain on a press anywhere but its own half of the bottom row (a tab, a slider, a scroll, another row)
             int on_exit = 0;
             if (item == OVM_RESUME) { float rr[4]; ov_menu_scroll_rowrect(p, tab, offset, row, rr); on_exit = x < rr[0] + rr[2] / 2; }
@@ -1537,7 +1654,7 @@ static void menu_touch(const struct dm_front_input *in, float W, float H) {   //
         g_menu_ptr = id; g_menu_row = row;
         g_menu_down_y = y; g_menu_down_scroll = atomic_load(&g_menu_scroll); g_menu_scrolled = 0;
         g_menu_down_x = x; g_menu_slide = menu_slider(item) ? 0 : -1; g_menu_gap = row == -1 && inpanel && y > vr[1] + vr[3] && y < vr[1] + vr[3] * (OVM_VIEW_ROWS - 1); if (g_menu_gap) g_menu_row = 1;
-        g_menu_can_scroll = (g_menu_gap || (row > 0 && row < OVM_ROWS - 1)) && ov_menu_scroll_limit(tab) > 0;
+        g_menu_can_scroll = (g_menu_gap || (row > 0 && row < OVM_ROWS - 1)) && ov_menu_scroll_limit(tab) > 0 && !dm_c3_solo();
         g_menu_choice = ov_menu_fg_choice(item) ? ov_menu_fg_choice_at(x, p, slot) : -1;
         if (item == OVM_TAB) menu_tab(ov_menu_tab_at(x, p));   // a tab opens as the finger touches it
         if (row >= 0) { atomic_store(&g_menu_hi, item >= 0 ? row : -1); dm_overlay_redraw(); }
@@ -1590,6 +1707,7 @@ static void menu_key(uint64_t bit) {   // a controller key pressed while the men
     if (atomic_load(&g_edit)) { ed_key(bit); return; }   // opacity on their rows, L and R change the tab anywhere, A does the row, B and + close
     if (atomic_load(&g_sp_on)) { sp_key(bit); return; }
     int hi = atomic_load(&g_menu_hi), tab = atomic_load(&g_menu_tab), item = hi >= 0 ? ov_menu_item(tab, hi) : -1;
+    if (dm_c3_solo() && !(item == atomic_load(&g_solo) - 1 && (bit == DM_BTN_LEFT || bit == DM_BTN_RIGHT || bit == DM_BTN_A))) { atomic_store(&g_solo, 0); dm_overlay_redraw(); return; }   // (c3riga1)
     if (bit == DM_BTN_UP || bit == DM_BTN_DOWN) {
         for (int k = 0; k < OVM_ROWS; k++) { hi = hi < 0 ? (bit == DM_BTN_UP ? OVM_ROWS - 1 : 1) : (hi + (bit == DM_BTN_UP ? OVM_ROWS - 1 : 1)) % OVM_ROWS; if (ov_menu_item(tab, hi) >= 0) break; }
         atomic_store(&g_menu_hi, hi); atomic_store(&g_menu_scroll, (int)lroundf(ov_menu_scroll_reveal(tab, ov_menu_scroll_rows(atomic_load(&g_menu_scroll)), hi) * OVM_SCROLL_UNITS)); dm_overlay_redraw();
@@ -2301,18 +2419,40 @@ static int c3_opt(int *v, const char *name) { if (*v < 0) { const char *e = gete
 // patch-c3hint6 (NxBridge): when the game asks to HOLD a button (raccogli un'arma, salta il filmato) a tap holds it for DM_C3_HOLD_MS (default 1500):
 // the button goes through player 1's controller path, which hle_hid.c ORs with the touch buttons, and a timer thread lets it go (not with a controller in use)
 // (patch-c3act1) the buttons the patch itself holds on player 1's controller path (auto-hold, the action buttons), set and cleared bit by bit
-static _Atomic uint64_t g_c3_pad;
-static void c3_pad_or(uint64_t b) { uint64_t v = atomic_fetch_or(&g_c3_pad, b) | b; dm_pad_set_player(0, v, 0, 0, 0, 0); }
-static void c3_pad_clear(uint64_t b) { uint64_t v = atomic_fetch_and(&g_c3_pad, ~b) & ~b; dm_pad_set_player(0, v, 0, 0, 0, 0); }
+// (c3mano2) Several timers may hold one key at a time (the hand's press, a tap kept long enough, "hold Y"): each had its own end and let the key go for all of them. A key held for a time now has the
+// latest of the ends, and only that one lets it go. The lock keeps the last word on the pad the last change's too
+static _Atomic uint64_t g_c3_pad; static pthread_mutex_t g_c3_pad_mu = PTHREAD_MUTEX_INITIALIZER; static int64_t g_c3_pad_end[32], g_c3_pad_from[32];
+static void c3_pad_put(uint64_t set, uint64_t clr, int64_t end) {   // (with the lock) end: the held keys' time to go; 0: until c3_pad_clear, whatever timer ends meanwhile
+    int64_t now = mono_ns(); if (!end) end = INT64_MAX; uint64_t was = atomic_load(&g_c3_pad), v = (was | set) & ~clr;
+    for (int i = 0; i < 32; i++) { uint64_t b = 1ull << i; if (clr & b) g_c3_pad_end[i] = 0; else if (set & b) { if (!(was & b)) { g_c3_pad_from[i] = now; g_c3_pad_end[i] = 0; } if (end > g_c3_pad_end[i]) g_c3_pad_end[i] = end; } }
+    atomic_store(&g_c3_pad, v); dm_pad_set_player(0, v, 0, 0, 0, 0);
+}
+static void c3_pad_or(uint64_t b) { pthread_mutex_lock(&g_c3_pad_mu); c3_pad_put(b, 0, 0); pthread_mutex_unlock(&g_c3_pad_mu); }
+static void c3_pad_clear(uint64_t b) { pthread_mutex_lock(&g_c3_pad_mu); c3_pad_put(0, b, 0); pthread_mutex_unlock(&g_c3_pad_mu); }   // at once, whatever holds it
+static void c3_pad_hold(uint64_t b, unsigned ms) { pthread_mutex_lock(&g_c3_pad_mu); c3_pad_put(b, 0, mono_ns() + (int64_t)ms * 1000000); pthread_mutex_unlock(&g_c3_pad_mu); }
+static void c3_pad_due(uint64_t b) {   // a hold's time is over: the keys nothing holds longer are let go
+    pthread_mutex_lock(&g_c3_pad_mu); int64_t now = mono_ns(); uint64_t clr = 0;
+    for (int i = 0; i < 32; i++) if ((b >> i & 1) && g_c3_pad_end[i] && now + 2000000 >= g_c3_pad_end[i]) clr |= 1ull << i;
+    if (clr) c3_pad_put(0, clr, 0); pthread_mutex_unlock(&g_c3_pad_mu);
+}
+static int c3_pad_old(uint64_t b, int ms) {   // one of these keys has been held for longer than that
+    pthread_mutex_lock(&g_c3_pad_mu); int64_t now = mono_ns(); int r = 0; uint64_t v = atomic_load(&g_c3_pad);
+    for (int i = 0; i < 32; i++) if ((b & v) >> i & 1 && now - g_c3_pad_from[i] > (int64_t)ms * 1000000) r = 1;
+    pthread_mutex_unlock(&g_c3_pad_mu); return r;
+}
 static _Atomic uint32_t g_ah_gen;
 static int c3_hold_ms(void) { static int ms = -1; if (ms < 0) { const char *e = getenv("DM_C3_HOLD_MS"); ms = e && atoi(e) > 0 ? atoi(e) : 1500; } return ms; }
-static _Atomic uint64_t g_ah_bits;
-static void *c3_ah_thread(void *a) { usleep((useconds_t)c3_hold_ms() * 1000); if (atomic_load(&g_ah_gen) == (uint32_t)(uintptr_t)a) c3_pad_clear(atomic_exchange(&g_ah_bits, 0)); return NULL; }
+typedef struct { uint32_t gen, bits; int again; } c3_ah;
+static void *c3_ah_thread(void *a) { c3_ah h = *(c3_ah *)a; free(a);
+    if (h.again) { usleep(80000); if (atomic_load(&g_ah_gen) != h.gen) return NULL; c3_pad_hold(h.bits, (unsigned)c3_hold_ms()); }
+    usleep((useconds_t)c3_hold_ms() * 1000); c3_pad_due(h.bits); return NULL; }
 static void c3_autohold(uint32_t bits) {
-    if (atomic_load(&g_c3_pad) & bits) { c3_pad_clear(bits); usleep(80000); }   // (c3occhio3) already held (a second tap inside the hold): let go and press again, else the game sees one long press and never toggles
-    uint32_t gen = atomic_fetch_add(&g_ah_gen, 1) + 1; atomic_fetch_or(&g_ah_bits, bits); c3_pad_or(bits);
+    int again = c3_pad_old(bits, 60);   // (c3occhio3) already held (a second tap inside the hold): let go and press again, else the game sees one long press and never toggles. (c3mano2) not by this same touch
+    if (again) c3_pad_clear(bits); else c3_pad_hold(bits, (unsigned)c3_hold_ms());   // (c3tocco1) the 80 ms in between pass on the timer's thread: here they held up every touch
+    uint32_t gen = atomic_fetch_add(&g_ah_gen, 1) + 1;
     LOG("[c3hint] buttons %#x held for %d ms", bits, c3_hold_ms());
-    pthread_t t; if (pthread_create(&t, NULL, c3_ah_thread, (void *)(uintptr_t)gen)) c3_pad_clear(bits); else pthread_detach(t);
+    c3_ah *h = malloc(sizeof *h); if (h) *h = (c3_ah){gen, bits, again};
+    pthread_t t; if (!h || pthread_create(&t, NULL, c3_ah_thread, h)) { free(h); c3_pad_clear(bits); } else pthread_detach(t);
 }
 // (patch-c3act1) the action buttons: GRANATA = X twice (the game's double tap), NANOVISIONE = Up held (auto-hold), MENU ARMA = Minus kept held, let go by
 // touching it (or −) again, or when the weapon menu closes
@@ -2321,9 +2461,54 @@ static void *c3_gren_thread(void *a) {
     (void)a; for (int k = 0; k < 2; k++) { c3_pad_or(DM_BTN_X); usleep(70000); c3_pad_clear(DM_BTN_X); usleep(70000); }
     return NULL;
 }
-static void *c3_pulse_thread(void *a) { uintptr_t v = (uintptr_t)a; c3_pad_or(v & 0xffffffffu); usleep((useconds_t)(v >> 32) * 1000); c3_pad_clear(v & 0xffffffffu); return NULL; }
+static void *c3_pulse_thread(void *a) { uintptr_t v = (uintptr_t)a; usleep((useconds_t)(v >> 32) * 1000); c3_pad_due(v & 0xffffffffu); return NULL; }
 void dm_c3_press(uint32_t bits, unsigned ms);
-static void c3_pulse(uint32_t bits, unsigned ms) { c3_det_keys(bits); pthread_t t; if (!pthread_create(&t, NULL, c3_pulse_thread, (void *)((uintptr_t)ms << 32 | bits))) pthread_detach(t); }   // (patch-c3act2)
+static void c3_pulse(uint32_t bits, unsigned ms) { void dm_c3_hint_done(uint32_t); dm_c3_hint_done(bits); c3_det_keys(bits); c3_pad_hold(bits, ms); pthread_t t; if (pthread_create(&t, NULL, c3_pulse_thread, (void *)((uintptr_t)ms << 32 | bits))) c3_pad_clear(bits); else pthread_detach(t); }   // (patch-c3act2)
+// (c3tocco1) the visor opens and closes as Up is let go (the game: main+0x178b52c), and our press lasted 200 ms however short the touch: the visor came a fifth of a second late. Now the press lasts until the
+// game has read it at two moments (it reads the pad once a frame), 35 ms at least and 200 at most: about 50 ms. DM_C3_UP_MS=200: as before
+// (c3sepa1) The visor and the nanovision are one key for the game: Up let go soon is the visor, held 0.3 s the nanovision. Two touches close together mixed them: the nanovision's second touch cut the first
+// one's hold short (the visor opened), and a visor's touch during that hold (1.5 s) was lost. Now they are two keys: every touch waits its turn, each press is whole, and between two Up is let go long
+// enough for the game to see it. The nanovision touched again while it is being switched is one touch
+enum { UP_VISOR = 1, UP_NIGHT };
+static pthread_mutex_t g_up_mu = PTHREAD_MUTEX_INITIALIZER; static int g_up_q[3], g_up_n;   // [0] is being played
+static void c3_up_moments(int want, int64_t least, int64_t most) {   // until the game has read the pad at that many moments (several reads together are one)
+    int64_t t0 = mono_ns(), last = 0, now; uint64_t s = dm_input_samples(), v; int seen = 0;
+    while ((now = mono_ns()) - t0 < most && !(seen >= want && now - t0 >= least)) { if ((v = dm_input_samples()) != s) { s = v; if (!last || now - last > 12000000) { seen++; last = now; } } usleep(1000); }
+}
+static void *c3_up_thread(void *a) {
+    int64_t vis = (int64_t)(intptr_t)a * 1000000;
+    for (;;) {
+        pthread_mutex_lock(&g_up_mu); int k = g_up_n ? g_up_q[0] : 0; pthread_mutex_unlock(&g_up_mu); if (!k) return NULL;
+        c3_pad_or(DM_BTN_UP);
+        if (k == UP_NIGHT) c3_up_moments(2, 500000000, 800000000); else if (vis) usleep((useconds_t)(vis / 1000)); else c3_up_moments(2, 35000000, 200000000);
+        c3_pad_clear(DM_BTN_UP); c3_up_moments(2, 60000000, 200000000);
+        pthread_mutex_lock(&g_up_mu); g_up_n--; memmove(g_up_q, g_up_q + 1, sizeof g_up_q - sizeof *g_up_q); int more = g_up_n; pthread_mutex_unlock(&g_up_mu); if (!more) return NULL;
+    }
+}
+static void c3_up_ask(int k) {
+    static int ms = -1; if (ms < 0) { const char *e = getenv("DM_C3_UP_MS"); ms = e && atoi(e) > 0 ? atoi(e) : 0; }
+    void dm_c3_hint_done(uint32_t); dm_c3_hint_done(DM_BTN_UP); int start = 0; pthread_mutex_lock(&g_up_mu);
+    if (g_up_n < 3 && !(k == UP_NIGHT && g_up_n && g_up_q[g_up_n - 1] == UP_NIGHT)) { g_up_q[g_up_n++] = k; start = g_up_n == 1; } pthread_mutex_unlock(&g_up_mu);
+    if (start) { pthread_t t; if (pthread_create(&t, NULL, c3_up_thread, (void *)(intptr_t)ms)) { pthread_mutex_lock(&g_up_mu); g_up_n = 0; pthread_mutex_unlock(&g_up_mu); } else pthread_detach(t); }
+}
+static void c3_visor_tap(void) { c3_up_ask(UP_VISOR); }
+// (c3pc1) the PC commands of loader.c, for the touch keys only
+int dm_c3_pc_night(void) __attribute__((weak));
+static void c3_night_tap(void) {   // twice within 0.35 s is one touch: it went on and off
+    static int64_t last; int64_t now = mono_ns(); if (now - last < 350000000) return; last = now;
+    void dm_c3_hint_done(uint32_t); if (dm_c3_pc_night && dm_c3_ctx_mask() == ~0u && dm_c3_pc_night()) dm_c3_hint_done(DM_BTN_UP); else c3_up_ask(UP_NIGHT);
+}
+int dm_c3_pc_key(int which) __attribute__((weak)); void dm_c3_pc_off(void) __attribute__((weak));
+static int c3_pc_ask(uint32_t b) {   // (c3pc4) one of the cross's Down, Right, Left, in play: 1 its command is on the way
+    int k = b == DM_BTN_DOWN ? 1 : b == DM_BTN_RIGHT ? 2 : b == DM_BTN_LEFT ? 3 : 0, dm_c3_car_pad(void);
+    if (!k || !dm_c3_pc_key || !dm_is_c3() || atomic_load(&g_pads) || dm_c3_ctx_mask() != ~0u || dm_c3_car_pad() || !dm_c3_pc_key(k)) return 0;
+    void dm_c3_hint_done(uint32_t); dm_c3_hint_done(b); return 1;
+}
+static uint64_t c3_pc_arrows(uint64_t btn) {   // the pad's own ones: at the touch; the game does not get them as a controller's while the finger is down
+    static uint64_t was, out; uint64_t a = btn & (DM_BTN_LEFT | DM_BTN_RIGHT | DM_BTN_DOWN), dn = a & ~was; was = a; out &= a;
+    if (dn && !(dn & (dn - 1)) && dn == a && c3_pc_ask((uint32_t)dn)) { uint32_t dm_c3_hint_pressed(uint32_t); (void)dm_c3_hint_pressed((uint32_t)dn); out |= dn; dm_haptics_android_tap(); }
+    return btn & ~out;
+}
 void dm_c3_press(uint32_t bits, unsigned ms) { c3_pulse(bits, ms); }   // (patch-c3aa1) loader.c: the automatic armour presses L
 // (patch-c3icon5) the game's "use" (grab an object or a person) wants Y held 0.3 s (Libs/Config/defaultProfile.xml: nxpad nx_y onHold, holdTriggerDelay 0.3):
 // a quick tap on the USA / AFFERRA pop-up was too short. The pop-up now keeps its button held DM_C3_POP_HOLD_MS (default 450) however short the touch
@@ -2341,26 +2526,36 @@ static void *c3_wm_late_off(void *a) {   // let go once − has been held long e
     if (atomic_load(&g_c3_wm) && atomic_load(&g_c3_wm_ton) <= at - g_c3_wm_min_ns + 1000000LL) { void c3_wm_set_now(int); c3_wm_set_now(0); }   // (taken again meanwhile: its own wait)
     return NULL;
 }
-void c3_wm_set_now(int on);
+void c3_wm_set_now(int on); int dm_c3_pc_wm(int open) __attribute__((weak)); static _Atomic int g_wm_cmd;   // (c3menuarmi1) 1: opened by the PC's command, - is not held
 static void c3_wm_set(int on) {
     // (c3wmtap1) the user: touching the wheel again with the weapon menu open opened the suit's menu. A short press of − is the suit's menu in the game, and two
     // quick touches made one: − taken and let go within a moment. Now − is held at least 0.7 s (a let go sooner waits for it), and taken again only 0.5 s after it
     // was let go. DM_C3_WM_MIN_MS / DM_C3_WM_GAP_MS change the two times.
     static int mn = -1, gp = -1; if (mn < 0) { const char *e = getenv("DM_C3_WM_MIN_MS"); mn = e && atoi(e) >= 0 ? atoi(e) : 700; e = getenv("DM_C3_WM_GAP_MS"); gp = e && atoi(e) >= 0 ? atoi(e) : 500; g_c3_wm_min_ns = (int64_t)mn * 1000000; }
     int64_t now = mono_ns();
-    if (on && !atomic_load(&g_c3_wm) && now - atomic_load(&g_c3_wm_toff) < (int64_t)gp * 1000000) { LOG("[c3act] MENU ARMA: touched again too soon after − was let go, left alone"); return; }
-    if (!on && atomic_load(&g_c3_wm) && now - atomic_load(&g_c3_wm_ton) < (int64_t)mn * 1000000) {
+    if (on && !atomic_load(&g_c3_wm) && now - atomic_load(&g_c3_wm_toff) < (int64_t)(dm_c3_pc_wm && gp > 300 && !atomic_load(&g_pads) ? 300 : gp) * 1000000) { LOG("[c3act] MENU ARMA: touched again too soon after − was let go, left alone"); return; }
+    if (!on && atomic_load(&g_c3_wm) && !atomic_load(&g_wm_cmd) && now - atomic_load(&g_c3_wm_ton) < (int64_t)mn * 1000000) {
         pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late_off, (void *)(intptr_t)(atomic_load(&g_c3_wm_ton) + (int64_t)mn * 1000000))) pthread_detach(t);
         LOG("[c3act] MENU ARMA: let go in a moment (− held %d ms at least: a short − is the suit's menu)", mn); return; }
     c3_wm_set_now(on);
+}
+static void *c3_wm_check(void *a) {   // (c3menuarmi1) the command did nothing (0.5 s and no menu): - held, as before
+    int64_t t = (int64_t)(intptr_t)a; int dm_c3_ctx_set(void); usleep(500000);
+    if (atomic_load(&g_c3_wm) && atomic_load(&g_c3_wm_ton) == t && dm_c3_ctx_set() != 2 && !atomic_load(&g_menu) && atomic_exchange(&g_wm_cmd, 0)) { atomic_store(&g_c3_wm_ton, mono_ns()); c3_pad_or(DM_BTN_MINUS); LOG("[c3act] MENU ARMA: no menu from the command, − held"); }
+    return NULL;
 }
 void c3_wm_set_now(int on) {
     if (atomic_exchange(&g_c3_wm, on) == on) return;
     atomic_store(on ? &g_c3_wm_ton : &g_c3_wm_toff, mono_ns());
     atomic_store(&g_c3_wm_seen, 0);   // (patch-c3act3) closed by touching MENU ARMA again left it set: the next touch let − go at once
-    if (on) c3_pad_or(DM_BTN_MINUS); else c3_pad_clear(DM_BTN_MINUS);
+    int cmd = 0, dm_c3_ctx_set(void);
+    if (on) {
+        cmd = dm_c3_pc_wm && !atomic_load(&g_pads) && dm_c3_pc_wm(1); atomic_store(&g_wm_cmd, cmd);
+        if (cmd) { pthread_t t; if (!pthread_create(&t, NULL, c3_wm_check, (void *)(intptr_t)atomic_load(&g_c3_wm_ton))) pthread_detach(t); } else c3_pad_or(DM_BTN_MINUS);
+    } else if ((cmd = atomic_exchange(&g_wm_cmd, 0))) { if (!dm_c3_pc_wm(0) && dm_c3_ctx_set() == 2) c3_pulse(DM_BTN_MINUS, 70); }   // (the menu open and the player standing still: - let go closes it too)
+    else c3_pad_clear(DM_BTN_MINUS);
     void dm_c3_wm_minus(int held); dm_c3_wm_minus(on);   // (patch-c3slow1, loader.c) the game's time back to normal as soon as − is let go
-    LOG("[c3act] MENU ARMA %s", on ? "on: − held" : "off: − let go");
+    LOG("[c3act] MENU ARMA %s", cmd ? on ? "on: its own command" : "off: its own command" : on ? "on: − held" : "off: − let go");
 }
 static void *c3_wm_late(void *a) { (void)a; usleep(400000); atomic_store(&g_c3_mac_t[2], mono_ns()); c3_wm_set(1); return NULL; }
 static _Atomic int g_bow_unlatch;   // (patch-c3bow2)
@@ -2387,7 +2582,7 @@ void dm_c3_aim_drop(void) {   // (c3aim1) loader.c: the weapon in hand changed: 
 // (c3tapmin1) the game reads the pad once a frame (33 ms, 50 at times): a very short touch on a key fell between two readings and was lost (log 155752: X, the crouch, Down at 30 ms).
 // Let go sooner than DM_C3_TAP_MIN_MS (default 90, 0: off), the key stays pressed for the game until then. Not the fire (a second shot) nor the aim (its own rules)
 #define C3_TAPMIN (DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y | DM_BTN_RS | DM_BTN_L | DM_BTN_R | DM_BTN_LEFT | DM_BTN_RIGHT | DM_BTN_DOWN)
-static void *c3_tapmin_thread(void *a) { uintptr_t v = (uintptr_t)a; usleep((useconds_t)(v >> 32) * 1000); c3_pad_clear(v & 0xffffffffu); return NULL; }
+static void *c3_tapmin_thread(void *a) { uintptr_t v = (uintptr_t)a; usleep((useconds_t)(v >> 32) * 1000); c3_pad_due(v & 0xffffffffu); return NULL; }
 static void c3_tapmin(uint64_t down, uint64_t up, int64_t now) {
     static int ms = -1; static int64_t t0[16]; if (ms < 0) { const char *e = getenv("DM_C3_TAP_MIN_MS"); ms = e ? atoi(e) : 90; }
     if (ms <= 0 || !dm_is_c3() || atomic_load(&g_pads)) return;
@@ -2397,17 +2592,19 @@ static void c3_tapmin(uint64_t down, uint64_t up, int64_t now) {
         int d = (int)((now - t0[i]) / 1000000); t0[i] = 0;
         static int n; if (i == 0 && n < 300) { n++; LOG("[c3tapmin] crouch held %d ms%s", d, d < ms ? ": kept to the end" : ""); }
         if (d >= ms || (atomic_load(&g_c3_pad) & bit)) continue;   // long enough, or already kept pressed by something else
-        c3_pad_or(bit); pthread_t t; if (pthread_create(&t, NULL, c3_tapmin_thread, (void *)((uintptr_t)(ms - d) << 32 | (uintptr_t)bit))) c3_pad_clear(bit); else pthread_detach(t); }
+        c3_pad_hold(bit, (unsigned)(ms - d)); pthread_t t; if (pthread_create(&t, NULL, c3_tapmin_thread, (void *)((uintptr_t)(ms - d) << 32 | (uintptr_t)bit))) c3_pad_clear(bit); else pthread_detach(t); }
 }
 static void c3_macro_down(uint64_t down) {
     int64_t now = mono_ns();
-    if (down & DM_C3_BTN_GRENADE) { atomic_store(&g_c3_mac_t[0], now); pthread_t t; if (!pthread_create(&t, NULL, c3_gren_thread, NULL)) pthread_detach(t); LOG("[c3act] GRANATA: X twice"); }
-    if (down & DM_C3_BTN_NIGHTVIS) { atomic_store(&g_c3_mac_t[1], now); c3_autohold(DM_BTN_UP); }
+    if (down & DM_C3_BTN_GRENADE) { atomic_store(&g_c3_mac_t[0], now);
+        if (dm_c3_pc_key && !atomic_load(&g_pads) && dm_c3_ctx_mask() == ~0u && dm_c3_pc_key(4)) LOG("[c3act] GRANATA: its own command");   // (c3bomba2) at the touch
+        else { pthread_t t; if (!pthread_create(&t, NULL, c3_gren_thread, NULL)) pthread_detach(t); LOG("[c3act] GRANATA: X twice"); } }
+    if (down & DM_C3_BTN_NIGHTVIS) { atomic_store(&g_c3_mac_t[1], now); c3_night_tap(); }
     if (down & DM_C3_BTN_WEAPONMENU) {
         // (patch-c3visor1) with the visor on the game does not open the weapon menu, and − let go opened the suit's (log 090549, 1074 s and 1082 s): Up first
         // (the visor off), − held 0.4 s later
         int dm_c3_visor_on(void) __attribute__((weak));
-        if (!atomic_load(&g_c3_wm) && dm_c3_visor_on && dm_c3_visor_on()) { c3_pulse(DM_BTN_UP, 200); pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late, NULL)) pthread_detach(t); LOG("[c3act] MENU ARMA with the visor on: Up first, − in 0.4 s"); }
+        if (!atomic_load(&g_c3_wm) && dm_c3_visor_on && dm_c3_visor_on()) { c3_visor_tap(); pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late, NULL)) pthread_detach(t); LOG("[c3act] MENU ARMA with the visor on: Up first, − in 0.4 s"); }
         else if (!atomic_load(&g_c3_wm) && g_zl_latched) {   // (c3wmzl2) the aim switch on: − with ZL held opened the suit's menu. The aim off first, − held 0.4 s later
             g_zl_latched = 0; atomic_store(&g_c3_mac_t[2], now); pthread_t t; if (!pthread_create(&t, NULL, c3_wm_late, NULL)) pthread_detach(t); LOG("[c3act] MENU ARMA while aiming: the aim off first"); }
         else { atomic_store(&g_c3_mac_t[2], now); c3_wm_set(!atomic_load(&g_c3_wm)); } }
@@ -2494,21 +2691,78 @@ static int c3_wheel_pick(float dx, float dy, float dead, int cur, int n) {   // 
     if (cur >= 0 && cur < n && fabsf(remainderf(a - ov_c3_wheel_angle(cur, n), 6.2831853f)) < sl / 2 + 0.14f) return cur;   // half a slice and 8 degrees: it stays
     int s = (int)lroundf((a + 1.5707963f) / sl); return (s % n + n) % n;
 }
+int dm_c3_arrow_on(void) __attribute__((weak)), dm_c3_bow_now(void) __attribute__((weak));   // loader.c
 static void c3_wheel_do(int ctl) {   // (patch-c3wsel1) control ctl's action, as a touch of it: a tap (held if the game asked for a hold), the action buttons' own
     if (ctl < 0 || ctl >= OV_N || !ov_c3_wheel_can(&OV_CTLS[ctl])) return;
     g_wh.last = ctl; atomic_store(&g_wh_last, ctl);
+    if (OV_CTLS[ctl].btn == DM_BTN_DOWN && dm_c3_arrow_on && dm_c3_arrow_on() && dm_c3_bow_now && dm_c3_bow_now() == 1) {   // (c3frecce5) the user: with the bow in hand its key put it away: a hold let go too early changed the weapon.
+        uint32_t dm_c3_hint_mask(void); if (!(dm_c3_hint_mask() & DM_BTN_DOWN)) return; }   // The bow's key only takes it out now (the weapon key changes it), unless the game itself asks for the key
     static int n; if (n++ < 200) LOG("[c3wheel] %s", OV_CTLS[ctl].name);
     if (atomic_load(&g_pads)) return;
     uint32_t dm_c3_hint_pressed(uint32_t); uint32_t b = (uint32_t)OV_CTLS[ctl].btn;
     if (b & (DM_C3_BTN_GRENADE | DM_C3_BTN_NIGHTVIS | DM_C3_BTN_WEAPONMENU)) {   // GRANATA (X twice), NANOVISIONE (Up held), MENU ARMI (Minus kept held)
-        if (b & DM_C3_BTN_NIGHTVIS) (void)dm_c3_hint_pressed(DM_BTN_UP);
-        c3_macro_down(b); return;
+        (void)dm_c3_hint_pressed(b); c3_macro_down(b); return;
     }
-    if (b == DM_BTN_UP) { (void)dm_c3_hint_pressed(DM_BTN_UP); c3_pulse(DM_BTN_UP, 200); return; }   // the visor: Up tapped (patch-c3act2)
+    if (b == DM_BTN_UP) { (void)dm_c3_hint_pressed(DM_BTN_UP); c3_visor_tap(); return; }   // the visor: Up tapped (patch-c3act2)
     // (patch-c3ing2) 250 ms for Left and Right: the game takes those only once held 0.15 s (defaultProfile.xml pressTriggerDelay); the others 200 ms
+    if (c3_pc_ask(b)) { (void)dm_c3_hint_pressed(b); return; }   // (c3pc4)
+    if ((b & DM_BTN_X) && dm_c3_pc_off) dm_c3_pc_off();   // (c3pc4)
     uint32_t ah = dm_c3_hint_pressed(b); if (ah) c3_autohold(ah); else c3_pulse(b, b & (DM_BTN_LEFT | DM_BTN_RIGHT) ? 250 : 200);
 }
-static void c3_wheel_reset(void) { g_wh.id = -1; g_wh.moved = 0; g_wh.sel = -1; atomic_store(&g_wh_moved, 0); atomic_store(&g_wh_sel, -1); atomic_store(&g_wh_t0, 0); }
+// (c3frecce) the user's idea: the bow's place in the cross, held 0.3 s: the four places become the four kinds of arrow (loader.c c3_arw_tick); the finger moves on to one and lifts. Lifted without
+// moving: the bow, as a quick swipe does. The stay is seen by whoever comes first, a touch or the drawing (a still finger sends nothing)
+static _Atomic int64_t g_arr_t; static _Atomic int g_arr_on, g_arr_sel = -1, g_arr_x, g_arr_y, g_arr_ox, g_arr_oy;
+void dm_c3_arrow_ask(void) __attribute__((weak)); void dm_c3_arrow_set(int k) __attribute__((weak)); int dm_c3_arrow_mask(void) __attribute__((weak)), dm_c3_arrow_on(void) __attribute__((weak)), dm_c3_bow_now(void) __attribute__((weak));
+static _Atomic int g_arr_W = 2400, g_arr_H = 1080; static void c3_arrows_place(float W, float H);   // the window, from the last touch
+static int c3_arrows_open(void) {
+    if (atomic_load(&g_arr_on)) return 1; int64_t t = atomic_load(&g_arr_t); if (!t || mono_ns() - t < 300000000 || !dm_c3_arrow_on || !dm_c3_arrow_on() || atomic_load(&g_pads)) return 0;
+    int z = 0; if (atomic_compare_exchange_strong(&g_arr_on, &z, 1)) { c3_arrows_place((float)atomic_load(&g_arr_W), (float)atomic_load(&g_arr_H)); atomic_store(&g_arr_sel, -1); dm_c3_arrow_ask(); c3_wheel_buzz(); }
+    return 1;
+}
+int dm_c3_arrows(int *sel, float *x, float *y); int dm_c3_arrows(int *sel, float *x, float *y) { int o = c3_arrows_open(); *sel = atomic_load(&g_arr_sel); *x = (float)atomic_load(&g_arr_ox); *y = (float)atomic_load(&g_arr_oy); return o; }   // gfx_vk_present.c: they are drawn round x, y
+// (c3frecce2) the user: hard to slide to one. They were drawn round the cross while the way was measured from the finger, off to its side. (c3frecce4) Round the finger they were under it: round the
+// cross (or the bow's own key) again, moved in from the screen's edge, and the finger's place is measured from there too: it goes to the picture it sees. Nothing is chosen until it has really moved
+static int we_wheel_ctl(void); static _Atomic int g_arr_ctl = -1;   // the control they are round
+static void c3_arrows_place(float W, float H) {
+    float m = OV_C3_ARR_ROOM * H, x = (float)atomic_load(&g_arr_x), y = (float)atomic_load(&g_arr_y); int c = atomic_load(&g_arr_ctl); if (c >= 0) { float b[4]; ov_box(&OV_CTLS[c], W, H, b); x = b[0]; y = b[1]; } atomic_store(&g_arr_ox, (int)lroundf(fminf(fmaxf(x, m), W - m))); atomic_store(&g_arr_oy, (int)lroundf(fminf(fmaxf(y, m), H - m)));
+}
+// (c3scelta1) the user: once open the way was too long: it was measured from the arrows' middle, which the finger is off from. A small movement (0.022 of the height, about 1.5 mm) from where the finger was as they
+// opened is enough now, in the arrow's direction; the start follows a finger that goes on, so another one is as near; a finger that is on a picture takes that one. Back at the start: none
+static int c3_arrows_move(float x, float y, float H) {   // the finger at x, y: the kind it points at, -1 none
+    static int64_t of; static int moved; static float sx, sy; int64_t t = atomic_load(&g_arr_t); if (t != of) { of = t; moved = 0; sx = (float)atomic_load(&g_arr_x); sy = (float)atomic_load(&g_arr_y); }
+    float dx = x - sx, dy = y - sy, d = hypotf(dx, dy); if (d >= 0.022f * H) moved = 1;
+    int s = -1, cur = atomic_load(&g_arr_sel);
+    if (moved) {
+        for (int i = 0; i < 4 && s < 0; i++) { float a = ov_c3_wheel_angle(i, 4); if (hypotf(x - (float)atomic_load(&g_arr_ox) - cosf(a) * OV_C3_ARR_R * H, y - (float)atomic_load(&g_arr_oy) - sinf(a) * OV_C3_ARR_R * H) < 0.5f * OV_C3_ARR_D * H) s = i; }
+        if (s < 0) s = c3_wheel_pick(dx, dy, 0.022f * H, cur, 4);
+        if (d > 0.045f * H) { sx = x - dx * 0.045f * H / d; sy = y - dy * 0.045f * H / d; }
+    }
+    atomic_store(&g_arr_sel, s); return s;
+}
+static int g_bk_id = -1, g_bk_ctl = -1; static _Atomic int g_bk_lit = -1; static _Atomic int64_t g_bk_t; int dm_c3_car_pad(void);
+static void c3_wheel_reset(void) { atomic_store(&g_arr_t, 0); atomic_store(&g_arr_on, 0); atomic_store(&g_arr_sel, -1); g_wh.id = -1; g_wh.moved = 0; g_wh.sel = -1; atomic_store(&g_wh_moved, 0); atomic_store(&g_wh_sel, -1); atomic_store(&g_wh_t0, 0); }
+static void c3_arrows_done(int s, int bow) {   // the finger lifted on kind s (-1 none); bow: the control that takes the bow out
+    int held = dm_c3_bow_now && dm_c3_bow_now() == 1, m = dm_c3_arrow_mask ? dm_c3_arrow_mask() : -1;
+    if (dm_c3_ctx_mask() != ~0u || (s >= 0 && !(m >> s & 1))) return;   // (none of that kind)
+    if (!held && bow >= 0) c3_wheel_do(bow); if (s >= 0) dm_c3_arrow_set(s);
+}
+// (c3frecce2) the bow's key on the pad does it too: held 0.3 s the arrows open round the finger, a tap takes the bow as before (as the finger lifts)
+static int c3_bowkey_is(int c) { return c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_DOWN && !strcmp(OV_CTLS[c].name, "dpad_down") && atomic_load(&g_cset) == 0; }
+static int g_bk_done;
+static int c3_bowkey_touch(int id, int c, float x, float y, float W, float H, int up, int cancel) {   // 1: the finger is the arrows', not a plain press
+    atomic_store(&g_arr_W, (int)W); atomic_store(&g_arr_H, (int)H);
+    if (g_bk_id != id) {
+        if (up || !c3_bowkey_is(c) || atomic_load(&g_pads) || dm_c3_ctx_mask() != ~0u || dm_c3_car_pad() || !dm_c3_arrow_on || !dm_c3_arrow_on() || mono_ns() - g_dt_down[id] > 100000000) return 0;   // (at its touch only)
+        c3_wheel_reset(); g_bk_id = id; g_bk_ctl = c; atomic_store(&g_arr_ctl, c); atomic_store(&g_arr_x, (int)lroundf(x)); atomic_store(&g_arr_y, (int)lroundf(y)); atomic_store(&g_arr_t, g_dt_down[id]); atomic_store(&g_bk_t, g_dt_down[id]); atomic_store(&g_bk_lit, c);   // (c3scelta1) the user: this key's vibration, hardly felt, only as the choice starts (c3_arrows_open)
+        g_bk_done = !dm_c3_bow_now || dm_c3_bow_now() != 1; if (g_bk_done) c3_wheel_do(c);   // (c3pc4) the bow comes at the touch; the arrows open meanwhile, if the finger stays
+        return 1;
+    }
+    int open = c3_arrows_open(), s = -1; if (open) s = c3_arrows_move(x, y, H); else { atomic_store(&g_arr_x, (int)lroundf(x)); atomic_store(&g_arr_y, (int)lroundf(y)); }
+    if (!up) return 1;
+    int bow = g_bk_ctl; g_bk_id = -1; atomic_store(&g_bk_lit, -1); c3_wheel_reset(); if (cancel) return 1;
+    if (open) c3_arrows_done(s, g_bk_done ? -1 : bow); else if (!g_bk_done && dm_c3_ctx_mask() == ~0u) c3_wheel_do(bow);
+    return 1;
+}
 static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel) {   // the finger id on the wheel at (x, y); up: lifted
     if (dm_c3_cross_off()) { c3_wheel_reset(); return; }   // (c3cross3) the cross off: the wheel does nothing
     int64_t now = mono_ns();
@@ -2517,8 +2771,15 @@ static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel
     if (!g_wh.moved && hypotf(dx, dy) >= dead) { g_wh.moved = 1; atomic_store(&g_wh_moved, 1); }
     int open = c3_wheel_open_at(now);
     int items[OV_C3_WHEEL_N], ni = dm_c3_wheel_items(items);   // (patch-c3wsel1)
+    if (g_wh.id == id && g_bk_id < 0) atomic_store(&g_arr_ctl, we_wheel_ctl());
+    if (open && c3_arrows_open()) {   // (c3frecce) the arrows are up
+        int s = c3_arrows_move(x, y, H); if (!up) return;
+        int bow = g_wh.sel >= 0 && g_wh.sel < ni ? items[g_wh.sel] : -1; c3_wheel_reset(); if (!cancel) c3_arrows_done(s, bow);
+        return;
+    }
+    atomic_store(&g_arr_x, (int)lroundf(x)); atomic_store(&g_arr_y, (int)lroundf(y));
     if (open) { int s = c3_wheel_pick(dx, dy, dead, g_wh.sel, ni); if (s >= 0 && items[s] < 0) s = -1;   // (patch-c3wsel2: an empty place = nothing)
-        if (s != g_wh.sel) { g_wh.sel = s; atomic_store(&g_wh_sel, s); } }
+        if (s != g_wh.sel) { g_wh.sel = s; atomic_store(&g_wh_sel, s); atomic_store(&g_arr_t, s >= 0 && !strcmp(OV_CTLS[items[s]].name, "dpad_down") ? now : 0); } }
     if (!up) return;
     int s = g_wh.sel, last = g_wh.last; c3_wheel_reset();
     if (cancel || dm_c3_ctx_mask() != ~0u) return;
@@ -2530,13 +2791,16 @@ static void c3_wheel_touch(int id, float x, float y, float H, int up, int cancel
 static _Atomic int g_hub_open, g_hub_item = -1; static _Atomic int64_t g_hub_t0; static int g_hub_id = -1;
 int dm_c3_pm(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_PM"); v = !(e && atoi(e) == 0); } return v; }   // (c3pm1) + and - always shown either side of the gear
 static int c3_hub_live(void) { return ov_c3_hub_on() && dm_overlay_visible() == 1 && !atomic_load(&g_pads); }   // the gear is the hub's now (patch-c3hub2: in every pad)
-// (patch-c3hub2) the row's icons, left to right: 0 Menu Crysis (+), 1 Menu tuta (−), 2 nx2Arm. The game's pad all three; a menu's pad no Menu tuta (its − stays a
+// (patch-c3hub2) the row's icons (their order: below): 0 Menu Crysis (+), 1 Menu tuta (−), 2 nx2Arm. The game's pad all three; a menu's pad no Menu tuta (its − stays a
 // button of its own where the pad has it), and Menu Crysis only where that pad has + (the game takes + there)
+int dm_c3_suit_popup(void) __attribute__((weak));   // loader.c
 int dm_c3_hub_items(int *out) {
     uint32_t m = dm_c3_ctx_mask(); int n = 0;
+    if (dm_c3_suit_popup && dm_c3_suit_popup() >= 0) { if (!ov_c3_pm()) out[n++] = 2; return n; }   // (c3tuta3) the user: + is no use in the suit's menu (it left it for the pause): the gear opens nx2Arm's at once
     uint32_t dm_c3_hint_mask(void);
-    if (!ov_c3_pm()) out[n++] = 2;   // (c3hub4) nx2Arm first, on the left (c3pm1: with + and - shown the gear itself is nx2Arm's)
-    if (m == ~0u) { out[n++] = 0; out[n++] = 1; } else if ((m & DM_BTN_PLUS) || (dm_c3_hint_mask() & DM_BTN_PLUS)) out[n++] = 0;   // (patch-c3pause1: or the game asks for + there)
+    int play = m == ~0u; if (play || (m & DM_BTN_PLUS) || (dm_c3_hint_mask() & DM_BTN_PLUS)) out[n++] = 0;   // (patch-c3pause1: or the game asks for + there)
+    if (!ov_c3_pm()) out[n++] = 2;   // (c3ordine1) the user: + on the left, nx2Arm in the middle, the suit on the right, as + and - stand round the gear (c3pm1: with those shown the gear itself is nx2Arm's)
+    if (play) out[n++] = 1;
     return n;
 }
 int dm_c3_hub(int *item) {   // 0: the button is nx2Arm's menu button; 1: the gear, its row shut; 2: its row open (*item: the icon a finger is on, -1 none)
@@ -2562,7 +2826,10 @@ static int c3_hub_up(float x, float y, float W, float H, int cancel) {   // the 
     atomic_store(&g_hub_open, 0);
     static const char *const nm[OV_C3_HUB_N] = {"Menu Crysis (+)", "Menu tuta (-)", "nx2Arm"}; static int n; if (n++ < 200) LOG("[c3hub] %s", nm[it]);
     if (it == 0) c3_pulse(DM_BTN_PLUS, 150);
-    else if (it == 1) c3_pulse(DM_BTN_MINUS, 120);   // (a tap: − held is the weapon menu)
+    else if (it == 1) {   // (a tap: − held is the weapon menu)
+        if (atomic_load(&g_c3_wm)) c3_wm_set(0);   // (c3sepa1) − is held for the weapon menu: a short press cannot get through, the touch closes that menu
+        else if (mono_ns() - atomic_load(&g_c3_wm_toff) > 150000000LL) c3_pulse(DM_BTN_MINUS, 120);   // (just let go: the game has to see it first, or the two are one press)
+    }
     else return 1;
     return 0;
 }
@@ -2576,9 +2843,44 @@ static int g_back_id = -1, g_back_moved; static float g_back_gx, g_back_gy, g_ba
 static int c3_back_env(void) { static int v = -1; if (v < 0) { const char *e = getenv("DM_C3_BACK"); v = e && atoi(e) > 0; } return v; }   // (patch-c3senzafreccia1) the menus' own back key: off (B is on the menu pads), DM_C3_BACK=1 brings it back
 static int c3_back_on(void) { uint32_t m = dm_c3_ctx_mask(); return c3_back_env() && m != ~0u && (m & DM_BTN_B) && !(m & DM_BTN_MINUS) && (m & (1u << 8)); }   // (not where the pad has its own back key: the weapon and suit menus close with -)
 static int g_use_id = -1; static uint64_t g_use_btn;   // (patch-c3use1) the finger on a pop-up button (USA / PRENDI: Y; AFFERRA: R3, patch-c3use6) and its button
+// The hand (a weapon to pick up, a thing, a person or an alien to grab). A controller holds Y 0.3 s for it, and a hold let go sooner is a reload; on PC the use key takes at the press. (c3mano4) So the game's own
+// PC command goes in at the touch (loader.c dm_c3_pc_use), asked again for 0.35 s at most until the game takes it: it cannot reload. No way in, or not taken: Y held once, however short the touch (c3mano2).
+// DM_C3_HAND=0: Y only
+static _Atomic int64_t g_hand_t; static _Atomic int g_hand_busy;
+int64_t dm_c3_used_ns(void) __attribute__((weak)); int dm_c3_hand_ms(void) __attribute__((weak));   // loader.c: when the game last used or took something (-1 not known); how long ago the hand was on screen, in ms
+static int c3_hand_fresh(void) {   // the hand has just gone, and not because something was taken: the finger was already on its way
+    int64_t u = dm_c3_used_ns ? dm_c3_used_ns() : -1; return u >= 0 && dm_c3_hand_ms && dm_c3_hand_ms() <= 350 && mono_ns() - u > 2500000000LL;
+}
+int dm_c3_pc_use(void) __attribute__((weak));
+static int c3_hand_there(void) {   // the hand on screen: 2 a weapon to pick up, 1 (c3mano6) anything else the game wants "use" for: a thing, a person or an alien to grab. The same 0.3 s of Y, the same command. Not the hacking one (3)
+    int dm_c3_use_state(void), dm_c3_grab_state(void), u = dm_c3_use_state(); return u == 2 ? 2 : u == 1 || dm_c3_grab_state() == 2;
+}
+static void *c3_hand_thread(void *a) {
+    (void)a; static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_HAND"); on = !(e && !atoi(e)); } int64_t t0 = atomic_load(&g_hand_t), u; int c = 0, took = 0; const char *how = "gone, nothing pressed";
+    while (!c3_hand_there() && mono_ns() - t0 < 1200000000LL) usleep(5000);   // the hand had just gone as the finger came: it may be back in a moment
+    if (c3_hand_there()) {
+        int64_t t1 = mono_ns(); int seen = dm_c3_used_ns && dm_c3_used_ns() >= 0;   // seen: the game's yes can be read
+        for (int way = 1; on && seen && way == 1 && dm_c3_pc_use && !took && mono_ns() - t1 < 350000000LL && c3_hand_there() && (way = dm_c3_pc_use()); ) { c++;
+            for (int i = 0; i < (way == 2 ? 70 : 16) && !took && c3_hand_there(); i++) { usleep(5000); took = dm_c3_used_ns() > t1; } }   // (2: its yes is not read for this kind, the hand going away is)
+        if (took || (c && !c3_hand_there())) how = "its own command";
+        else {
+            int64_t tp = mono_ns(); how = "Y held"; c3_pad_or(DM_BTN_Y); u = -1;
+            for (int64_t el = 0; el < 450000000LL || (u >= 0 && u <= tp && el < 650000000LL); el = mono_ns() - tp) { usleep(5000); u = seen ? dm_c3_used_ns() : -1; }   // (a slow moment of the game's: up to 0.65 s)
+            c3_pad_clear(DM_BTN_Y); took = u > tp;
+        } }
+    { static int n; if (n++ < 200) LOG("[c3mano] the hand: %s%s, asked %d time%s, %.2f s from the touch", how, took ? ", taken" : "", c, c == 1 ? "" : "s", (mono_ns() - t0) / 1e9); }
+    atomic_store(&g_hand_busy, 0); return NULL;
+}
+static void c3_hand_tap(void) {
+    uint32_t dm_c3_hint_pressed(uint32_t); int64_t now = mono_ns(), u = dm_c3_used_ns ? dm_c3_used_ns() : -1; dm_haptics_android_tap();
+    if (u > 0 && now - u < 900000000LL) return;   // being taken right now
+    (void)dm_c3_hint_pressed(DM_BTN_Y); c3_det_keys(DM_BTN_Y); atomic_store(&g_hand_t, now); if (atomic_exchange(&g_hand_busy, 1)) return;   // (already at it)
+    pthread_t t; if (pthread_create(&t, NULL, c3_hand_thread, NULL)) atomic_store(&g_hand_busy, 0); else pthread_detach(t);
+}
 static uint64_t c3_pop_hit(float x, float y, float W, float H) {
     int dm_c3_use_state(void), dm_c3_grab_state(void); float u[3];
-    if (dm_c3_use_state() && ov_c3_pop_box(OV_CTLS, W, H, 0, u) && hypotf(x - u[0], y - u[1]) < u[2] * 1.15f) return DM_BTN_Y;
+    static float use_hit = -1; if (use_hit < 0) { const char *e = getenv("DM_C3_USE_HIT"); use_hit = e && atof(e) > 0 ? (float)atof(e) : 1.45f; }   // (c3mano2) as wide as AFFERRA's (1.15: the user's thumb landed at 1.16, log 175451)
+    if ((dm_c3_use_state() || c3_hand_fresh()) && ov_c3_pop_box(OV_CTLS, W, H, 0, u) && hypotf(x - u[0], y - u[1]) < u[2] * use_hit) return DM_BTN_Y;
     int gs = dm_c3_grab_state();   // (patch-c3use8) 1: R3 "special", 2: Y "use" on a person
     static float grab_hit = -1; if (grab_hit < 0) { const char *e = getenv("DM_C3_GRAB_HIT"); grab_hit = e && atof(e) > 0 ? (float)atof(e) : 1.45f;
         e = getenv("DM_C3_GRAB_SCALE"); grab_hit *= e && atof(e) > 0 ? (float)atof(e) : 1.35f; }   // (patch-c3grab1) the touch area grows with the icon   // (patch-c3skin4) AFFERRA: a wider touch area (the user missed it)
@@ -2598,17 +2900,29 @@ int dm_c3_scene_hide(void) {
     static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_SCENE_HIDE"); en = !(e && !atoi(e)); }
     int s = en && dm_c3_scene && dm_c3_scene(); return s && atomic_load(&g_c3_tch_n) <= 0 && mono_ns() - atomic_load(&g_c3_tch_t) > 3000000000LL;
 }
+// (c3tocco1) for the log: how often the finger's moves come (a line every 3000 of them, 20 at most), and each quick tap in play that found no key: the nearest key, and how far off in halves of it
+static void tocco_moves(void) {
+    static int64_t last, sum, most; static int n, lines; int64_t now = mono_ns(), d = now - last; last = now;
+    if (d <= 0 || d > 60000000) return; n++; sum += d; if (d > most) most = d;
+    if (n < 3000) return; if (lines++ < 20) LOG("[c3tocco] the finger's moves: %.0f a second, %.1f ms at most between two", n / (sum / 1e9), most / 1e6); n = 0; sum = most = 0;
+}
+static void tocco_dead(float x, float y, float W, float H) {
+    static int lines; if (lines >= 200) return; int best = -1; float bd = 9, bx = 0, by = 0;
+    for (int i = 0; i < OV_N; i++) { const ov_ctl *k = &OV_CTLS[i]; if (k->kind != OV_BUTTON || ov_off(k) || dm_overlay_hidden(dm_overlay_layout(), i)) continue;
+        float b[4]; ov_box(k, W, H, b); if (b[2] <= 0 || b[3] <= 0) continue; float dx = (x - b[0]) / b[2], dy = (y - b[1]) / b[3], d = hypotf(dx, dy); if (d < bd) { bd = d; best = i; bx = dx; by = dy; } }
+    if (best >= 0 && bd < 2.5f) { lines++; LOG("[c3tocco] a tap that found no key: nearest %s, %+.2f %+.2f of its half size", OV_CTLS[best].name, bx, by); }
+}
 static void touch_event(const struct dm_front_input *in) {
     atomic_store(&g_c3_tch_t, mono_ns()); atomic_store(&g_c3_tch_n, in->action == AMOTION_EVENT_ACTION_UP || in->action == AMOTION_EVENT_ACTION_CANCEL ? 0 : 1);
     ANativeWindow *w = phone_window(); float W = w ? (float)ANativeWindow_getWidth(w) : 1, H = w ? (float)ANativeWindow_getHeight(w) : 1;
     if (atomic_load(&g_tx_on)) { tx_touch(in, W, H); return; }   // the text entry's keys
     if (atomic_load(&g_menu)) { if (atomic_load(&g_edit)) ed_touch(in, W, H); else if (atomic_load(&g_sp_on)) sp_touch(in, W, H); else menu_touch(in, W, H); return; }
-    int act = in->action, ai = in->action_pointer;
+    int act = in->action, ai = in->action_pointer; if (act == AMOTION_EVENT_ACTION_MOVE) tocco_moves();
     int pc = in->pointers;
     if (act == AMOTION_EVENT_ACTION_DOWN || act == AMOTION_EVENT_ACTION_POINTER_DOWN) {
         int i = act == AMOTION_EVENT_ACTION_DOWN ? 0 : ai, id = in->p[i].id & 31;
         // the first finger down: no other is, so every pointer's control is stale (a lift the text entry took, tx_touch), which zone_stick would read as a held stick
-        if (act == AMOTION_EVENT_ACTION_DOWN) { for (int k = 0; k < 32; k++) g_ptr_ctl[k] = 0; g_use_id = -1; g_back_id = -1; c3_wheel_reset(); g_hub_id = -1; atomic_store(&g_hub_item, -1); }
+        if (act == AMOTION_EVENT_ACTION_DOWN) { for (int k = 0; k < 32; k++) g_ptr_ctl[k] = 0; g_use_id = -1; g_back_id = -1; g_bk_id = -1; atomic_store(&g_bk_lit, -1); c3_wheel_reset(); g_hub_id = -1; atomic_store(&g_hub_item, -1); }
         int c = ctl_at(in->p[i].x, in->p[i].y, W, H);
         if (c < 0 && atomic_load(&g_cset) == 0 && dm_c3_ctx_mask() == ~0u) {   // (c3wheelhit1) the user: a swipe started just off the wheel turned the view. The wheel takes a
             // touch up to DM_C3_WHEEL_HIT (default 1.8) times its half size from its centre, as far as the cross's small icons reach, when no other control has it
@@ -2618,13 +2932,16 @@ static void touch_event(const struct dm_front_input *in) {
         }
         int bk = 0; if (c < 0 && c3_back_on()) { float o[3]; ov_c3_back_box(W, H, o); if (hypotf(in->p[i].x - o[0], in->p[i].y - o[1]) < o[2]) { g_back_id = id; bk = 1; g_back_moved = 0; g_back_x0 = in->p[i].x; g_back_y0 = in->p[i].y; g_back_gx = o[0] - in->p[i].x; g_back_gy = o[1] - in->p[i].y; dm_haptics_android_tap(); } }   // nx2arm-c3: the back key (nothing else under it)
         int hub = c3_hub_down(id, in->p[i].x, in->p[i].y, W, H, c); if (hub) c = -1;   // (patch-c3hub1) on one of the gear's icons: nothing else's
-        uint64_t pb = c < 0 && !hub && !bk ? c3_pop_hit(in->p[i].x, in->p[i].y, W, H) : 0;   // (patch-c3use1 / c3use6)
+        uint64_t pr = c < 0 && !hub && !bk ? c3_suit_row(in->p[i].x, in->p[i].y, W, H) : 0;   // (c3righe1)
+        uint64_t pb = c < 0 && !hub && !bk && !pr ? c3_pop_hit(in->p[i].x, in->p[i].y, W, H) : 0;   // (patch-c3use1 / c3use6)
         if (!hub && !bk && !pb) { float r3[3]; int dm_c3_r3left(float, float, float *) __attribute__((weak));   // (c3giro1) the bow asks R3: its key by the left stick
             if (dm_c3_r3left && dm_c3_r3left(W, H, r3) && hypotf(in->p[i].x - r3[0], in->p[i].y - r3[1]) < r3[2] * 1.3f) { c = -1; pb = DM_BTN_RS; static int nr; if (nr++ < 100) LOG("[c3r3] the bow: R3 by the left stick"); } }
         if (c < 0 && !hub && !bk && !pb && dm_c3_ctx_mask() == ~0u) for (int z = 0; z < OV_N; z++) if (OV_CTLS[z].kind == OV_BUTTON && OV_CTLS[z].btn == DM_BTN_ZR && !ov_off(&OV_CTLS[z])) {   // (c3giro1, diagnostic) a touch near fire that took nothing
             float zb[4]; ov_box(&OV_CTLS[z], W, H, zb); float d = hypotf(in->p[i].x - zb[0], in->p[i].y - zb[1]) / zb[2];
             if (d < 1.8f) { static int nm; if (nm++ < 300) LOG("[c3miss] a touch near fire missed it: %.2f radii (dx %+.2f dy %+.2f)", d, (in->p[i].x - zb[0]) / zb[2], (in->p[i].y - zb[1]) / zb[2]); } break; }
-        if (pb) { g_use_id = id; g_use_btn = pb; int dm_c3_use_state(void); if (c3_pop_hold_ms() && dm_c3_use_state() != 3) c3_pulse((uint32_t)pb, c3_pop_hold_ms()); }   // (patch-c3icon5) held long enough for "use"; (c3pop3) not VIOLA: the hacking minigame wants quick taps
+        if (pr) { g_use_id = id; g_use_btn = pr; dm_haptics_android_tap(); }
+        else if (pb) { g_use_id = id; g_use_btn = pb; int dm_c3_use_state(void), dm_c3_grab_state(void), us = dm_c3_use_state(); if (pb == DM_BTN_Y && !atomic_load(&g_pads) && (c3_hand_there() || (!us && !dm_c3_grab_state()))) { g_use_btn = 0; c3_hand_tap(); }   // (c3mano2)
+            else if (c3_pop_hold_ms() && dm_c3_use_state() != 3) c3_pulse((uint32_t)pb, c3_pop_hold_ms()); }   // (patch-c3icon5) held long enough for "use"; (c3pop3) not VIOLA: the hacking minigame wants quick taps
         else if (c < 0 && !hub && !bk) c = zone_stick(id, in->p[i].x, in->p[i].y, W, H);
         if (c >= 0 && c3_mapkey_is(&OV_CTLS[c])) { float mk[4]; if (c3_maptap(mk)) dm_haptics_android_tap(); }   // (c3hud3) the map key buzzes as the other keys
         g_ptr_ctl[id] = c + 1;
@@ -2663,12 +2980,13 @@ static void touch_event(const struct dm_front_input *in) {
                 else if (act != AMOTION_EVENT_ACTION_CANCEL && !c3_hub_tap()) open = 1;   // (patch-c3hub1: in play the gear opens its row)
                 if (id == g_drag.id) g_drag.id = -1;
             }
+            if (id == g_bk_id) (void)c3_bowkey_touch(id, c, x, y, W, H, 1, act == AMOTION_EVENT_ACTION_CANCEL);   // (c3frecce2)
             if (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_C3_BTN_WHEEL) c3_wheel_touch(id, x, y, H, 1, act == AMOTION_EVENT_ACTION_CANCEL);   // (patch-c3wheel1)
             if (id == g_hub_id) { if (c3_hub_up(x, y, W, H, act == AMOTION_EVENT_ACTION_CANCEL)) open = 1; }   // (patch-c3hub1)
             else if (id == g_back_id) { if (g_back_moved) settings_save(); else if (act != AMOTION_EVENT_ACTION_CANCEL) c3_pulse(DM_BTN_B, 120); g_back_id = -1; }   // nx2arm-c3: a tap presses B; a drag saved its place
             else if (id == g_use_id) g_use_id = -1;   // (patch-c3use1)
             else if (id == g_jump_id) g_jump_id = -1;   // (patch-c3run10)
-            else if (c < 0 && tlo && g_ptr_origin[id][0] > W * 0.5f && mono_ns() - g_dt_down[id] < 220000000 && hypotf(x - g_ptr_origin[id][0], y - g_ptr_origin[id][1]) < H * 0.03f) { g_tap_up_t = mono_ns(); g_tap_x = x; g_tap_y = y; }
+            else if (c < 0 && tlo && g_ptr_origin[id][0] > W * 0.5f && mono_ns() - g_dt_down[id] < 220000000 && hypotf(x - g_ptr_origin[id][0], y - g_ptr_origin[id][1]) < H * 0.03f) { g_tap_up_t = mono_ns(); g_tap_x = x; g_tap_y = y; if (atomic_load(&g_cset) == 0 && dm_c3_ctx_mask() == ~0u && hypotf(x - g_ptr_origin[id][0], y - g_ptr_origin[id][1]) < H * 0.012f) tocco_dead(x, y, W, H); }
             g_ptr_ctl[id] = 0; g_tl_live[id] = 0; continue;
         }
         if (id == g_hub_id) continue;   // (patch-c3hub1) on the gear's row
@@ -2682,7 +3000,8 @@ static void touch_event(const struct dm_front_input *in) {
         // patch-c3run5 (NxBridge): con DM_TLOOK il dito della visuale (meta' destra, fuori dai tasti) gira solo la visuale e non tocca anche lo schermo del gioco
         int zrdead = 0;   // (c3zrsw2) the finger still inside the aim ring does not turn the view (it only fires), so sliding out does not lift it
         if (c >= 0 && c3_zrswipe() && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZR && atomic_load(&g_cset) == 0 && !g_zr_on[id]) { float zb[4]; ov_box(&OV_CTLS[c], W, H, zb); zrdead = hypotf(x - zb[0], y - zb[1]) / zb[2] < dm_c3_zr_r(); }
-        if (tlo && !zrdead && ((c < 0 && x > W * 0.5f) || (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && ((OV_CTLS[c].btn & DM_BTN_ZR) || ((OV_CTLS[c].btn & DM_BTN_R) && r_right))))) tl_add(id, x, y, &tlx, &tly);   // (c3rvista1) the cloak's key turns the view only from the right half, where the view's thumb is
+        int look = c < 0 && (x > W * 0.5f || g_ptr_origin[id][0] > W * 0.5f);   // (c3tocco1) a finger that went down for the view keeps turning it past the middle of the screen, until it lifts: it stopped there
+        if (tlo && !zrdead && (look || (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && ((OV_CTLS[c].btn & DM_BTN_ZR) || ((OV_CTLS[c].btn & DM_BTN_R) && r_right))))) tl_add(id, x, y, &tlx, &tly);   // (c3rvista1) the cloak's key turns the view only from the right half, where the view's thumb is
         if ((c < 0 || OV_CTLS[c].kind == OV_STICK_L || OV_CTLS[c].kind == OV_STICK_R) && c3_popswipe() && !g_ps[id] && atomic_load(&g_cset) == 0) {   // slid over the hand (c3swipe5: also a finger the floating stick took)
             uint64_t pb = c3_grab_hit(x, y, W, H);
             if (!pb) {   // (c3swipe7) the silent kill / kick has no hand now: its R3 button lights; a finger sliding over the lit R3 button does it
@@ -2691,11 +3010,12 @@ static void touch_event(const struct dm_front_input *in) {
                 if ((dm_c3_hint_mask() & DM_BTN_RS) && !(dm_c3_silent_key && dm_c3_silent_key())) for (int q = 0; q < OV_N; q++) if (OV_CTLS[q].kind == OV_BUTTON && OV_CTLS[q].btn == DM_BTN_RS && !ov_off(&OV_CTLS[q])) {
                     float bb[4]; ov_box(&OV_CTLS[q], W, H, bb); if (hypotf(x - bb[0], y - bb[1]) < bb[2] * 1.3f) pb = DM_BTN_RS; break; }
             }
-            if (pb) { int dm_c3_use_state(void); g_ps[id] = 1; dm_haptics_android_tap(); if (c3_pop_hold_ms() && dm_c3_use_state() != 3) c3_pulse((uint32_t)pb, c3_pop_hold_ms()); else c3_pulse((uint32_t)pb, 120); LOG("[c3pop] swipe over the hand"); }
+            if (pb) { int dm_c3_use_state(void); g_ps[id] = 1; if (pb == DM_BTN_Y && !atomic_load(&g_pads) && c3_hand_there()) c3_hand_tap(); else { dm_haptics_android_tap(); if (c3_pop_hold_ms() && dm_c3_use_state() != 3) c3_pulse((uint32_t)pb, c3_pop_hold_ms()); else c3_pulse((uint32_t)pb, 120); } LOG("[c3pop] swipe over the hand"); }
         }
-        if (c < 0) { if (n < 16 && !(tlo && x > W * 0.5f)) { t[n].id = (uint32_t)id & 15; t[n].x = (x / W - pic[0]) / pic[2]; t[n].y = (y / H - pic[1]) / pic[3]; n++; } continue; }   // relative to the game's picture
+        if (c < 0) { if (n < 16 && !(tlo && look)) { t[n].id = (uint32_t)id & 15; t[n].x = (x / W - pic[0]) / pic[2]; t[n].y = (y / H - pic[1]) / pic[3]; n++; } continue; }   // relative to the game's picture
         const ov_ctl *k = &OV_CTLS[c];
         if (k->kind == OV_MENU) { if (id == g_drag.id) menu_drag(k, x, y, W, H); continue; }
+        if (c3_bowkey_touch(id, c, x, y, W, H, 0, 0)) continue;   // (c3frecce2)
         if (k->kind == OV_BUTTON && k->btn == DM_C3_BTN_WHEEL) { c3_wheel_touch(id, x, y, H, 0, 0); continue; }   // (patch-c3wheel1) not the game's button
         float b[4]; ov_box(k, W, H, b);
         float dx = (x - b[0]) / b[2], dy = (y - b[1]) / b[2], m = sqrtf(dx * dx + dy * dy);   // in the control's half widths (a stick's or the d-pad's radius)
@@ -2712,8 +3032,8 @@ static void touch_event(const struct dm_front_input *in) {
             static unsigned zlms = 0; if (!zlms) { const char *e = getenv("DM_C3_JC_MS"); zlms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 100; }
             if (g_zs[id] == 0) {
                 // (c3mirino4) the aim button has NO swipe any more: a short tap is the aim press (or the switch), a longer hold is the held aim
-                if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000) g_zs[id] = 1;
-                else if (!dm_c3_sw(C3SW_ZL)) btn |= DM_BTN_ZL;   // (c3zl1) the held aim (the switch off): pressed at once, not after the tap/hold wait; a short tap still gets its 90 ms pulse on lift
+                if (mono_ns() - g_dt_down[id] >= (int64_t)zlms * 1000000 || (dm_c3_sw(C3SW_ZL) && !c3_det())) g_zs[id] = 1;   // (c3tocco1) the switch turns as the finger goes down: it waited for the finger to lift, or for 100 ms, from when a swipe could start here
+                else btn |= DM_BTN_ZL;   // (c3zl1) the held aim (the switch off): pressed at once, not after the tap/hold wait; a short tap still gets its 90 ms pulse on lift
             }
             if (c3_aim_move() > 0 && !dm_c3_sw(C3SW_ZL) && !c3_det() && b[0] < W * 0.5f) {   // (c3miramuovi1)
                 float mx = x - g_ptr_origin[id][0], my = y - g_ptr_origin[id][1];
@@ -2722,10 +3042,10 @@ static void touch_event(const struct dm_front_input *in) {
             }
             if (g_zs[id] == 1) btn |= DM_BTN_ZL;
         } else         if (k->kind == OV_BUTTON && k->btn == DM_BTN_B && c3_jcswipe() && atomic_load(&g_cset) == 0) {   // nx2arm-c3: jump button: swipe down = crouch
-            static unsigned jcms = 0; if (!jcms) { const char *e = getenv("DM_C3_JC_MS"); jcms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 180; }   // (c3giro1) 180 ms (was 100: a slow swipe down jumped)
-            static float jcd = 0; if (jcd <= 0) { const char *e = getenv("DM_C3_JC_DOWN"); jcd = e && atof(e) > 0 ? (float)atof(e) : 0.33f; }   // (c3giro1) a third of the button (was half)
-            if (g_jc[id] == 0) { if ((y - g_ptr_origin[id][1]) / b[2] > jcd) g_jc[id] = 2; else if ((y - g_ptr_origin[id][1]) / b[2] < -jcd) g_jc[id] = 1;   /* (c3unico2) a swipe up jumps at once: it waited for the 180 ms (logs 012547, 013341: every one of 45 swipes up) */ else { int64_t el = mono_ns() - g_dt_down[id]; float dn = (y - g_ptr_origin[id][1]) / b[2];
-                if (el >= (int64_t)jcms * 1000000 && (dn < 0.08f || el >= 400000000)) g_jc[id] = 1; }   // (c3unico1) a finger already going down gets up to 0.4 s: a slow swipe jumped; one that stays still jumps at 180 ms as before
+            static unsigned jcms = 0; if (!jcms) { const char *e = getenv("DM_C3_JC_MS"); jcms = e && atoi(e) > 0 ? (unsigned)atoi(e) : 130; }   // (c3giro1) 180 ms (was 100: a slow swipe down jumped); (c3tocco1) 130: the finger that is already going down waits longer by itself, below
+            static float jcd = 0; if (jcd <= 0) { const char *e = getenv("DM_C3_JC_DOWN"); jcd = e && atof(e) > 0 ? (float)atof(e) : 0.25f; }   // (c3giro1) a third of the button (was half); (c3tocco1) a quarter, and up less still: a tap and a swipe up are the same jump. Swipes up jumped 90 ms after the touch (45 in the logs), of which half was the finger's way to the third
+            if (g_jc[id] == 0) { if ((y - g_ptr_origin[id][1]) / b[2] > jcd) g_jc[id] = 2; else if ((y - g_ptr_origin[id][1]) / b[2] < -jcd * 0.6f) g_jc[id] = 1;   /* (c3unico2) a swipe up jumps at once: it waited for the 180 ms (logs 012547, 013341: every one of 45 swipes up) */ else { int64_t el = mono_ns() - g_dt_down[id]; float dn = (y - g_ptr_origin[id][1]) / b[2];
+                if (el >= (int64_t)jcms * 1000000 && (dn < 0.05f || el >= 400000000)) g_jc[id] = 1; }   // (c3unico1) a finger already going down gets up to 0.4 s: a slow swipe jumped; one that stays still jumps when the wait is over
                 if (g_jc[id]) { static int nj; if (nj++ < 300) LOG("[c3unico] %s: %d ms, down %.2f, touched at %+.2f %+.2f of the key", g_jc[id] == 2 ? "crouch" : "jump (held)", (int)((mono_ns() - g_dt_down[id]) / 1000000), (y - g_ptr_origin[id][1]) / b[2], (g_ptr_origin[id][0] - b[0]) / b[2], (g_ptr_origin[id][1] - b[1]) / b[2]); } }
             if (g_jc[id] == 1) btn |= DM_BTN_B; else if (g_jc[id] == 2) btn |= DM_BTN_A;
         } else if (k->kind == OV_BUTTON) btn |= ov_button_bits(OV_CTLS, k, x, y, W, H);
@@ -2738,7 +3058,7 @@ static void touch_event(const struct dm_front_input *in) {
             float oy = fminf(fmaxf(g_ptr_origin[id][1], b[2]), H - b[2]);
             static int sfix = -1; if (sfix < 0) { const char *e = getenv("DM_C3_STICKFIX"); sfix = !(e && !strcmp(e, "0")); }   // (patch-c3sf1) left stick: neutral = the drawn circle's centre, not where the finger went down
             if (sfix && k->kind == OV_STICK_L) { ox = b[0]; oy = b[1]; }
-            ov_touch_stick(x - ox, y - oy, b[2], k->kind == OV_STICK_R, &dx, &dy);
+            if (k->kind == OV_STICK_L) c3_left_stick(x - ox, y - oy, b[2], &dx, &dy); else ov_touch_stick(x - ox, y - oy, b[2], 1, &dx, &dy);
             if (atomic_load(&g_set_zone)) { at[k->kind == OV_STICK_R][0] = ox / W; at[k->kind == OV_STICK_R][1] = oy / H; }   // the stick drawn where the finger went down
             kn[k->kind == OV_STICK_R][0] = dx; kn[k->kind == OV_STICK_R][1] = dy; held[k->kind == OV_STICK_R] = 1;   // the knob shows the output
             int32_t sx = (int32_t)(dx * DM_STICK_MAX), sy = (int32_t)(-dy * DM_STICK_MAX);
@@ -2750,7 +3070,7 @@ static void touch_event(const struct dm_front_input *in) {
     }
     if (!held[0]) g_run = 0;
     if (zmv && !held[0]) for (int i = 0; i < OV_N; i++) if (OV_CTLS[i].kind == OV_STICK_L) {   // (c3miramuovi1) as the stick itself, with its own radius; never the run
-        float b[4], dx, dy; ov_box(&OV_CTLS[i], W, H, b); ov_touch_stick(zmx, zmy, b[2], 0, &dx, &dy);
+        float b[4], dx, dy; ov_box(&OV_CTLS[i], W, H, b); c3_left_stick(zmx, zmy, b[2], &dx, &dy);
         kn[0][0] = dx; kn[0][1] = dy; held[0] = 1; lx = (int32_t)(dx * DM_STICK_MAX); ly = (int32_t)(-dy * DM_STICK_MAX); break; }
     atomic_store(&g_c3_run, g_run);   // (patch-c3skin3)
     if (c3_det() && g_zl_latched) { g_zl_latched = 0; LOG("[c3det] detonator in hand: aim switch off"); }   // (c3det1) the detonator: the aim button is a plain button (it fires the charges)
@@ -2786,6 +3106,9 @@ static void touch_event(const struct dm_front_input *in) {
         btn = (btn & ~(uint64_t)DM_BTN_ZL) | ((g_zl_latched || zr_hold()) ? (uint64_t)DM_BTN_ZL : 0); }   // (c3zrsw3) the aim held by sliding out of the ring is not dropped by the switch's own state
     if (g_run && (btn & DM_BTN_ZL) && c3_aimwins() && !c3_det() && dm_c3_ctx_mask() == ~0u) { g_run = 0; btn &= ~(uint64_t)DM_BTN_LS; atomic_store(&g_c3_run, 0); }   // (c3aim1) aiming, the stick pushed all the way walks: the run no longer takes the aim off, and a tap on the aim while running aims
     if ((btn & DM_BTN_MINUS) && dm_c3_ctx_mask() == ~0u) btn &= ~(uint64_t)DM_BTN_ZL;   // (c3wmzl1) − with the aim held (not the switch): the aim let go, else the game opens the suit menu
+    {   // (c3tuta3) the suit's menu asks before it unlocks a module: the way back is B (cancel) there, - (close the menu) elsewhere; as it was when the finger went down
+        static int was, asb; int dn = (btn & DM_BTN_MINUS) != 0; if (dn && !was) asb = dm_c3_suit_popup && dm_c3_suit_popup() == 1; was = dn;
+        if (dn && asb) btn = (btn & ~(uint64_t)DM_BTN_MINUS) | DM_BTN_B; }
     {   // (patch-c3act1) the action buttons are not the game's: out of btn, played on their touch
         static uint64_t prev_mac; uint64_t mac = btn & DM_C3_MACROS, md = mac & ~prev_mac; prev_mac = mac; btn &= ~(uint64_t)(DM_C3_MACROS | DM_C3_BTN_USE);
         static uint64_t prev_minus; uint64_t mi = btn & DM_BTN_MINUS, mdown = mi & ~prev_minus; prev_minus = mi;
@@ -2793,16 +3116,26 @@ static void touch_event(const struct dm_front_input *in) {
         if (md) { if (!atomic_load(&g_pads)) c3_macro_down(md); dm_haptics_android_tap(); uint32_t dm_c3_hint_pressed(uint32_t); (void)dm_c3_hint_pressed((uint32_t)md); }   // (c3act2: its light goes out)
     }
     uint64_t shown = btn;   // (patch-c3use9) the pop-up's button goes to the game but does not light the gamepad's own button
-    {   // (patch-c3act2) in play the d-pad's Up is the visor only: a 200 ms press however long the finger stays (holding it was night vision: NANOVISIONE does that). DM_C3_UP_TAP=0: as before
+    {   // (patch-c3act2) in play the d-pad's Up is the visor only: a short press however long the finger stays (holding it was night vision: NANOVISIONE does that). DM_C3_UP_TAP=0: as before
         static uint64_t prev_up; uint64_t up = btn & DM_BTN_UP, ud = up & ~prev_up; prev_up = up;
-        if (up && dm_c3_ctx_mask() == ~0u && c3_up_tap()) { btn &= ~(uint64_t)DM_BTN_UP; if (ud && !atomic_load(&g_pads)) c3_pulse(DM_BTN_UP, 200); }
+        if (up && dm_c3_ctx_mask() == ~0u && c3_up_tap()) { btn &= ~(uint64_t)DM_BTN_UP; if (ud && !atomic_load(&g_pads)) c3_visor_tap(); }
     }
+    {   // (c3ricarica2) the user: the reload key on its own. In play it gives a short Y however long the finger stays, so it never picks up a weapon or grabs somebody by mistake: the hand does that.
+        // Decided as the finger goes down. A controller's Y is not touched. DM_C3_RELOAD_ONLY=0: as before
+        int dm_c3_y_reload(void) __attribute__((weak)); static int en = -1; if (en < 0) { const char *e = getenv("DM_C3_RELOAD_ONLY"); en = !(e && !atoi(e)); }
+        static uint64_t prev_y; static int only; uint64_t y = btn & DM_BTN_Y, yd = y & ~prev_y; prev_y = y;
+        if (yd) { only = en && dm_is_c3() && dm_c3_y_reload && !atomic_load(&g_pads) && dm_c3_y_reload(); if (only) { c3_pulse(DM_BTN_Y, 150); dm_haptics_android_tap(); }
+            static int n; if (n++ < 200) LOG("[c3reload] the key: %s", only ? "reload only" : "Y as it is held"); }
+        if (y && only) btn &= ~(uint64_t)DM_BTN_Y;
+    }
+    btn = c3_pc_arrows(btn);   // (c3pc4)
     btn |= pop;
     uint64_t previous = atomic_exchange(&g_touch_btn, btn);
     uint64_t down = btn & ~previous, up = previous & ~btn; int64_t now = mono_ns(); if (down) c3_det_keys(down);
     c3_tapmin(down, up, now);   // (c3tapmin1) before the game gets the key let go
     { static uint64_t prev_shown; uint64_t sd = shown & ~prev_shown, su = prev_shown & ~shown; prev_shown = shown;
       for (int b = 0; b < 16; b++) { if (sd >> b & 1) atomic_store(&g_press_t[b], now); else if (su >> b & 1) atomic_store(&g_press_t[b], 0); } }
+    if ((down & DM_BTN_X) && dm_c3_pc_off && dm_is_c3()) dm_c3_pc_off();   // (c3pc4) the bow or the explosives still waiting for the weapon in hand: the weapon key is the later wish
     // patch-c3run9 (NxBridge): la corsa automatica (L3 da g_run) non vibra mai (il gioco ha gia' le sue vibrazioni); gli altri tasti vibrano come prima
     { uint64_t dn = down; if (g_run) dn &= ~(uint64_t)DM_BTN_LS; if (dn) dm_haptics_android_tap(); }
     { uint32_t dm_c3_hint_pressed(uint32_t); uint32_t ah = down ? dm_c3_hint_pressed((uint32_t)down) : 0;   // (patch-c3hint3: il tasto premuto smette di lampeggiare)
@@ -2816,6 +3149,7 @@ static void touch_event(const struct dm_front_input *in) {
             int aim = (btn & DM_BTN_ZL) && dm_c3_ctx_mask() == ~0u && !dm_c3_car_pad() && !c3_det(); double k = c3_sens_k(dm_c3_sens(aim));
             float sh = W < H ? W : H; if (sh > 100) k *= fmax(0.4, fmin(2.5, 1080.0 / sh));   // the turn is by pixels: the same share of the screen turns the view as much on a 720p or 1440p phone as on the 1080p one it was tuned on
             ax *= k; ay *= k; }
+        {   int dm_c3_slow_now(void) __attribute__((weak)); if (dm_c3_slow_now && dm_c3_slow_now()) { ax *= 0.5; ay *= 0.5; } }   // (c3lento1) the user: the game slow and the view as fast as ever felt odd
         int dm_c3_dlook_add(double, double, int); int dl = dm_c3_dlook_add(ax, ay, c3_dlook());   // Direct look: the game's own view takes it (c3_cam.c); else the gyroscope
         if (!dl) { pthread_mutex_lock(&g_tl_mu); g_tl_pend[0] += ax; g_tl_pend[1] += ay; pthread_mutex_unlock(&g_tl_mu); }
         atomic_store(&g_tl_last, mono_ns());
@@ -2912,8 +3246,30 @@ int dm_front_axes(int32_t source, int32_t device, const float axis[8]) {
     if (atomic_load(&g_tx_on)) return tx_axes(axis);
     return axes_data(source, device, axis);
 }
+// (c3tocco1) Android keeps a finger's moves and gives them once a refresh, worked out for 5 ms before it: a frame of the game got one, two or three of them, so the view turned by uneven steps and up to a
+// refresh late (simulated: each picture's turn 28% off an even one, 6-8% with this and the even frames of c3passo1). A shooter asks for each move as the panel gives it (View.requestUnbufferedDispatch, Android 11).
+// Asked again at every first finger: another view that asks for its own takes it away. On the thread of the touches, the activity's. DM_C3_UNBUF=0: as before
+static void touch_straight(void) {
+    static int on = -1, said; static jmethodID mWin, mDec, mReq; JNIEnv *E;
+    if (on < 0) { const char *e = getenv("DM_C3_UNBUF"); on = dm_is_c3() && !(e && !atoi(e)); }
+    if (!on || !g_host.vm || !g_host.activity || (*g_host.vm)->GetEnv(g_host.vm, (void **)&E, JNI_VERSION_1_6) != JNI_OK) return;
+    if (!mReq) {
+        jclass cA = (*E)->GetObjectClass(E, g_host.activity), cW = (*E)->FindClass(E, "android/view/Window"); if (jx(E)) cW = NULL;
+        jclass cV = cW ? (*E)->FindClass(E, "android/view/View") : NULL; if (jx(E)) cV = NULL;
+        mWin = cA && cV ? (*E)->GetMethodID(E, cA, "getWindow", "()Landroid/view/Window;") : NULL; if (jx(E)) mWin = NULL;
+        mDec = mWin ? (*E)->GetMethodID(E, cW, "getDecorView", "()Landroid/view/View;") : NULL; if (jx(E)) mDec = NULL;
+        mReq = mDec ? (*E)->GetMethodID(E, cV, "requestUnbufferedDispatch", "(I)V") : NULL; if (jx(E)) mReq = NULL;
+        if (cA) (*E)->DeleteLocalRef(E, cA); if (cW) (*E)->DeleteLocalRef(E, cW); if (cV) (*E)->DeleteLocalRef(E, cV);
+        if (!mReq) { on = 0; LOG("[c3tocco] this Android gives the finger's moves once a refresh (before 11)"); return; }
+    }
+    jobject w = (*E)->CallObjectMethod(E, g_host.activity, mWin); if (jx(E)) w = NULL;
+    jobject d = w ? (*E)->CallObjectMethod(E, w, mDec) : NULL; if (jx(E)) d = NULL;
+    if (d) { (*E)->CallVoidMethod(E, d, mReq, (jint)2 /* InputDevice.SOURCE_CLASS_POINTER */); if (jx(E)) on = 0; else if (!said) { said = 1; LOG("[c3tocco] the finger's moves come straight from the panel"); } }
+    if (d) (*E)->DeleteLocalRef(E, d); if (w) (*E)->DeleteLocalRef(E, w);
+}
 int dm_front_pointers(int32_t source, int32_t device, int32_t action, int32_t action_pointer, const dm_front_pointer *pointers, int n) {
     if ((source & AINPUT_SOURCE_TOUCHSCREEN) != AINPUT_SOURCE_TOUCHSCREEN) return 0;
+    if (action == AMOTION_EVENT_ACTION_DOWN) touch_straight();
     struct dm_front_input in = {.source = source, .device = device, .action = action, .action_pointer = action_pointer,
                                 .pointers = n < 16 ? n : 16};
     for (int i = 0; i < in.pointers; i++) in.p[i] = pointers[i];
@@ -3410,6 +3766,7 @@ int dm_front_boot(const char *root, const char *internal, int32_t dpi, int32_t s
     // the save manager's requests (saves_android.c), before the host mounts the save: an import chosen in the menu or pushed by porter, an export porter asks for
     if (dm_saves_start(g_root)) { LOG("[saves] the request asked the app to end: the game is not started"); g_quit = 1; return 1; }
     if (!romfs_readable(env, activity, internal, sdk)) { g_quit = 1; return 1; }   // after the save manager's requests, which need no RomFS
+    c3_pad_start(env);   // before anything asks which HUD this run has
     settings_load();
     g_vm = jvm;
     { pthread_t w; if (!pthread_create(&w, NULL, pad_watch, jvm)) pthread_detach(w); }

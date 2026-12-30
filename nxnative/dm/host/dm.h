@@ -150,7 +150,11 @@ enum { OBS_MOVIE_RING_LINK = 19, OBS_MOVIE_RING_UNLINK = 20,   // Metroid Dread 
        OBS_C3_RING = 32,                                         // Crysis 3: the HUD's layout helper has placed a picture (loader.c c3_ring_obs: the red damage ring is made round)
        OBS_C3_LOOK = 33,                                         // Crysis 3: CPlayerRotation::Process, the turn of this frame before it goes into the view (android/c3_cam.c: Direct look)
        OBS_C3_HUD3D = 34,                                        // Crysis 3: CHud3D::SetShaderParams, one of the HUD's panels with its matrix ready (loader.c c3_hud3d_obs: the high minimap)
-       OBS_MAX = 35 };
+       OBS_C3_SET = 35,                                          // (c3simboli1) Crysis 3: CPadButtonsDisplay, the keys of a menu's bottom line about to be shown (loader.c c3_set_obs)
+       OBS_C3_SETKEY = 36,                                       // (c3simboli1) one of them, with the picture it gets (loader.c c3_setkey_obs)
+       OBS_C3_USED = 37,                                         // (c3mano2) Crysis 3: CPlayerEntityInteraction, the player uses or takes an entity (loader.c c3_used_obs)
+       OBS_C3_PRE = 38,                                          // (c3pc1) Crysis 3: CPlayerInput::PreUpdate, once a frame: the touch keys' commands go in here (loader.c c3_pre_obs)
+       OBS_MAX = 39 };
 void gate_obs_set(int id, void (*fn)(const uint64_t *regs));
 int gate_obs_present(int id);
 uint64_t now_ns(void);

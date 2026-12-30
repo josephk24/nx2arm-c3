@@ -121,6 +121,7 @@ object C3Rows {
             bit("Aim: lock with a tap", "Mira: blocca con un tocco", 1, "Off: you aim while you hold the key. On: one tap aims, the next tap stops.", "No: miri finché tieni premuto. Sì: un tocco mira, il tocco dopo smette."),
             bit("Bow: aim off after the shot", "Arco: esci dalla mira dopo il tiro", 2, "After an arrow the aim is let go by itself. It counts only with \"Aim: lock with a tap\" on: when you hold the key, you aim until you lift your finger.", "Dopo una freccia la mira si toglie da sola. Vale solo con \"Mira: blocca con un tocco\" acceso: se tieni premuto, miri finché non alzi il dito.")
                 .copy(counts = { s -> mask(s) shr 1 and 1 == 1 }),
+            flag("Bow: quick arrow choice", "Arco: scelta rapida frecce", "c3arr", 1, "Hold the bow key and slide to an arrow. The dots on the key show which arrows you have.", "Tieni premuto il tasto arco e scorri verso una freccia. I pallini sul tasto mostrano quali frecce hai."),
             bit("Automatic armour", "Armatura automatica", 0, "The suit's armour turns on by itself when you are hit.", "L'armatura della tuta si accende da sola quando vieni colpito."),
             C3Row("Slow motion in the weapon menu", "Rallentatore nel menu armi", "How much the game slows down while you choose a weapon.", "Quanto rallenta il gioco mentre scegli l'arma.",
                 listOf("Original (off)" to "Originale (no)", "2x" to "2x", "5x" to "5x", "10x" to "10x"),

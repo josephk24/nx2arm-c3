@@ -2290,6 +2290,7 @@ NVN(nvnQueuePresentTexture, void, NVNqueue *q, NVNwindow *w, int idx) {
     // Real-device semantics: present only enqueues and returns immediately; this frame's display time is scheduled by the pacer, and the texture can be acquired again only at "display time + one period" (blocking in AcquireTexture)
     uint64_t period = present_period(o), now = dm_detclock_enabled() ? guest_ns() : now_ns();
     g_hold_ring[o->presents % 16] = (uint8_t)present_itv(o);
+    { uint64_t dm_pace_later_ns(void) __attribute__((weak)); if (dm_pace_later_ns && o->pace && period) o->pace += dm_pace_later_ns(); }   // (c3coda2) gfx_vk_present.c pace_line: a picture too many in line at the display
     nvn_pacer pc = {o->pace};
     uint64_t slot = now + nvn_pace(&pc, now, period);
     o->pace = pc.target;

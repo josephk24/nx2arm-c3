@@ -3,6 +3,8 @@
 //       iOS and Android default to real audio output (the product must have sound), tests that want silence set DM_AUDIO=0 explicitly; Mac defaults to the silent sink (replay / gate checks are silent), DM_AUDIO=1 for real audio output.
 // The contents of AudioOut / AudioOutBuffer / AudioOutParameter are read and written only through the interfaces below; the host defines its own internal layout and only writes the front part of the structs.
 #include "hle.h"
+#include "game_profile.h"   // DM_GAME_PROGRAM_ID (c3lento3)
+#include <math.h>
 #include <AudioToolbox/AudioToolbox.h>
 #include <TargetConditionals.h>
 #include <dispatch/dispatch.h>
@@ -132,6 +134,35 @@ static int device_channels(const aout *a) { return a->ch == 6 ? 2 : a->ch; }
 // consumer that finds the output taken, or calls back for a backend no longer current, gives silence; au_close waits for a pull under way before it frees the output
 static int pull_begin(aout *a) { return !atomic_exchange_explicit(&a->pulling, 1, memory_order_acquire); }
 static void pull_end(aout *a) { atomic_store_explicit(&a->pulling, 0, memory_order_release); }
+#if defined(DM_GAME_PROGRAM_ID) && DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+// (c3lento3) Crysis 3 only (compiled for no other title): while the weapon menu slows the game down the sound is slowed as well: the user: the voices and the noises slower, as in films. Here, in what the sound card
+// is given: this game mixes by itself and hands the result to AudioOut; the effect was in hle_audren.c (c3slowaudio1), which it never goes through, and nothing was ever heard (log 023107).
+// Really played slower they would fall behind and have to catch up: so it is a tape that slows: two readers go through the last 0.1 s at that speed (lower and stretched) and jump back up to the present in
+// turns, each silent as it jumps. Never more than 0.1 s late, and nothing to make up for afterwards. The speed slides down in 0.45 s and up again; a little muffled and quieter too
+int dm_c3_slow_audio(void);   // loader.c: 1 while the weapon menu's slow-down is on
+static _Atomic unsigned g_c3_slow_n; unsigned dm_c3_slow_sound(void); unsigned dm_c3_slow_sound(void) { return atomic_exchange(&g_c3_slow_n, 0); }   // how many blocks were slowed, for the log
+static void c3_slow_sound(int16_t *pcm, int fr) {
+    enum { RN = 16384, G = 4800 }; static float ring[RN][2], amt, lp_l, lp_r, ph; static uint32_t wr; float dm_c3_slow(void) __attribute__((weak));
+    float tgt = dm_c3_slow_audio() ? 1.f : 0.f;
+    static float low = 0.5f; if (tgt > 0 && dm_c3_slow) { float k = dm_c3_slow(); low = k > 0.4f ? 0.70f : k > 0.15f ? 0.52f : 0.42f; }   // 2x, 5x, 10x
+    int act = amt != tgt || amt > 0.f; if (act) atomic_fetch_add_explicit(&g_c3_slow_n, 1, memory_order_relaxed); if (!act) { lp_l = lp_r = ph = 0.f; }
+    for (int i = 0; i < fr; i++) {
+        float l = (float)pcm[2 * i], r = (float)pcm[2 * i + 1]; ring[wr % RN][0] = l; ring[wr % RN][1] = r;
+        if (act) {
+            amt = tgt > amt ? fminf(1.f, amt + 1.f / 21600.f) : fmaxf(0.f, amt - 1.f / 21600.f);
+            float e = amt * amt * (3.f - 2.f * amt), sp = 1.f - (1.f - low) * e, wet = fminf(1.f, amt * 7.f), o[2] = {0, 0}; if (amt == 0.f && tgt == 0.f) wet = 0.f;
+            ph += (1.f - sp) / (float)G; if (ph >= 1.f) ph -= 1.f;
+            for (int h = 0; h < 2; h++) {
+                float q = ph + 0.5f * (float)h; if (q >= 1.f) q -= 1.f; float d = q * (float)G, w = sinf(3.1415927f * q); w *= w; uint32_t di = (uint32_t)d; float f = d - (float)di;
+                const float *x0 = ring[(wr - di) % RN], *x1 = ring[(wr - di - 1u) % RN]; for (int c = 0; c < 2; c++) o[c] += w * (x0[c] + (x1[c] - x0[c]) * f); }
+            lp_l += 0.22f * (o[0] - lp_l); lp_r += 0.22f * (o[1] - lp_r); float g = 1.f - 0.20f * e;
+            l = (l + (lp_l - l) * wet) * g; r = (r + (lp_r - r) * wet) * g;
+            pcm[2 * i] = (int16_t)fmaxf(-32768.f, fminf(32767.f, l)); pcm[2 * i + 1] = (int16_t)fmaxf(-32768.f, fminf(32767.f, r));
+        }
+        wr++;
+    }
+}
+#endif
 static void pull_device(aout *a, uint8_t *dst, uint64_t bytes) {
     if (a->ch != 6) { pull(a, dst, bytes); return; }
     enum { BLOCK = 128, CF = 32768, CC = 23167, CL = 8224, CB = 23167 };
@@ -168,6 +199,9 @@ static OSStatus au_render(void *ctx, AudioUnitRenderActionFlags *f, const AudioT
                 (unsigned long long)(un - a->st_u0), (ubb - a->st_ub0) / (2.0 * a->ch) / (RATE / 1000.0), un != a->st_u0 && atomic_load(&a->under_quiet) == un ? " (all before the game's first sound: silence, not a gap)" : ""); a->st_fmin = ~0u; a->st_fmax = 0; a->st_qsum = 0; a->st_u0 = un; a->st_ub0 = ubb; } }
     if (a->backend != BK_AU || !pull_begin(a)) { memset(bl->mBuffers[0].mData, 0, bl->mBuffers[0].mDataByteSize); return noErr; }   // a late callback (see pull_begin)
     pull_device(a, bl->mBuffers[0].mData, bl->mBuffers[0].mDataByteSize);
+#if defined(DM_GAME_PROGRAM_ID) && DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull
+    if (device_channels(a) == 2) c3_slow_sound((int16_t *)bl->mBuffers[0].mData, (int)(bl->mBuffers[0].mDataByteSize / 4));
+#endif
     pull_end(a);
     { static int mute = -1; if (mute < 0) { const char *e = getenv("DM_AUDIO_MUTE"); mute = e && atoi(e); }   // diagnostic: the whole real-output path (AudioUnit callback pacing, background take-over) but with the output silenced (lifecycle tests on the Mac without noise)
       if (mute) memset(bl->mBuffers[0].mData, 0, bl->mBuffers[0].mDataByteSize); }

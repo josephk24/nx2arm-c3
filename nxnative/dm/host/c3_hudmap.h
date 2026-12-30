@@ -20,6 +20,10 @@ static inline int c3h_which(const char *file) {   // a mesh's file name -> the p
     for (int i = 0; i < C3H_N; i++) if (!strcasecmp(b, N[i])) return i;
     return -1;
 }
+static inline int c3h_ammo(const char *file) {   // the panels of the lower right corner: the weapon and its ammo, hud_br2.cgf its second sheet with an alien weapon
+    const char *b = file; for (const char *c = file; *c; c++) if (*c == '/' || *c == '\\') b = c + 1;
+    return !strcasecmp(b, "hud_br.cgf") || !strcasecmp(b, "hud_br2.cgf");
+}
 // What the panels show, as points of the film (AllInOne_HUD_3D.gfx): the minimap's frame, the THREAT label over it and the stance man beside it; the box at the top left
 static inline const float (*c3h_film(int panel, int *n))[2] {
     static const float MAP[5][2] = {{8.4f, 351.5f}, {8.4f, 503.6f}, {240.7f, 326.9f}, {266.9f, 451.9f}, {266.9f, 502.5f}};
@@ -112,4 +116,5 @@ static inline int c3h_under(const float s[C3H_PT][2], const float low[3], float 
     float dx = low[0] - z * s[0][0], dy = low[1] + C3H_PGAP * k / 1080 - z * s[0][1] - lean * s[0][0];
     T[0] = z; T[1] = z - 1 + 2 * dx; T[2] = ys * (1 - z - lean - 2 * dy); T[3] = -ys * lean; return 1;
 }
+static inline void c3h_away(float M[16]) { for (int c = 0; c < 4; c++) M[c] += 8 * M[12 + c]; }   // a panel not shown: four pictures to the right, out of sight
 static inline void c3h_apply(float M[16], const float T[4]) { for (int c = 0; c < 4; c++) { float x = M[c]; M[c] = T[0] * x + T[1] * M[12 + c]; M[4 + c] = T[0] * M[4 + c] + T[3] * x + T[2] * M[12 + c]; } }

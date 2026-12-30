@@ -5,6 +5,7 @@
 // The rows of a profile are its fps_locks.tsv (dm/games/game.py writes them into game_profile.h as DM_GAME_FPS_LOCKS); the notes on each row are there too
 #include "hle.h"
 #include "dm_pacing.h"   // the frame-pacing policy
+#include "game_profile.h"
 #include <mach/mach.h>
 #include <sys/mman.h>
 
@@ -115,6 +116,14 @@ static int imp_holds(uint8_t *base, int i) {
     else { int sh = 64 - 8 * k_tsize[t]; int64_t x = (int64_t)(bits << sh) >> sh, y = (int64_t)(r->cv << sh) >> sh; cmp = x < y ? -1 : x > y; }
     switch (r->cop) { case 1: return cmp < 0; case 2: return cmp <= 0; case 3: return cmp > 0; case 4: return cmp >= 0; case 5: return cmp == 0; default: return cmp != 0; }
 }
+// (c3passo1) Crysis 3 makes its 30 fps out of a 60 Hz screen by itself: after each present it sleeps until the frame has lasted 22 ms (main+0x13c2924, the value at main+0x3466bb0), and the next one falls two
+// refreshes on. Here the presents are paced already, and that sleep moved the start of each frame by as much as the one before had been short: the game's own step went from 26 to 40 ms between pictures 33 ms
+// apart, so the view and the people moved unevenly, and a long frame after a short one had 10 ms less to be in time (simulated with the logs' frame times: step against screen 3.6 ms off, 1.3 without it).
+// 0: no sleep. DM_C3_FRAME_SLEEP=1: as the game has it
+static int c3_no_sleep(const imp_chain *a) {
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_FRAME_SLEEP"); on = DM_GAME_PROGRAM_ID == 0x0100CD3010AE2000ull && !(e && atoi(e)); if (on) LOG("[c3passo] the game's own pause of 22 ms a frame is off: our pacing holds it"); }
+    return on && a->n == 1 && a->off[0] == 0x3466bb0;
+}
 static void imp_tick(uint8_t *base, int target) {
     static int nlog[IMP_MAX];
     for (int i = 0; i < g_nimp; i++) {
@@ -122,7 +131,7 @@ static void imp_tick(uint8_t *base, int target) {
         if (!imp_holds(base, i)) continue;
         uint64_t a = imp_addr(base, &r->a); if (!a) continue;
         for (int c = 0; c < r->ncopy; c++) {
-            uint64_t cur = 0, want = r->v[target == 60][c]; uint8_t *p = (uint8_t *)(uintptr_t)(a + (uint64_t)c * (uint64_t)sz);
+            uint64_t cur = 0, want = c3_no_sleep(&r->a) ? 0 : r->v[target == 60][c]; uint8_t *p = (uint8_t *)(uintptr_t)(a + (uint64_t)c * (uint64_t)sz);
             if (!rd((uint64_t)(uintptr_t)p, &cur, (size_t)sz)) break;
             if (cur == want) continue;
             dm_guest_write_prepare(p, (size_t)sz); memcpy(p, &want, (size_t)sz);

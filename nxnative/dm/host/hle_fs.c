@@ -366,15 +366,21 @@ static int host_path_ex(const char *p, char *out, size_t n, int *ro, int create)
         char normed[1024]; const char *rest = c + 1;
         if (strstr(rest, "/.")) { if (!norm_rest(rest, normed, sizeof normed)) return 0; rest = normed; }   // only paths with "." components are normalized; the rest walk component by component as before
         {   // (c3hudo1) Crysis 3: with the player's "Game HUD" on, the game's patch4.pak is read from patch4_hudorig.pak (the same pak without the moved HUD file) when it is there
-            int dm_c3_hudorig(void) __attribute__((weak));
+            int dm_c3_film(int) __attribute__((weak));
             const char *r2 = rest; while (*r2 == '/') r2++;
             int dm_c3_hints_saved(void) __attribute__((weak));   // (c3hints1) the written hints off: the same pak with them too small to see (porter: pak_gfx_scale)
+            int dm_c3_padstart(void) __attribute__((weak));   // (c3pad1) started with a controller: the game's own HUD, and its hints at their own size, always there (the menu has no row for them then)
+            if (g_mnt[i].ro && !create && !strcasecmp(r2, "patch/patch4.pak") && dm_c3_padstart && dm_c3_padstart()) {
+                char p2[160]; snprintf(p2, sizeof p2, "%s:/patch/patch4_pad.pak", g_mnt[i].name);
+                if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) { static int lg; if (!lg++) LOG("[c3pad] patch4.pak read from %s", p2); return 1; }
+            }
             if (g_mnt[i].ro && !create && !strcasecmp(r2, "patch/patch4.pak")) {
-                int ho = dm_c3_hudorig && dm_c3_hudorig(), nh = dm_c3_hints_saved && !dm_c3_hints_saved(); char p2[160];
-                for (; nh >= 0; nh--) {   // (without its file: the pak with the hints)
+                int ho = dm_c3_film && dm_c3_film(0), nh = dm_c3_hints_saved && !dm_c3_hints_saved() && !(dm_c3_padstart && dm_c3_padstart()); char p2[160]; const int nh0 = nh;
+                for (; nh >= 0; nh--) {   // (without its file: the pak with the hints; no pak with the game's own HUD film at all: as before it)
                     if (!ho && !nh) break;
                     snprintf(p2, sizeof p2, "%s:/patch/patch4%s%s.pak", g_mnt[i].name, ho ? "_hudorig" : "", nh ? "_nohint" : "");
-                    if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) { static int lg; if (!lg++) LOG("[c3hints] patch4.pak read from %s", p2); return 1; }
+                    if (host_path_ex(p2, out, n, ro, create) && !access(out, F_OK)) { static int lg; if (ho) (void)dm_c3_film(1); if (!lg++) LOG("[c3hints] patch4.pak read from %s", p2); return 1; }
+                    if (ho && !nh) { ho = 0; nh = nh0 + 1; }
                 }
             }
             int dm_c3_kill(int *, int *) __attribute__((weak)); int km, kdeg;   // (c3kill1) the silent kill's distance / angle: c3/scripts.pak from its variant (porter: pak_variants)

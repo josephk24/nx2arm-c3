@@ -124,6 +124,16 @@
   "note": "the in-game menu's Original ammo row (hle_fs.c reads this pak instead of patch4.pak)"
  },
  {
+  "op": "pak_without",
+  "pak": "patch/patch4.pak",
+  "out": "patch/patch4_pad.pak",
+  "drop": [
+   "Libs/UI/AllInOne_HUD_3D.gfx",
+   "Libs/UI/2D_Interactive.gfx"
+  ],
+  "note": "started with a controller: the game's own HUD, and its written hints at their own size (hle_fs.c reads this pak instead of patch4.pak)"
+ },
+ {
   "op": "pak_gfx_scale",
   "pak": "patch/patch4.pak",
   "entry": "Libs/UI/2D_Interactive.gfx",
