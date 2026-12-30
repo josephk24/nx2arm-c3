@@ -144,8 +144,46 @@ static _Atomic int g_set_zone;   // the sticks' touch area: 0 their circles, 1 h
 // not drawn and not touchable, on the gamepad and over the pause menu, so its corner of the screen is the game's. Back (the system's back gesture or key) and a
 // controller's Home/Menu key open the menu (handle_event); the layout editor shows it darkened. The external screen's gamepad keeps it (externalOverlay)
 static _Atomic int g_menu_btn = 1;
-static _Atomic int g_c3_aspect;   // nx2arm-c3: the start page's screen shape (settings.txt aspect=): 0 20:9 (fill), 1 16:9, 2 16:10
+// nx2arm-c3 (c3forma1): the picture's shape. The port writes 20:9 in the game's main (porter/mods mods.json pack_replace); the shape is put at those same places in memory as the main is read,
+// so the file stays as it is. Only in the exported game, which has no start page: the menu's row (settings.txt c3shape=) counts from the next start. In the app the start page chooses, as before
+static int g_c3_exported;   // this is the exported game (a package of its own), not our app
+int dm_c3_exported(void); int dm_c3_exported(void) { return g_c3_exported; }
+static _Atomic int g_c3shape = -1;   // the row: 0 automatic (by the phone's screen), 1 20:9, 2 16:9, 3 16:10; -1 no line yet: what the start page had chosen (aspect= 1 / 2), else automatic
+static int g_c3shape_old, g_c3_scr;   // aspect= as the start page wrote it; the screen's long side / short side * 1000, 0 not known
+static _Atomic int g_c3_aspect;   // this run's: 0 20:9 (fills the window), 1 16:9, 2 16:10
 int dm_c3_aspect(void) { return atomic_load(&g_c3_aspect); }
+int dm_c3_shape_saved(void); int dm_c3_shape_saved(void) { int v = atomic_load(&g_c3shape); return v >= 0 ? v : g_c3shape_old ? g_c3shape_old + 1 : 0; }
+static int c3_shape_of(int row, int scr) { return row ? row - 1 : !scr || scr >= 1950 ? 0 : scr >= 1690 ? 1 : 2; }   // automatic: 18:9 and longer 20:9, about 16:9 16:9, tablets 16:10
+void dm_c3_shape_main(uint8_t *b, size_t n, const char *dir);
+void dm_c3_shape_main(uint8_t *b, size_t n, const char *dir) {   // loader.c map_image: the main just read, still writable
+    static const float A[3] = {20.f / 9, 16.f / 9, 1.6f}; static const char *const N[3] = {"20:9", "16:9", "16:10"};
+    if (!dm_is_c3() || !g_c3_exported) return;
+    int want = c3_shape_of(dm_c3_shape_saved(), g_c3_scr), have = 0; uint32_t f[3]; memcpy(f, A, sizeof f); static uint32_t at[256]; int k = 0;
+    { char p[1100], l[4096]; snprintf(p, sizeof p, "%s/aspect.txt", dir); FILE *h = fopen(p, "r"); size_t sz = 0;   // the start page wrote the file itself: its places
+      while (h && fgets(l, sizeof l, h)) { if (!strncmp(l, "size=", 5)) sz = strtoull(l + 5, NULL, 10);
+          else if (!strncmp(l, "at=", 3) && sz == n) for (char *s = l + 3, *e; k < 256; s = e + 1) { unsigned long long o = strtoull(s, &e, 10); if (e == s) break; if (o + 4 <= n) at[k++] = (uint32_t)o; if (*e != ',') break; } }
+      if (h) fclose(h); }
+    if (k) { uint32_t v; memcpy(&v, b + at[0], 4); for (have = 0; have < 3 && f[have] != v; have++) ; for (int i = 0; i < k && have < 3; i++) { memcpy(&v, b + at[i], 4); if (v != f[have]) have = 3; } if (have == 3) k = have = 0; }   // (a new port since: its own 20:9)
+    if (want != have) {
+        if (!k) for (uint8_t *s = b; k < 256 && (s = memmem(s, n - (size_t)(s - b), f, 4)); s += 4) at[k++] = (uint32_t)(s - b);
+        if (!k || k == 256) { LOG("[RED] [c3forma] %d places of the shape in the main: it stays %s", k, N[have]); want = have; }
+        else for (int i = 0; i < k; i++) memcpy(b + at[i], &f[want], 4);
+    }
+    atomic_store(&g_c3_aspect, want);
+    LOG("[c3forma] the picture's shape: %s (row %d, screen %d.%03d, the file's %s, %d places)", N[want], dm_c3_shape_saved(), g_c3_scr / 1000, g_c3_scr % 1000, N[have], k);
+}
+static void c3_shape_screen(JNIEnv *E, jobject act) {   // the whole screen's size (the bars too), before the game's thread
+    if (!dm_is_c3() || !act || !g_c3_exported) return;
+    jclass ca = (*E)->GetObjectClass(E, act), cp = (*E)->FindClass(E, "android/graphics/Point"); jmethodID gwm = ca ? (*E)->GetMethodID(E, ca, "getWindowManager", "()Landroid/view/WindowManager;") : NULL;
+    jobject wm = gwm ? (*E)->CallObjectMethod(E, act, gwm) : NULL; if ((*E)->ExceptionCheck(E)) { (*E)->ExceptionClear(E); wm = NULL; }
+    jclass cw = wm ? (*E)->FindClass(E, "android/view/WindowManager") : NULL, cd = wm ? (*E)->FindClass(E, "android/view/Display") : NULL;
+    jobject d = cw ? (*E)->CallObjectMethod(E, wm, (*E)->GetMethodID(E, cw, "getDefaultDisplay", "()Landroid/view/Display;")) : NULL; if ((*E)->ExceptionCheck(E)) { (*E)->ExceptionClear(E); d = NULL; }
+    jobject p = d && cp ? (*E)->NewObject(E, cp, (*E)->GetMethodID(E, cp, "<init>", "()V")) : NULL;
+    if (p && cd) { (*E)->CallVoidMethod(E, d, (*E)->GetMethodID(E, cd, "getRealSize", "(Landroid/graphics/Point;)V"), p);
+        if (!(*E)->ExceptionCheck(E)) { int x = (*E)->GetIntField(E, p, (*E)->GetFieldID(E, cp, "x", "I")), y = (*E)->GetIntField(E, p, (*E)->GetFieldID(E, cp, "y", "I")); if (x > 0 && y > 0) g_c3_scr = (int)(1000ll * (x > y ? x : y) / (x > y ? y : x)); } }
+    if ((*E)->ExceptionCheck(E)) (*E)->ExceptionClear(E);
+    if (!g_c3_scr) LOG("[RED] [c3forma] the screen's size cannot be asked: automatic is 20:9");
+}
 static const int C3SLOW_X[4] = {0, 2, 5, 10};   // nx2arm-c3: the weapon menu's slow motion, how many times slower: off, 2x, 5x, 10x (settings.txt c3slowx=)
 static _Atomic int g_c3slow = 3;   // (its index in C3SLOW_X)
 float dm_c3_slow(void) { int l = atomic_load(&g_c3slow); return l > 0 && l < 4 ? 1.0f / (float)C3SLOW_X[l] : 0; }
@@ -358,7 +396,8 @@ static void settings_load(void) {
         else if (sscanf(line, "lang_it=%d", &v) == 1) atomic_store(&g_ui_it, v != 0);   // nx2arm-c3
         else if (sscanf(line, "italian=%d", &v) == 1) atomic_store(&g_c3_italian, v != 0);   // (c3lang2)
         else if (sscanf(line, "advanced=%d", &v) == 1) atomic_store(&g_c3_advanced, v != 0);   // (c3lang2)
-        else if (sscanf(line, "aspect=%d", &v) == 1) atomic_store(&g_c3_aspect, v < 0 || v > 2 ? 0 : v);   // nx2arm-c3 (written by the start page only)
+        else if (sscanf(line, "aspect=%d", &v) == 1) { g_c3shape_old = v == 1 || v == 2 ? v : 0; atomic_store(&g_c3_aspect, g_c3shape_old); }   // nx2arm-c3 (written by the start page only)
+        else if (sscanf(line, "c3shape=%d", &v) == 1 && v >= 0 && v < 4) atomic_store(&g_c3shape, v);   // (c3forma1)
         else if (!strncmp(line, "back_xy=", 8)) { int a = 0, b = 0; if (sscanf(line + 8, "%d,%d", &a, &b) == 2) { atomic_store(&g_back_fx, a); atomic_store(&g_back_fy, b); } }   // nx2arm-c3
         else if (sscanf(line, "c3slowx=%d", &v) == 1) { int l = v == 3 ? 1 : 0; for (int k = 0; k < 4; k++) if (C3SLOW_X[k] == v) l = k; atomic_store(&g_c3slow, l); }   // nx2arm-c3
         else if (sscanf(line, "hapt=%d", &v) == 1) { atomic_store(&g_hapt, v != 0); dm_haptics_android_tap_on(v != 0); }   // nx2arm-c3
@@ -464,7 +503,8 @@ static void settings_save(void) {
     fprintf(f, "lang_it=%d\n", atomic_load(&g_ui_it));   // nx2arm-c3
     if (atomic_load(&g_c3_italian)) fprintf(f, "italian=1\n");   // (c3lang2) the player's own switches, written back as they were
     if (atomic_load(&g_c3_advanced)) fprintf(f, "advanced=1\n");
-    fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), atomic_load(&g_c3_aspect), C3SLOW_X[atomic_load(&g_c3slow) & 3]);
+    fprintf(f, "hapt=%d\naspect=%d\nc3slowx=%d\n", atomic_load(&g_hapt), g_c3shape_old, C3SLOW_X[atomic_load(&g_c3slow) & 3]);
+    if (atomic_load(&g_c3shape) >= 0) fprintf(f, "c3shape=%d\n", atomic_load(&g_c3shape));   // (c3forma1) only once chosen
     if (atomic_load(&g_back_fx)) fprintf(f, "back_xy=%d,%d\n", atomic_load(&g_back_fx), atomic_load(&g_back_fy));   // nx2arm-c3   // nx2arm-c3
     if (atomic_load(&g_c3sw) >= 0) fprintf(f, "c3sw=%d\n", atomic_load(&g_c3sw));   // nx2arm-c3
     fprintf(f, "c3kd=%d\nc3ka=%d\n", atomic_load(&g_c3kd) ? 3 : 2, atomic_load(&g_c3ka) == 3 ? 360 : atomic_load(&g_c3ka) == 2 ? 240 : atomic_load(&g_c3ka) == 1 ? 180 : 140);   // (c3kill1)
@@ -1156,6 +1196,7 @@ static void c3_pads_changed(void) {   // (c3pad1) the touch rows go or come back
 }
 int dm_menu_pad(void) { return dm_is_c3() && atomic_load(&g_pads) > 0; }
 int dm_menu_pad_row(int item) {   // (c3pad1) overlay_layout.h: the row shown for one of the table's while a controller plays, -1 none: those that count only for the touch keys are not there, nor the HUD and the silent kill (the game's own)
+    if (item == OVM_C3_SHAPE && !g_c3_exported) return -1;   // (c3forma1) the app's start page has it
     if (item == OVM_C3_BOW && dm_is_c3() && !dm_c3_sw(C3SW_ZL)) return -1;   // (c3menu10) it counts only with the aim locked by a tap: there only then
     if (!dm_menu_pad()) return item == OVM_PAD && dm_is_c3() ? -1 : item;   // (c3pad4) the face buttons row: with a controller only
     switch (item) {
@@ -1390,7 +1431,7 @@ JNIEXPORT jboolean JNICALL Java_org_nx2a_GameFiles_isChinese(JNIEnv *env, jclass
 // gfx_vk_present.c draws the counter: not while the menu holds the game, except under the pause menu's Counter and Style tabs, where it shows what they change
 int dm_overlay_fps(void) { return atomic_load(&g_menu) ? atomic_load(&g_menu_tab) >= 3 && !atomic_load(&g_edit) && !atomic_load(&g_sp_on) && !atomic_load(&g_tx_on) : atomic_load(&g_set_fps); }
 int dm_overlay_sr(void) { return atomic_load(&g_set_sr); }   // gfx_vk_present.c: the present pass upscales with SGSR 1.0 when the picture grows
-int dm_overlay_stretch(void) { return atomic_load(&g_set_stretch); }   // gfx_vk_present.c: the present fills the whole window, aspect ignored
+int dm_overlay_stretch(void) { return g_c3_exported && dm_is_c3() ? !dm_c3_aspect() : atomic_load(&g_set_stretch); }   // (c3forma1) the exported Crysis 3: 20:9 fills, the other shapes have their box   // gfx_vk_present.c: the present fills the whole window, aspect ignored
 int dm_overlay_sharp(void) { return atomic_load(&g_set_sharp); }   // its Sharpness, percent
 static void menu_open(int hi) {
     if (!atomic_load(&g_running) || atomic_exchange(&g_menu, 1)) return;
@@ -1600,6 +1641,7 @@ static void menu_do(int item) {
     else if (item == OVM_C3_ICO) {   // (c3styles1) Icons: colour <-> green, kept for the next start (the images are read once, at the game's start)
         atomic_store(&g_c3ico, (atomic_load(&g_c3ico) + 1) % 2); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
+    else if (item == OVM_C3_SHAPE) { atomic_store(&g_c3shape, (dm_c3_shape_saved() + 1) % 4); atomic_fetch_add(&g_fps_ver, 1); settings_save(); }   // (c3forma1) from the next start
     else if (item == OVM_C3_KD) {   // (c3kill3) the silent kill: the next choice, from the next start
         int v = (dm_c3_kill_saved() + 1) % 3; atomic_store(&g_c3kd, v != 0); atomic_store(&g_c3ka, v ? v + 1 : 0); atomic_fetch_add(&g_fps_ver, 1); settings_save();
     }
@@ -3816,6 +3858,8 @@ int dm_front_boot(const char *root, const char *internal, int32_t dpi, int32_t s
     if (!romfs_readable(env, activity, internal, sdk)) { g_quit = 1; return 1; }   // after the save manager's requests, which need no RomFS
     c3_pad_start(env);   // before anything asks which HUD this run has
     settings_load();
+    g_c3_exported = !strstr(internal, "/com.nx.arm.c3");
+    c3_shape_screen(env, activity);   // (c3forma1)
     if (dm_is_c3() && getenv("DM_ROMFS")) c3_intro_cfg(getenv("DM_ROMFS"), dm_c3_intro());   // (c3loghi1)
     g_vm = jvm;
     { pthread_t w; if (!pthread_create(&w, NULL, pad_watch, jvm)) pthread_detach(w); }

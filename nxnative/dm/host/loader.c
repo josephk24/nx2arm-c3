@@ -724,10 +724,12 @@ static void module_slack(module_t *m) { (void)m; }
 #endif
 
 void dm_x18_module(module_t *m) __attribute__((weak));   // android/x18_native.c: the rewriter's x18 stubs, while the code is still writable
+void dm_c3_shape_main(uint8_t *image, size_t len, const char *dir) __attribute__((weak));   // nx2arm-c3 (c3forma1): android/front_android.c
 static void map_image(module_t *m, const char *dir) {
     char path[1024]; snprintf(path, sizeof path, "%s/%s.patched.bin", dir, m->name);
     LOG("module %s loads from %s", m->name, path);
     size_t sz; uint8_t *raw = slurp(path, &sz);
+    if (dm_c3_shape_main && !strcmp(m->name, "main")) dm_c3_shape_main(raw, sz, dir);
     if (m->patch_off < 0) {
         // Patch area before the base: file = the first part of the image (text + ro + data) + patch area; bss and the key page are anonymous zero pages. The gap from the patch area's end to the base is left inaccessible (PROT_NONE)
         uint64_t pre = (uint64_t)-m->patch_off, fl = m->file_image_len;

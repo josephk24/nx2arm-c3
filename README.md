@@ -48,7 +48,7 @@ Taken on the test phone (game in Italian): an alien weapon in hand, its way out 
 - Helpers for touch. Automatic armour is on at the start; turn on the others if you want them: quick arrow choice, aim locked with a tap, slow motion in the weapon menu, a wider silent kill.
 - Physical controllers: connect one and the touch keys go away by themselves, disconnect it and they come back.
 - Saves export and import.
-- **Export APK** (beta) on the start page: installs your ported game as an app of its own on this phone, through Android's Wireless debugging (Wi-Fi on, USB cable out) or the free [Shizuku](https://shizuku.rikka.app/) app. It holds your game's files: do not share it.
+- **Export APK** (beta) on the start page: installs your ported game as an app of its own on this phone, through Android's Wireless debugging (Wi-Fi on, USB cable out) or the free [Shizuku](https://shizuku.rikka.app/) app. Your saves do not go with it: use Export save and Import save in the game's menu. The screen's shape can be changed in its own menu (GRAPHICS tab, *Screen shape*, from the next start). It holds your game's files: do not share it.
 - Everything else comes from nx2Arm and nx2android (the porting pipeline, the Horizon host, the Vulkan backend).
 
 ## Playing with the touch gamepad

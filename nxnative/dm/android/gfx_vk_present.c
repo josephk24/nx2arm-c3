@@ -131,7 +131,7 @@ static int c3_blink_start_ok(int64_t nowns, uint32_t hm) { static int64_t last =
 __attribute__((weak)) int dm_overlay_stretch(void) { return 0; }
 static _Atomic int g_c3_pic_aspect;   // nx2arm-c3: the shape of the picture on the screen, width / height * 10000 (0 before the first frame)
 int dm_c3_pic_aspect(void) { return atomic_load(&g_c3_pic_aspect); }
-int dm_c3_aspect(void) __attribute__((weak));   // nx2arm-c3: front_android.c   // front_android.c: the pause menu's Fill screen (settings.txt stretch=, the env.txt DM_VK_STRETCH default)
+int dm_c3_aspect(void) __attribute__((weak)), dm_c3_exported(void) __attribute__((weak));   // nx2arm-c3: front_android.c   // front_android.c: the pause menu's Fill screen (settings.txt stretch=, the env.txt DM_VK_STRETCH default)
 __attribute__((weak)) int dm_overlay_sharp(void) { return 0; }   // front_android.c: and its Sharpness (settings.txt sharpness=, percent)
 __attribute__((weak)) int dm_save_note(char *out, int cap) { if (cap > 0) out[0] = 0; return OVX_IDLE; }   // front_android.c: the save manager's rows
 __attribute__((weak)) int dm_save_rows(ov_srow rows[OVM_VIEW_ROWS]) { (void)rows; return 0; }
@@ -1006,6 +1006,7 @@ static const char *ovm_label(int it) {
     case OVM_C3_DLOOK: return TR("Direct look (beta)", "直接视角 (beta)");   // (c3dlook1)
     case OVM_C3_KD: return TR("Silent kill difficulty (restart)", "暗杀（重启）");   // (c3kill3) the user: one row, easy or the game's own, with what each means
     case OVM_C3_HINTS: return TR("Written hints (restart)", "文字提示（重启）");   // (c3hints1)
+    case OVM_C3_SHAPE: return TR("Screen shape (restart)", "画面比例（重启）");   // (c3forma1)
     case OVM_C3_ARR: return TR("Bow: quick arrow choice", "弓：快速选箭");   // (c3scelta1)
     case OVM_C3_SKP: return TR("Silent kill button", "暗杀按键");   // (c3silpop1)
     case OVM_C3_HUDO: return TR("Original ammo (restart)", "原版弹药（重启）");   // (c3hudo1)
@@ -1051,9 +1052,11 @@ int dm_c3_icostyle(void) __attribute__((weak));   // (c3styles3) the style this 
 int dm_c3_hudsz_idx(void) __attribute__((weak)), dm_c3_hudpos_saved(void) __attribute__((weak));   // nx2arm-c3 (c3hud1): front_android.c
 int dm_c3_menu_sym(uint32_t btn) __attribute__((weak));   // loader.c
 int dm_c3_cross_off(void) __attribute__((weak)), dm_c3_act(void) __attribute__((weak)), dm_c3_hstyle(void) __attribute__((weak)), dm_c3_tabst(void) __attribute__((weak)), dm_c3_ammo_on(void) __attribute__((weak)), dm_c3_ctl_mode(void) __attribute__((weak)), dm_c3_cloakst(void) __attribute__((weak)), dm_c3_top(void) __attribute__((weak));   // nx2arm-c3 (c3menu1): front_android.c, the menu style rows (live)
-static int ov_val_n(int it) { return it == OVM_C3_KD ? 3 : it == OVM_C3_HSTYLE ? 4 : it == OVM_C3_CLOAKST ? 2 : it == OVM_C3_JCS ? 3 : it == OVM_C3_ICO || it == OVM_C3_HUDO || it == OVM_C3_HINTS || it == OVM_C3_SKP || it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 4 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
+int dm_c3_shape_saved(void) __attribute__((weak));   // (c3forma1) front_android.c
+static int ov_val_n(int it) { return it == OVM_C3_SHAPE ? 4 : it == OVM_C3_KD ? 3 : it == OVM_C3_HSTYLE ? 4 : it == OVM_C3_CLOAKST ? 2 : it == OVM_C3_JCS ? 3 : it == OVM_C3_ICO || it == OVM_C3_HUDO || it == OVM_C3_HINTS || it == OVM_C3_SKP || it == OVM_C3_ACT || it == OVM_C3_TABST || it == OVM_C3_AMMO ? 2 : it == OVM_C3_HSTYLE || it == OVM_C3_CTL ? 3 : it == OVM_C3_HUDSZ ? 4 : it == OVM_C3_HUDPOS ? 2 : it == OVM_C3_SLOW ? 4 : it == OVM_C3_USE ? 2 : it == OVM_POS ? FPSO_POS_N : it == OVM_COLOUR ? FPSO_COLOUR_N : it == OVM_OUTLINE ? FPSO_OUTLINE_N : it == OVM_SIZE ? FPSO_SIZE_N : it == OVM_PIN ? 3 : 0; }   // the choice rows' values
 int dm_ov_choices(int item) { return ov_val_n(item); }   // (c3menu7) front_android.c: back is all the others forward
 static const char *ov_val_name(int it, int v) {
+    if (it == OVM_C3_SHAPE) return v == 1 ? "20:9" : v == 2 ? "16:9" : v == 3 ? "16:10" : TR("Automatic", "自动");   // (c3forma1)
     if (it == OVM_C3_KD) return v == 2 ? TR("Very easy (3 m, 360)", "很简单 (3 m, 360)") : v ? TR("Easy (3 m, 240)", "简单 (3 m, 240)") : TR("Original (2 m, 140)", "原版 (2 m, 140)");   // (c3kill3)
     if (it == OVM_PIN) return v == 1 ? "40" : v == 2 ? "60" : "30";
     if (it == OVM_C3_HUDSZ) return v == 1 ? "80%" : v == 2 ? "90%" : v == 3 ? "100%" : "70%";
@@ -1074,7 +1077,7 @@ static const char *ov_val_name(int it, int v) {
     if (it == OVM_C3_USE) return v ? TR("Fixed", "固定") : TR("Pop-up", "弹出");   // (c3use2026-12-18) two only   // nx2arm-c3: the three new ones are still being refined
     return it == OVM_POS ? FPSO_POS_NAMES[v] : it == OVM_COLOUR ? FPSO_COLOUR_NAMES[v] : it == OVM_OUTLINE ? FPSO_OUTLINE_NAMES[v] : FPSO_SIZE_NAMES[v];
 }
-static int ov_val_cur(int it, int o) { return it == OVM_C3_KD ? (dm_c3_kill_saved ? dm_c3_kill_saved() : 0) : it == OVM_C3_HINTS ? (dm_c3_hints_saved ? dm_c3_hints_saved() : 1) : it == OVM_C3_SKP ? (dm_c3_silpop ? dm_c3_silpop() : 0) : it == OVM_C3_HUDO ? (dm_c3_hudorig ? dm_c3_hudorig() : 0) : it == OVM_C3_ICO ? (dm_c3_icostyle_saved ? dm_c3_icostyle_saved() : 0) : it == OVM_C3_JCS ? (dm_c3_sw ? (dm_c3_sw(C3SW_JCOFF) ? 0 : dm_c3_sw(C3SW_JCTS) ? 2 : 1) : 0) : it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_cross_off ? dm_c3_cross_off() : 1) : it == OVM_C3_HSTYLE ? (dm_c3_hudrow ? dm_c3_hudrow() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos_saved ? dm_c3_hudpos_saved() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
+static int ov_val_cur(int it, int o) { return it == OVM_C3_SHAPE ? (dm_c3_shape_saved ? dm_c3_shape_saved() : 0) : it == OVM_C3_KD ? (dm_c3_kill_saved ? dm_c3_kill_saved() : 0) : it == OVM_C3_HINTS ? (dm_c3_hints_saved ? dm_c3_hints_saved() : 1) : it == OVM_C3_SKP ? (dm_c3_silpop ? dm_c3_silpop() : 0) : it == OVM_C3_HUDO ? (dm_c3_hudorig ? dm_c3_hudorig() : 0) : it == OVM_C3_ICO ? (dm_c3_icostyle_saved ? dm_c3_icostyle_saved() : 0) : it == OVM_C3_JCS ? (dm_c3_sw ? (dm_c3_sw(C3SW_JCOFF) ? 0 : dm_c3_sw(C3SW_JCTS) ? 2 : 1) : 0) : it == OVM_C3_CLOAKST ? (dm_c3_cloakst ? dm_c3_cloakst() : 0) : it == OVM_C3_ACT ? (dm_c3_cross_off ? dm_c3_cross_off() : 1) : it == OVM_C3_HSTYLE ? (dm_c3_hudrow ? dm_c3_hudrow() : 0) : it == OVM_C3_TABST ? (dm_c3_tabst ? dm_c3_tabst() : 0) : it == OVM_C3_AMMO ? (dm_c3_ammo_on ? !dm_c3_ammo_on() : 0) : it == OVM_C3_CTL ? (dm_c3_ctl_mode ? dm_c3_ctl_mode() : 0) : it == OVM_C3_HUDSZ ? (dm_c3_hudsz_idx ? dm_c3_hudsz_idx() : 0) : it == OVM_C3_HUDPOS ? (dm_c3_hudpos_saved ? dm_c3_hudpos_saved() : 0) : it == OVM_C3_SLOW ? (dm_c3_slow_level ? dm_c3_slow_level() : 4) : it == OVM_C3_USE ? ov_use_mode() : it == OVM_PIN ? ov_fps_pin_cur() : it == OVM_POS ? fpso_pos(o) : it == OVM_COLOUR ? fpso_colour(o) : it == OVM_OUTLINE ? fpso_outline(o) : fpso_size(o); }
 static float ov_val_w(int it, int is) {   // the widest value's width
     float w = 0; for (int v = 0; v < ov_val_n(it); v++) w = fmaxf(w, cv_text_w(ov_val_name(it, v), is)); return w;
 }
@@ -3749,9 +3752,11 @@ static enum present_result present_window(vkimg_t *im, const int crop[4], double
     }
     int stretch = dm_overlay_stretch() != 0;   // the pause menu's Fill screen row (settings.txt stretch=), with env.txt's DM_VK_STRETCH as the default until chosen
     int dw, dh, dx, dy; double s;
-    if (stretch) { dw = g_sext.width; dh = g_sext.height; dx = dy = 0; }   // the picture fills the window, aspect ignored
+    if (stretch && dm_c3_exported && dm_c3_exported() && dm_external_active()) {   // (c3forma1) a TV plugged in while the game runs in 20:9: the picture whole, bars above and below, not squeezed
+        double r = 20.0 / 9.0; dw = (int)g_sext.width; dh = (int)(dw / r); if (dh > (int)g_sext.height) { dh = (int)g_sext.height; dw = (int)(dh * r); } dx = ((int)g_sext.width - dw) / 2; dy = ((int)g_sext.height - dh) / 2; }
+    else if (stretch) { dw = g_sext.width; dh = g_sext.height; dx = dy = 0; }   // the picture fills the window, aspect ignored
     else { s = fmin((double)g_sext.width / cw, (double)g_sext.height / ch); dw = (int)(cw * s), dh = (int)(ch * s), dx = ((int)g_sext.width - dw) / 2, dy = ((int)g_sext.height - dh) / 2;
-        int ca = dm_c3_aspect ? dm_c3_aspect() : 0;   // nx2arm-c3: 16:9 / 16:10 chosen on the start page: the box has that shape (the game's own targets are 16:10 whatever it draws)
+        int ca = dm_c3_aspect ? dm_c3_aspect() : 0;   // nx2arm-c3: 16:9 / 16:10 chosen on the start page, or in the exported game's menu: the box has that shape (the game's own targets are 16:10 whatever it draws)
         if (ca) { double r = ca == 1 ? 16.0 / 9.0 : 1.6; dh = (int)g_sext.height; dw = (int)(dh * r); if (dw > (int)g_sext.width) { dw = (int)g_sext.width; dh = (int)(dw / r); }
                   dx = ((int)g_sext.width - dw) / 2; dy = ((int)g_sext.height - dh) / 2; } }
     { float y0, bh; if (!stretch && dm_overlay_visible() == 1 && ov_band((float)g_sext.width, (float)g_sext.height, &y0, &bh)) {   // the picture across the top, the gamepad under it (ov_band: never on an external display, whose gamepad stays on the phone)

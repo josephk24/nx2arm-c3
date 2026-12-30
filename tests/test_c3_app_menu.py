@@ -17,7 +17,7 @@ class C3AppMenu(unittest.TestCase):
         label = {}
         for k, v in re.findall(r'case (OVM_\w+): return TR\("([^"]*)"', body): label.setdefault(k, v)
         t = h[h.rindex('OVM_TAB_ITEMS[OVM_TABS][OVM_PER_TAB] = {{OVM_PAD'):]; t = re.sub(r'//.*', '', t[t.index('= {{') + 3:t.index('}};') + 2])
-        game = [[re.sub(r'\s*\((beta, )?restart\)', lambda m: ' (beta)' if m[1] else '', label.get(x, x)) for x in re.findall(r'OVM_\w+', r) if x not in ('OVM_LANG', 'OVM_PAD')]   # (Face buttons: with a controller only)
+        game = [[re.sub(r'\s*\((beta, )?restart\)', lambda m: ' (beta)' if m[1] else '', label.get(x, x)) for x in re.findall(r'OVM_\w+', r) if x not in ('OVM_LANG', 'OVM_PAD', 'OVM_C3_SHAPE')]   # (Face buttons: with a controller only; Screen shape: in the exported game only)
                 for r in re.findall(r'\{([^{}]*)\}', t)]
         game = [['Profile' if x == 'OVM_PIN' else x for x in r] for r in game]
         tabs = kt[kt.index('val tabs:'):].split('Triple("')[1:]
