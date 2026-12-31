@@ -937,6 +937,16 @@ static void c3_car_set(int on, const char *why) {
     if (on) g_c3x_car_t = now_ns(); if (g_c3x_car == on) return; g_c3x_car = on; g_c3x_car_keys = 0;
     static int n; if (n++ < 200) LOG("[c3car] %s (%s)", on ? "in a vehicle: its pad" : "out: the game's pad", why);
 }
+// (c3auto2) a checkpoint loaded already in the vehicle brings no xi_v_ hint: the game's own link of the player to the vehicle (c3_cam.c) brings the pad too, after half a second of it, and
+// takes it away as soon as the player is on foot again
+int dm_c3_tied(void) __attribute__((weak));
+static void c3_car_tick(int64_t now) {
+    static int64_t since; static int ours;
+    int t = dm_c3_tied ? dm_c3_tied() : -1;
+    if (t < 0) { since = 0; return; }
+    if (t) { if (!since) since = now; if (now - since >= 500000000ll) { c3_car_set(1, "the game: the player is in a vehicle"); ours = 1; } }
+    else { since = 0; if (ours) { ours = 0; c3_car_set(0, "the game: on foot again"); } }
+}
 uint32_t dm_c3_car_keys(void);
 uint32_t dm_c3_car_keys(void) { return g_c3x_car_keys; }   // front_android.c
 static void c3_ctx_hint(const char *act, int b, uint64_t w) {
@@ -1210,6 +1220,7 @@ uint32_t dm_c3_ctx_mask(void) {
     g_c3x_ctx = ctx; g_c3x_mask = m;   // (patch-c3ctx3)
     c3_slow_tick(ctx);   // (patch-c3slow1)
     c3_skip_tick(ctx);
+    c3_car_tick(now);   // (c3auto2)
     if (g_c3x_car && g_c3h_press[3] > g_c3x_car_t + 500000000 && now - g_c3h_press[3] > 4000000000LL) c3_car_set(0, "4 s after Y");   // (c3auto)
     c3aa_tick(ctx);   // (patch-c3aa1)
     return m;

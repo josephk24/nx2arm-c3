@@ -964,8 +964,9 @@ int dm_c3_x_in_cross(void) {   // (c3bomba1) the weapons key (X) is in the wheel
 }
 int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in play and in the editor
     (void)layout; if (ctl < 0 || ctl >= OV_N) return 0;
-    if (atomic_load(&g_cset) == 4) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; int k = ov_c3_car(c);   // (c3auto) only the vehicle's keys. The user: go, brake and get out are enough; the others come when the game's hint asks for them, and stay until the player gets out (the editor shows them all)
-        uint32_t dm_c3_car_keys(void); return c->kind != OV_STICK_L && c->kind != OV_MENU && (k < 0 || (k != 0 && k != 1 && k != 3 && !atomic_load(&g_edit) && !(dm_c3_car_keys() & c->btn))); }
+    if (atomic_load(&g_cset) == 4) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; int k = ov_c3_car(c);   // (c3auto) only the vehicle's keys. The user: go, brake and get out are enough, and the gun (c3auto2: no hint of the game ever asks for it); the others come when the game's hint asks for them, and stay until the player gets out (the editor shows them all)
+        uint32_t dm_c3_car_keys(void); if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_NIGHTVIS) return 0;   // (c3auto3) the user: night vision was missing in the vehicle
+        return c->kind != OV_STICK_L && c->kind != OV_MENU && (k < 0 || (k != 0 && k != 1 && k != 3 && k != 6 && !atomic_load(&g_edit) && !(dm_c3_car_keys() & c->btn))); }
     if (atomic_load(&g_cset) != 0) return 0;
     { float m[4]; if (!atomic_load(&g_edit) && c3_mapkey_is(&OV_LAYOUTS[0][ctl]) && c3_maptap(m)) return 0; }   // (c3hud1) the visor key is on the minimap's corner: shown there although the wheel has it
     if (OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_C3_BTN_GRENADE && dm_c3_gren_x() >= 0) return 1;   // (c3gren1) X does the grenade (double tap)

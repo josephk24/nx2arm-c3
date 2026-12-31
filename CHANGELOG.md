@@ -34,6 +34,7 @@ Fixed: turning the view under the grab hand no longer grabs by itself; slide ove
 The weapon menu's keys say what they change, with a picture and a name: sight, barrel, under the barrel, ammo, arrows, the bow's power.
 Jump and look with one thumb: keep your finger on the jump key and move it to turn the view.
 Fixed: some scenes could not be skipped with the reload key, although the game asked for Y. The small Y goes away as soon as the scene is over.
+In a vehicle: its keys come also when you load a checkpoint already on board. The gun's key is always there, and so is night vision.
 The makers' logos are back at the start of the game, in the middle of the screen.
 The reload key has a new picture: a round arrow with a bullet in it.
 In the pad editor the action cross lights up when you drag a key that can go in it, and it is easier to hit: hold the key over it for a moment and it opens.

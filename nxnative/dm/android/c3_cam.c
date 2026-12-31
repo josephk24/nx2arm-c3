@@ -97,6 +97,8 @@ int dm_c3_view_still(void) {
     if (still) atomic_store(&until, now + 200000000ll);
     return still || now < atomic_load(&until);
 }
+// (c3auto2) the player is in a vehicle, as the game has it: 1 yes, 0 on foot, -1 no view made just now (a load, a menu, a film)
+int dm_c3_tied(void) { int64_t seen = atomic_load(&g_seen); return !seen || mono() - seen >= GAP ? -1 : atomic_load(&g_tied) != 0; }
 int dm_c3_dlook_state(void) { return !atomic_load(&g_on) ? 0 : ready() ? 1 : 2; }   // gfx_vk_present.c's counter: 0 switched off, 1 the finger turns the view, 2 the gyroscope meanwhile (a vehicle, a load)
 void dm_c3_dlook_tick(int on) { atomic_store(&g_on, on); }   // front_android.c, with each gyroscope sample
 void dm_c3_dlook_set_ratios(double ry, double rp) {   // front_android.c, from settings.txt (c3dlr=). A full turn of the finger is about one of the view (2 pi): anything far from it was learnt wrong
@@ -106,6 +108,7 @@ int dm_c3_dlook_ratios(double *ry, double *rp) { *ry = g_ratio[1]; *rp = g_ratio
 #else
 int dm_c3_dlook_add(double ax, double ay, int on) { (void)ax; (void)ay; (void)on; return 0; }
 int dm_c3_dlook_state(void) { return 0; }
+int dm_c3_tied(void) { return -1; }
 int dm_c3_view_still(void) { return 0; }
 void dm_c3_dlook_tick(int on) { (void)on; }
 void dm_c3_dlook_set_ratios(double ry, double rp) { (void)ry; (void)rp; }
