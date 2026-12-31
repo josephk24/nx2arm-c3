@@ -6,7 +6,7 @@ from PIL import Image
 import c3_buttons_recolor as R
 from c3_chevron_icon import SHEET, DELTA
 
-g = Image.open(SHEET).convert('RGBA').crop((1336, 3211, 1460, 3335)); g = g.crop(g.getbbox()); f = 116 / max(g.size); g = g.convert('RGBa').resize((round(g.width * f), round(g.height * f)), Image.LANCZOS).convert('RGBA')
+g = Image.open(SHEET).convert('RGBA').crop((1336, 3211, 1460, 3335)); g = g.crop(g.getbbox()); f = 72 / max(g.size); g = g.convert('RGBa').resize((round(g.width * f), round(g.height * f)), Image.LANCZOS).convert('RGBA')
 head, lit = R.load(str(DELTA)); assert len(head['ops']) == 1 and head['ops'][0][0] != 'c', 'not one literal'
 i, e, _, w, h, _ = next(t for t in R.bitmaps(lit) if t[2] == 42251); im = Image.new('RGBA', (w, h)); im.paste(g, ((w - g.width) // 2, (h - g.height) // 2)); q = bytearray(); t = im.tobytes()
 for k in range(0, len(t), 4): r, gr, b, v = t[k:k + 4]; q += bytes((v, r * v // 255, gr * v // 255, b * v // 255))
