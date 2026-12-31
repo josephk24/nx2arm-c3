@@ -13,7 +13,7 @@ The release page has the APK and the full notes: <https://github.com/zFitness/nx
 The touch keys answer at the touch. The weapon menu, the hand, the bow, the explosives, the fire mode and night vision use the game's own keyboard commands: a controller's keys wait to see if you hold them, these do not.
 Grabbing an enemy, taking a weapon and opening the weapon menu happen as soon as you press.
 The left stick reaches full speed at the ring you see, not far outside it.
-New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. The dots on the key show which arrows you have: the ringed one is on the bow, an empty grey one is finished. A row in the ASSIST tab turns it on or off.
+New: Bow, quick arrow choice. Hold the bow key and slide a little to an arrow. With the bow in hand the arrow changes as you slide, without lifting; a small circle goes through all four. The dots on the key show which arrows you have: the ringed one is on the bow, an empty grey one is finished. A row in the ASSIST tab turns it on or off.
 Arrows that are finished show at once, with any weapon in hand.
 Slow motion in the weapon menu starts sooner and you can tell: the edges of the screen take a soft light, the sound slows down a little and the view turns more slowly.
 The aim key has a new, slimmer sight in a thin circle, easier to see on a bright scene; the game's hints show the same one. It lights up while you hold it. Slimmer bow pictures on the fire key.
@@ -32,6 +32,8 @@ Use button is back, in the HUD tab: Pop-up (the hand comes when there is somethi
 Fixed: the weapon key touched right after the bow key was lost; now it goes in as soon as the bow is ready.
 Fixed: turning the view under the grab hand no longer grabs by itself; slide over the hand, or tap it.
 The weapon menu's keys say what they change, with a picture and a name: sight, barrel, under the barrel, ammo, arrows, the bow's power.
+Jump and look with one thumb: keep your finger on the jump key and move it to turn the view.
+Fixed: some scenes could not be skipped with the reload key, although the game asked for Y. The small Y goes away as soon as the scene is over.
 The makers' logos are back at the start of the game, in the middle of the screen.
 The reload key has a new picture: a round arrow with a bullet in it.
 In the pad editor the action cross lights up when you drag a key that can go in it, and it is easier to hit: hold the key over it for a moment and it opens.

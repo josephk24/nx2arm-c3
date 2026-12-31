@@ -2802,12 +2802,21 @@ static void c3_wheel_do(int ctl) {   // (patch-c3wsel1) control ctl's action, as
 static _Atomic int64_t g_arr_t; static _Atomic int g_arr_on, g_arr_sel = -1, g_arr_x, g_arr_y, g_arr_ox, g_arr_oy;
 void dm_c3_arrow_ask(void) __attribute__((weak)); void dm_c3_arrow_set(int k) __attribute__((weak)); int dm_c3_arrow_mask(void) __attribute__((weak)), dm_c3_arrow_on(void) __attribute__((weak)), dm_c3_bow_now(void) __attribute__((weak));
 static _Atomic int g_arr_W = 2400, g_arr_H = 1080; static void c3_arrows_place(float W, float H);   // the window, from the last touch
+// (c3freccia3) the user: with the bow in hand the arrow changes as the finger passes over it, not only as it lifts. On its picture at once; pointed at from outside the pictures after 30 ms, else going from one
+// to the next asked for the one between. Seen by whoever comes first, a touch or the drawing. A bow taken out by this same touch: as the finger lifts, as before
+static _Atomic int g_arr_live, g_arr_onp, g_arr_done = -1; static _Atomic int64_t g_arr_sel_t; static int g_bk_id, g_bk_done;
+static void c3_arrows_live(void) {
+    int s = atomic_load(&g_arr_sel), o = atomic_load(&g_arr_done); if (s < 0 || s == o || !atomic_load(&g_arr_live) || !atomic_load(&g_arr_on)) return;
+    if (!atomic_load(&g_arr_onp) && mono_ns() - atomic_load(&g_arr_sel_t) < 30000000) return;
+    int m = dm_c3_arrow_mask ? dm_c3_arrow_mask() : -1; if (!(m >> s & 1) || dm_c3_ctx_mask() != ~0u || dm_c3_bow_now() != 1) return;
+    if (atomic_compare_exchange_strong(&g_arr_done, &o, s)) dm_c3_arrow_set(s);
+}
 static int c3_arrows_open(void) {
-    if (atomic_load(&g_arr_on)) return 1; int64_t t = atomic_load(&g_arr_t); if (!t || mono_ns() - t < 300000000 || !dm_c3_arrow_on || !dm_c3_arrow_on() || atomic_load(&g_pads)) return 0;
-    int z = 0; if (atomic_compare_exchange_strong(&g_arr_on, &z, 1)) { c3_arrows_place((float)atomic_load(&g_arr_W), (float)atomic_load(&g_arr_H)); atomic_store(&g_arr_sel, -1); dm_c3_arrow_ask(); c3_wheel_buzz(); }
+    if (atomic_load(&g_arr_on)) return 1; int64_t t = atomic_load(&g_arr_t); if (!t || mono_ns() - t < 200000000 /* (c3freccia1) was 0.3 s */ || !dm_c3_arrow_on || !dm_c3_arrow_on() || atomic_load(&g_pads)) return 0;
+    int z = 0; if (atomic_compare_exchange_strong(&g_arr_on, &z, 1)) { c3_arrows_place((float)atomic_load(&g_arr_W), (float)atomic_load(&g_arr_H)); atomic_store(&g_arr_sel, -1); atomic_store(&g_arr_done, -1); atomic_store(&g_arr_live, dm_c3_bow_now && dm_c3_bow_now() == 1 && !(g_bk_id >= 0 && g_bk_done)); dm_c3_arrow_ask(); c3_wheel_buzz(); }
     return 1;
 }
-int dm_c3_arrows(int *sel, float *x, float *y); int dm_c3_arrows(int *sel, float *x, float *y) { int o = c3_arrows_open(); *sel = atomic_load(&g_arr_sel); *x = (float)atomic_load(&g_arr_ox); *y = (float)atomic_load(&g_arr_oy); return o; }   // gfx_vk_present.c: they are drawn round x, y
+int dm_c3_arrows(int *sel, float *x, float *y); int dm_c3_arrows(int *sel, float *x, float *y) { int o = c3_arrows_open(); if (o) c3_arrows_live(); *sel = atomic_load(&g_arr_sel); *x = (float)atomic_load(&g_arr_ox); *y = (float)atomic_load(&g_arr_oy); return o; }   // gfx_vk_present.c: they are drawn round x, y
 // (c3frecce2) the user: hard to slide to one. They were drawn round the cross while the way was measured from the finger, off to its side. (c3frecce4) Round the finger they were under it: round the
 // cross (or the bow's own key) again, moved in from the screen's edge, and the finger's place is measured from there too: it goes to the picture it sees. Nothing is chosen until it has really moved
 static int we_wheel_ctl(void); static _Atomic int g_arr_ctl = -1;   // the control they are round
@@ -2816,16 +2825,23 @@ static void c3_arrows_place(float W, float H) {
 }
 // (c3scelta1) the user: once open the way was too long: it was measured from the arrows' middle, which the finger is off from. A small movement (0.022 of the height, about 1.5 mm) from where the finger was as they
 // opened is enough now, in the arrow's direction; the start follows a finger that goes on, so another one is as near; a finger that is on a picture takes that one. Back at the start: none
+// (c3freccia1) the user: from the cross he had to go right onto the arrow. The finger that has slid to the bow's place is on one of the pictures as they open, and that one won over the way it moved: the picture it
+// starts on counts only once the finger has left it
+static int c3_arrow_at(float x, float y, float H) {   // the picture under x, y, -1 none
+    for (int i = 0; i < 4; i++) { float a = ov_c3_wheel_angle(i, 4); if (hypotf(x - (float)atomic_load(&g_arr_ox) - cosf(a) * OV_C3_ARR_R * H, y - (float)atomic_load(&g_arr_oy) - sinf(a) * OV_C3_ARR_R * H) < 0.5f * OV_C3_ARR_D * H) return i; }
+    return -1;
+}
+// (c3freccia4) the user: the way from one to the next was too long (12 mm between two pictures). As a small stick: its middle where the finger was as they opened, 0.028 of the height (about 2 mm) one way picks that
+// way's arrow, a small circle passes over the four. The middle follows a finger that goes further than 0.040. A picture counts for a finger that really goes to it: any but the one it started on, and that one too after another
 static int c3_arrows_move(float x, float y, float H) {   // the finger at x, y: the kind it points at, -1 none
-    static int64_t of; static int moved; static float sx, sy; int64_t t = atomic_load(&g_arr_t); if (t != of) { of = t; moved = 0; sx = (float)atomic_load(&g_arr_x); sy = (float)atomic_load(&g_arr_y); }
-    float dx = x - sx, dy = y - sy, d = hypotf(dx, dy); if (d >= 0.022f * H) moved = 1;
-    int s = -1, cur = atomic_load(&g_arr_sel);
-    if (moved) {
-        for (int i = 0; i < 4 && s < 0; i++) { float a = ov_c3_wheel_angle(i, 4); if (hypotf(x - (float)atomic_load(&g_arr_ox) - cosf(a) * OV_C3_ARR_R * H, y - (float)atomic_load(&g_arr_oy) - sinf(a) * OV_C3_ARR_R * H) < 0.5f * OV_C3_ARR_D * H) s = i; }
-        if (s < 0) s = c3_wheel_pick(dx, dy, 0.022f * H, cur, 4);
-        if (d > 0.045f * H) { sx = x - dx * 0.045f * H / d; sy = y - dy * 0.045f * H / d; }
-    }
-    atomic_store(&g_arr_sel, s); return s;
+    static int64_t of; static int on0, far; static float sx, sy; int64_t t = atomic_load(&g_arr_t);
+    if (t != of) { of = t; far = 0; sx = (float)atomic_load(&g_arr_x); sy = (float)atomic_load(&g_arr_y); on0 = c3_arrow_at(sx, sy, H); }
+    int at = c3_arrow_at(x, y, H), cur = atomic_load(&g_arr_sel); if (at >= 0 && at != on0) far = 1;
+    float dx = x - sx, dy = y - sy, d = hypotf(dx, dy), tr = 0.040f * H;
+    int s = far && at >= 0 ? at : c3_wheel_pick(dx, dy, 0.028f * H, cur, 4);
+    if (d > tr) { sx = x - dx * tr / d; sy = y - dy * tr / d; }
+    atomic_store(&g_arr_onp, s >= 0 && s == at && far); if (s != cur) atomic_store(&g_arr_sel_t, mono_ns());
+    atomic_store(&g_arr_sel, s); c3_arrows_live(); return s;
 }
 static int g_bk_id = -1, g_bk_ctl = -1; static _Atomic int g_bk_lit = -1; static _Atomic int64_t g_bk_t; int dm_c3_car_pad(void);
 static void c3_wheel_reset(void) { atomic_store(&g_arr_t, 0); atomic_store(&g_arr_on, 0); atomic_store(&g_arr_sel, -1); g_wh.id = -1; g_wh.moved = 0; g_wh.sel = -1; atomic_store(&g_wh_moved, 0); atomic_store(&g_wh_sel, -1); atomic_store(&g_wh_t0, 0); }
@@ -3090,6 +3106,8 @@ static void touch_event(const struct dm_front_input *in) {
         if (c >= 0 && c3_zrswipe() && OV_CTLS[c].kind == OV_BUTTON && OV_CTLS[c].btn == DM_BTN_ZR && atomic_load(&g_cset) == 0 && !g_zr_on[id]) { float zb[4]; ov_box(&OV_CTLS[c], W, H, zb); zrdead = hypotf(x - zb[0], y - zb[1]) / zb[2] < dm_c3_zr_r(); }
         int look = c < 0 && (x > W * 0.5f || g_ptr_origin[id][0] > W * 0.5f);   // (c3tocco1) a finger that went down for the view keeps turning it past the middle of the screen, until it lifts: it stopped there
         if (tlo && !zrdead && (look || (c >= 0 && OV_CTLS[c].kind == OV_BUTTON && ((OV_CTLS[c].btn & DM_BTN_ZR) || ((OV_CTLS[c].btn & DM_BTN_R) && r_right))))) tl_add(id, x, y, &tlx, &tly);   // (c3rvista1) the cloak's key turns the view only from the right half, where the view's thumb is
+        // (c3salto2) the user: as in other shooters, the finger that jumps turns the view too while it stays down (the jump key apart from the crouch's, in play, in the right half)
+        else if (tlo && !zrdead && c >= 0 && OV_CTLS[c].kind == OV_BUTTON && (OV_CTLS[c].btn & DM_BTN_B) && dm_is_c3() && atomic_load(&g_cset) == 0 && g_ptr_origin[id][0] > W * 0.5f && !c3_jcswipe()) tl_add(id, x, y, &tlx, &tly);
         if ((c < 0 || OV_CTLS[c].kind == OV_STICK_L || OV_CTLS[c].kind == OV_STICK_R) && c3_popswipe() && !g_ps[id] && atomic_load(&g_cset) == 0) {   // slid over the hand (c3swipe5: also a finger the floating stick took)
             uint64_t pb = c3_grab_hit(x, y, W, H);
             if (!pb) {   // (c3swipe7) the silent kill / kick has no hand now: its R3 button lights; a finger sliding over the lit R3 button does it

@@ -863,6 +863,7 @@ static volatile int64_t g_c3v_hack_t;   // (c3lucch1) when the prompt on screen 
 static volatile int g_c3x_legend, g_c3x_weapon, g_c3x_film, g_c3x_death, g_c3x_nw; static volatile uint32_t g_c3x_keys;
 static volatile uint64_t g_c3x_w[24]; static volatile int64_t g_c3x_film_t;
 static volatile int g_c3x_fkind;   // (patch-c3load1) 1 a loading screen (skip_loadingscreen), 2 a film (skip_cutscene)
+static volatile int64_t g_c3x_skip_over; static void c3_skip_tick(int ctx);   // (c3yvia1) below: when what could be skipped was over
 static volatile int64_t g_c3x_skipcut_t;   // (patch-c3load3) the last skip_cutscene request: an in-engine film keeps the game's HUD running (log 234916, 681 s), so its pad is the game's
 // (patch-c3ctx3) while nx2Arm's menu is open (the game held, its HUD stopped) the context stays as it was: g_c3x_frozen; the last one computed: g_c3x_ctx, g_c3x_mask
 static volatile int g_c3x_frozen, g_c3x_ctx; static volatile uint32_t g_c3x_mask = ~0u;
@@ -1208,6 +1209,7 @@ uint32_t dm_c3_ctx_mask(void) {
         if (n++ < 400) LOG("[c3ctx] pad -> %s (buttons %#x)", nm[ctx], m); last = ctx; lastm = m; }
     g_c3x_ctx = ctx; g_c3x_mask = m;   // (patch-c3ctx3)
     c3_slow_tick(ctx);   // (patch-c3slow1)
+    c3_skip_tick(ctx);
     if (g_c3x_car && g_c3h_press[3] > g_c3x_car_t + 500000000 && now - g_c3h_press[3] > 4000000000LL) c3_car_set(0, "4 s after Y");   // (c3auto)
     c3aa_tick(ctx);   // (patch-c3aa1)
     return m;
@@ -1218,7 +1220,7 @@ int dm_c3_film_kind(void);
 int dm_c3_y_skip(void);
 int dm_c3_y_skip(void) {
     static int ms = -1; if (ms < 0) { const char *e = getenv("DM_C3_HINT_MS"); ms = e && atoi(e) > 0 ? atoi(e) : 4000; }
-    int64_t t = g_c3x_skipcut_t; return g_c3x_ctx == C3X_GAME && t && now_ns() - t < (int64_t)ms * 1000000;
+    int64_t t = g_c3x_skipcut_t; return g_c3x_ctx == C3X_GAME && t > g_c3x_skip_over && now_ns() - t < (int64_t)ms * 1000000;
 }
 int dm_c3_film_kind(void) { return g_c3x_ctx == C3X_FILM ? g_c3x_fkind : g_c3x_ctx == C3X_DEATH ? 3 : 0; }   // (3: death, respawn: the retry arrow)
 // (patch-c3ctx3) front_android.c: nx2Arm's menu opens / closes. Closing counts the HUD as fresh again, so the game's pad does not flash the pause pad meanwhile
@@ -1692,7 +1694,19 @@ extern _Atomic uint64_t dm_c3_game_thr __attribute__((weak));
 void dm_c3_arrow_ask(void); void dm_c3_arrow_ask(void) { atomic_store(&g_arw_ask, 1); }
 int dm_c3_arrow_mask(void); int dm_c3_arrow_mask(void) { return atomic_load(&g_arw_mask); }
 int dm_c3_arrow_dots(int *cur); int dm_c3_arrow_dots(int *cur) { *cur = atomic_load(&g_arw_cur); return atomic_load(&g_arw_known) ? atomic_load(&g_arw_mask) : -1; }   // (c3pallini1) the kinds there are arrows of, -1: not counted yet (the bow never in hand since the start)
-void dm_c3_arrow_set(int k); void dm_c3_arrow_set(int k) { if (k < 0 || k > 3) return; atomic_store(&g_arw_t, now_ns()); atomic_store(&g_arw_want, k + 1); }
+// (c3freccia3) the user: every arrow the finger passes over goes on the bow, four in 0.4 s too. A change takes the game about 90 ms: the ones asked for meanwhile wait their turn (three; past that the last one
+// replaces the one before), and none is cut off half way
+static pthread_mutex_t g_arw_mu = PTHREAD_MUTEX_INITIALIZER; static int g_arw_q[3], g_arw_qn;
+void dm_c3_arrow_set(int k); void dm_c3_arrow_set(int k) {
+    if (k < 0 || k > 3) return; pthread_mutex_lock(&g_arw_mu); int w = atomic_load(&g_arw_want);
+    if (!w) { g_arw_qn = 0; atomic_store(&g_arw_t, now_ns()); atomic_store(&g_arw_want, k + 1); }
+    else if ((g_arw_qn ? g_arw_q[g_arw_qn - 1] : w - 1) != k) { if (g_arw_qn < 3) g_arw_qn++; g_arw_q[g_arw_qn - 1] = k; }
+    pthread_mutex_unlock(&g_arw_mu);
+}
+static void c3_arw_next(int all) {   // the change asked for is over (all: with the ones that wait)
+    pthread_mutex_lock(&g_arw_mu); if (all) g_arw_qn = 0; int k = g_arw_qn ? g_arw_q[0] + 1 : 0;
+    if (k) { g_arw_q[0] = g_arw_q[1]; g_arw_q[1] = g_arw_q[2]; g_arw_qn--; atomic_store(&g_arw_t, now_ns()); } atomic_store(&g_arw_want, k); pthread_mutex_unlock(&g_arw_mu);
+}
 int dm_c3_arrow_kind(const char *nm); int dm_c3_arrow_kind(const char *nm) { return !strstr(nm, "Arrow") ? -1 : strstr(nm, "Electric") ? 1 : strstr(nm, "Explosive") ? 2 : strstr(nm, "AirBurst") ? 3 : 0; }
 typedef uint64_t (*c3_fn)(uint64_t, uint64_t, uint64_t);
 static uint64_t c3_vcall(uint64_t o, unsigned off, uint64_t a, uint64_t b) { return ((c3_fn)(*(uint64_t *)(*(uint64_t *)o + off)))(o, a, b); }
@@ -1708,15 +1722,15 @@ static int c3_arw_ok(void) {   // the game's code is the one this was written fo
 int dm_c3_arrow_menu(void) __attribute__((weak));   // front_android.c: the menu's row
 int dm_c3_arrow_on(void); int dm_c3_arrow_on(void) { return c3_arw_ok() == 1 && (!dm_c3_arrow_menu || dm_c3_arrow_menu()); }
 static void c3_arw_tick(void) {
-    static const char *const NM[4] = {"StickArrowMode", "ElectricArrowMode", "ExplosiveArrowMode", "AirBurstArrowMode"}; static uint64_t str[4]; static int step, idx, n; static int64_t t1;
+    static const char *const NM[4] = {"StickArrowMode", "ElectricArrowMode", "ExplosiveArrowMode", "AirBurstArrowMode"}; static uint64_t str[4]; static int step, idx, n, lastk = -1; static int64_t t1, lastt;
     // (c3pallini1) the user: the choice did not see at once that a kind was finished. The arrows were counted only as it opened, and only with the bow in hand (with a gun every kind looked there: log 011139). Now
     // twice a second and as it opens, with any weapon: what each kind fires is learnt the first time the bow is in hand; the arrow already on the string is counted too
     static uint64_t amc[4], oreg; static int strung[4]; static int64_t tc; int64_t nowc = now_ns(); int due = nowc - tc > 500000000 && atomic_load(&g_c3_am[3]) != 0 && dm_c3_arrow_on();
-    int want = atomic_load(&g_arw_want), ask = atomic_load(&g_arw_ask); if (!want && !ask && !due) return; if (!c3_arw_ok()) { atomic_store(&g_arw_want, 0); atomic_store(&g_arw_ask, 0); return; }
+    int want = atomic_load(&g_arw_want), ask = atomic_load(&g_arw_ask); if (!want && !ask && !due) return; if (!c3_arw_ok()) { c3_arw_next(1); atomic_store(&g_arw_ask, 0); return; }
     if (!want && !ask && &dm_c3_game_thr && !atomic_load(&dm_c3_game_thr)) return;   // (the count alone, before the game's first picture in play: later)
-    if (!&dm_c3_game_thr || atomic_load(&dm_c3_game_thr) != (uint64_t)pthread_self()) { static int l; if (!l++) LOG("[c3arrow] [RED] the HUD is not on the game's thread: nothing is asked"); atomic_store(&g_arw_want, 0); atomic_store(&g_arw_ask, 0); return; }
+    if (!&dm_c3_game_thr || atomic_load(&dm_c3_game_thr) != (uint64_t)pthread_self()) { static int l; if (!l++) LOG("[c3arrow] [RED] the HUD is not on the game's thread: nothing is asked"); c3_arw_next(1); atomic_store(&g_arw_ask, 0); return; }
     int64_t now = now_ns(), t0 = atomic_load(&g_arw_t); uint64_t b = g_c3h_base;
-    if (want && now - t0 > 3000000000ll) { if (n++ < 100) LOG("[c3arrow] %s given up (step %d)", NM[want - 1], step); atomic_store(&g_arw_want, 0); step = 0; return; }
+    if (want && now - t0 > 3000000000ll) { if (n++ < 100) LOG("[c3arrow] %s given up (step %d)", NM[want - 1], step); c3_arw_next(1); step = 0; return; }
     // the player, the inventory, the thing in hand: as main+0x1b87e80 (PushData) and main+0x1b878a0
     uint64_t g = *(uint64_t *)(b + 0x359e938), fw = g ? c3_vcall(g, 0x70, 0, 0) : 0, pl = fw ? c3_vcall(fw, 0x258, 0, 0) : 0, inv = pl ? c3_vcall(pl, 0x1d0, 0, 0) : 0; if (!inv) return;
     uint64_t it = c3_vcall(pl, 0x1c0, 0, 0), wp = it ? c3_vcall(it, 0x250, 0, 0) : 0, w = wp ? wp - 0x2b8 : 0; if (w && *(uint64_t *)w != b + 0x28e9600) w = 0;   // the bow, or nothing
@@ -1739,16 +1753,16 @@ static void c3_arw_tick(void) {
     if (!want) { step = 0; return; }
     static int64_t tb, tl; if (now - tl > 1000000000) tb = 0; tl = now; int k = want - 1; if (!w) { step = 0; tb = now; return; }   // another weapon: the bow is being taken out
     if (tb && now - tb < 700000000) return;   // it has just come: let it settle
-    if (!cls[k] || !str[k] || !(c3_vcall(inv, 0x180, cls[k], 0) & 1)) { if (n++ < 100) LOG("[c3arrow] %s: the player has not got it", NM[k]); atomic_store(&g_arw_want, 0); step = 0; return; }
+    if (!cls[k] || !str[k] || !(c3_vcall(inv, 0x180, cls[k], 0) & 1)) { if (n++ < 100) LOG("[c3arrow] %s: the player has not got it", NM[k]); c3_arw_next(0); step = 0; return; }
     if (step && idx != k) step = 0;
-    if (!step) { char nm[48]; dm_c3_ammo_name(nm, sizeof nm); if (dm_c3_arrow_kind(nm) == k) { atomic_store(&g_arw_want, 0); return; }
-        c3_vcall(w, 0x4b8, (uint64_t)&str[k], 0); step = 1; idx = k; t1 = now; if (n++ < 100) LOG("[c3arrow] asked the bow for %s (it had '%s')", NM[k], nm); return; }
+    if (!step) { char nm[48]; dm_c3_ammo_name(nm, sizeof nm); if ((now - lastt < 400000000 ? lastk : dm_c3_arrow_kind(nm)) == k) { c3_arw_next(0); return; }   // (the HUD's name comes a little after a change)
+        c3_vcall(w, 0x4b8, (uint64_t)&str[k], 0); step = 1; idx = k; t1 = now; if (n++ < 300) LOG("[c3arrow] asked the bow for %s (it had '%s')", NM[k], nm); return; }
     if (!c3_vcall(w, 0x470, (uint64_t)&str[k], 0)) return;   // not on the bow yet
     uint64_t pr = c3_vcall(w, 0x480, cls[k], 0); int fm = -1;
     if (pr && *(uint64_t *)(pr + 0x50) != *(uint64_t *)(pr + 0x58)) { uint64_t s = *(uint64_t *)*(uint64_t *)(pr + 0x50); if (s) fm = (int)c3_vcall(w, 0x768, s, 0); }
     if (fm >= 0) { uint64_t f = c3_vcall(w, 0x758, (uint64_t)fm, 0); if (!f || !(c3_vcall(f, 0x1c0, 0, 0) & 1)) fm = (int)c3_vcall(w, 0x7a0, (uint64_t)fm, 0); ((c3_fn)(b + 0x1943910))(w, (uint64_t)(uint32_t)fm, 0); }
-    if (n++ < 100) LOG("[c3arrow] %s is on the bow after %d ms, fire mode %d", NM[k], (int)((now - t1) / 1000000), fm);
-    step = 0; atomic_store(&g_arw_want, 0);
+    if (n++ < 300) LOG("[c3arrow] %s is on the bow after %d ms, fire mode %d", NM[k], (int)((now - t1) / 1000000), fm);
+    step = 0; lastk = k; lastt = now; atomic_store(&g_arw_cur, k); c3_arw_next(0);
 }
 static void c3_ammo_obs(const uint64_t *regs) {
     static int on = -1, n; static int64_t last[16]; if (on < 0) { const char *d = getenv("DM_C3_AMMOLOG"); on = d && atoi(d) > 0; }
@@ -1778,6 +1792,15 @@ static void c3_ammo_obs(const uint64_t *regs) {
 // (c3scena3) a level that opens with a scene (log 213826: level 6 from Replay mission): no weapon was in hand yet since it was loaded. The HUD runs and its ammo element has no weapon, or does
 // not run at all: a scene too, but later, and not while the game has a hint on the screen (the player may be without a weapon there) other than the one to skip
 static int c3_no_weapon(void) { return !atomic_load(&g_c3_am[3]) && (int64_t)now_ns() - atomic_load(&g_c3_am_t) < 2000000000ll; }
+// (c3yvia1) the user: the small Y stayed on the reload key for 4 s after the game's request, in play too (logs 023731 at 323 s, 025136 at 485 s). What it asked to skip is over once the weapon is back
+// in hand, or as a loading screen ends. A mark of its own: dm_c3_scene reads the request's time for a level's opening scene
+static void c3_skip_tick(int ctx) {
+    static int pc = -1, pk, pw = -1; int64_t now = (int64_t)now_ns(); int k = g_c3x_fkind, w = pw;
+    if (ctx == C3X_GAME && now - atomic_load(&g_c3_am_t) < 2000000000ll) w = atomic_load(&g_c3_am[3]) != 0;
+    const char *why = ctx != C3X_GAME ? 0 : pw == 0 && w == 1 ? "the weapon is back" : pc == C3X_FILM && pk == 1 ? "the loading screen ended" : 0;
+    pc = ctx; pk = k; pw = w;
+    if (why && g_c3x_skipcut_t > g_c3x_skip_over) { g_c3x_skip_over = now; static int n; if (n++ < 100) LOG("[c3skip] nothing to skip any more: %s, %d ms after the message", why, (int)((now - g_c3x_skipcut_t) / 1000000)); }
+}
 int dm_c3_scene(void) {
     static int64_t t0; static int was; int64_t now = (int64_t)now_ns();
     if (g_c3x_ctx == C3X_FILM && g_c3x_fkind == 1) { atomic_store(&g_c3_scn_had, 0); atomic_store(&g_c3_am_t, 0); }   // a loading screen: what the level before had in hand is over
@@ -1797,6 +1820,9 @@ int dm_c3_scene(void) {
 // their own on the screen; 0: the hacking's padlock, or a message that asks for Y and has no hand (skip a scene, let a gun go...): Y as the finger holds it
 int dm_c3_y_reload(void); int dm_c3_y_reload(void) {
     if (dm_c3_ctx_mask() != ~0u || g_c3x_car || dm_c3_scene()) return 0;
+    // (c3salto1) the game has just asked to hold Y to skip a scene: the scenes that keep the weapon in the player's hands and the HUD running look like play to dm_c3_scene (log 023731: 223.4 s, eleven presses
+    // after it were all a short reload). A press after these 10 s brings the game's message back, and with it the time
+    int64_t sk = g_c3x_skipcut_t; if (sk > g_c3x_skip_over && (int64_t)now_ns() - sk < 10000000000ll) return 0;
     int us = dm_c3_use_state(); if (us == 3) return 0;
     return us || dm_c3_grab_state() == 2 || c3b_key() != 3;
 }
