@@ -1832,7 +1832,7 @@ static int ov_c3_wmhex_key(const ov_ctl *c) {   // (c3wmhex2, DM_C3_WM_HEX=0 off
 }
 static uint32_t ov_c3_wheel_ask(uint64_t btn);   // (c3wheelask1, below)
 static int ov_c3_symkey(VkCommandBuffer cb, const ov_theme *t, const ov_ctl *c, float x, float y, float k, int pr, float ask, float alpha) {   // ask: how lit a key the game asks for is   // (c3simboli1) A, B, ZL and the tabs' L and R in the menus: the key's cap with a tick, the way back, a lens, left or right (devtools/c3_menu_symbols.py), as the game's bottom line shows them. 0: its letter
-    int g = c->kind == OV_BUTTON && dm_c3_menu_sym && t->layout == 1 && t->w == 2048 && t->h >= 3336 && dm_c3_ctx_mask() != ~0u ? dm_c3_menu_sym((uint32_t)c->btn) : 0; if (!g) return 0;
+    int g = c->kind == OV_BUTTON && dm_c3_menu_sym && t->layout == 1 && t->w == 2048 && t->h >= 3336 && (dm_c3_ctx_mask() != ~0u || c->btn == DM_BTN_Y) ? dm_c3_menu_sym((uint32_t)c->btn) : 0; if (!g) return 0;
     ov_tsprite cap = {0, -1, OVT_IDLE, pr ? 746 : 700, pr ? 2092 : 1620, 184, 184, 0, 0}, p = {0, -1, OVT_IDLE, 1336 + 142.f * (float)(g - 1), 3068, 140, 140, 0, 0}; cap.ox = cap.oy = -92.f / t->scale; p.ox = p.oy = -70.f / t->scale;
     if (g >= 6) { p.u = 1336 + 126.f * (float)(g - 6); p.v = 3211; p.w = p.h = 124; p.ox = p.oy = -62.f / t->scale; }   // (the go on sign and the suit's packages, under the others)
     if (g == 3) k *= 172.f / 184;   // (ZL's own key is that much smaller)
@@ -2123,7 +2123,19 @@ static void ov_c3_fillpoly(VkCommandBuffer cb, int sp, const float *p, int n, fl
 int dm_c3_wm_part(uint32_t btn) __attribute__((weak));   // loader.c
 // (c3parti1) the user: in the weapon menu one pressed at random: the letters stand on the weapon, the keys at the thumb, and nothing told what a key changes. The key as the others of the look (two corners cut), in its
 // letter's colour, with the part's picture and name; the letter small on its corner, as on the weapon
+// (c3esagoni1) the user: the pictures in the hexagons beside the weapon in place of the letters, and our keys hexagons too: the same ready picture on both sides (devtools/c3_part_hexagons.py), no letter, no name.
+// 0: a sheet or a look without them, the key is drawn as before. C3P_HEX: the hexagon's half width in the key's (front_android.c c3_hit_shape has the same)
+#define C3P_HEX 1.38f
+static int ov_c3_parthex(VkCommandBuffer cb, float x, float y, float R, int pressed, float a, int part) {
+    const ov_theme *t = g_tt[g_ov.lay].ready == 1 ? g_tt[g_ov.lay].t : NULL; if (!t || t->layout != 1 || t->w != 2048 || t->h < 3548 || part < 1 || part > 6 || !dm_c3_icostyle || dm_c3_icostyle() != 1) return 0;
+    ov_tsprite m = {0, -1, OVT_IDLE, 4.f + 202.f * (float)(part - 1), 3346, 200, 200, 0, 0}; m.ox = m.oy = -100.f / t->scale; float r = R * C3P_HEX * (pressed ? 1.06f : 1.f);
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_tt[g_ov.lay].set, 0, NULL);
+    ov_tsp(cb, t, &m, x, y, r / 96.f * t->scale, pressed ? 1.f : 0.5f + 0.5f * a);
+    if (pressed) { ov_tsprite v = {0, -1, OVT_IDLE, 1220, 2884, 150, 150, 0, 0}; v.ox = v.oy = -75.f / t->scale; ov_tsp(cb, t, &v, x, y, r / 70.f * t->scale, 1.f); }
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_ov.layout, 0, 1, &g_ov.set, 0, NULL); return 1;
+}
 static void ov_c3_partkey(VkCommandBuffer cb, float x, float y, float R, int col, int pressed, float a, char L, int part) {
+    if (ov_c3_parthex(cb, x, y, R, pressed, a, part)) return;
     float hw = R * 1.45f, hh = R * 0.90f, q = hh * 0.36f, P[12] = {x - hw, y - hh, x + hw - q, y - hh, x + hw, y - hh + q, x + hw, y + hh, x - hw + q, y + hh, x - hw, y + hh - q};
     float e = fmaxf(2.f, R * 0.045f) * (pressed ? 1.8f : 1.f), w = fmaxf(2.f, R * 0.085f), s = R * 0.50f, py = y - hh * 0.24f, *n = g_ov.sp[SP_PART1 + part - 1], wa = fminf(1.f, a * 1.4f), k = fminf(1.f, hw * 1.8f / (2 * n[2]));
     ov_c3_fillpoly(cb, SP_BLACK, P, 6, 0.62f * a); ov_c3_fillpoly(cb, col, P, 6, (pressed ? 0.55f : 0.26f) * a);
@@ -2153,7 +2165,7 @@ static void ov_c3_wmhex_under(VkCommandBuffer cb, const ov_theme *t) {   // (c3w
 }
 
 static void ov_c3_letters(VkCommandBuffer cb, const ov_theme *t) {   // (c3letters1) a small hexagon with the Y in the corner of the Y key on the game's pad; DM_C3_LETTERS=0 hides them
-    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_LETTERS"); on = !(e && atoi(e) == 0); }
+    static int on = -1; if (on < 0) { const char *e = getenv("DM_C3_LETTERS"); on = e && atoi(e) > 0; }   // (c3avanti4) off: the game's message shows the go on sign, not Y
     if (!on || !t) return; uint32_t mask = dm_c3_ctx_mask(); if (mask != ~0u && !(dm_c3_film_kind && dm_c3_film_kind())) return;   // the game's pad, and (c3avanti3) a film's, a loading screen's or a death's: the game writes "press Y" there and the key had the go on sign alone; not the menus'
     if (mask == ~0u) {   // (c3y1) the user: in play the letter is of no use any more: there in a scene, or while the game asks for Y
         uint32_t dm_c3_hint_mask(void); int dm_c3_scene(void) __attribute__((weak)); if (!(dm_c3_scene && dm_c3_scene()) && !(dm_c3_y_skip && dm_c3_y_skip()) && !(dm_c3_hint_mask() & DM_BTN_Y)) return; }

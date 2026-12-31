@@ -964,9 +964,9 @@ int dm_c3_x_in_cross(void) {   // (c3bomba1) the weapons key (X) is in the wheel
 }
 int dm_overlay_gone(int layout, int ctl) {   // gfx_vk_present.c skips these, in play and in the editor
     (void)layout; if (ctl < 0 || ctl >= OV_N) return 0;
-    if (atomic_load(&g_cset) == 4) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; int k = ov_c3_car(c);   // (c3auto) only the vehicle's keys. The user: go, brake and get out are enough, and the gun (c3auto2: no hint of the game ever asks for it); the others come when the game's hint asks for them, and stay until the player gets out (the editor shows them all)
+    if (atomic_load(&g_cset) == 4) { const ov_ctl *c = &OV_LAYOUTS[0][ctl]; int k = ov_c3_car(c);   // (c3auto) only the vehicle's keys. The user: go, brake and get out are enough, the two guns and the seats (c3auto2, c3auto4, c3auto5: no hint of the game ever asks for them); the others come when the game's hint asks for them, and stay until the player gets out (the editor shows them all)
         uint32_t dm_c3_car_keys(void); if (c->kind == OV_BUTTON && c->btn == DM_C3_BTN_NIGHTVIS) return 0;   // (c3auto3) the user: night vision was missing in the vehicle
-        return c->kind != OV_STICK_L && c->kind != OV_MENU && (k < 0 || (k != 0 && k != 1 && k != 3 && k != 6 && !atomic_load(&g_edit) && !(dm_c3_car_keys() & c->btn))); }
+        return c->kind != OV_STICK_L && c->kind != OV_MENU && (k < 0 || (k != 0 && k != 1 && k != 3 && k != 4 && k != 6 && k != 7 && !atomic_load(&g_edit) && !(dm_c3_car_keys() & c->btn))); }
     if (atomic_load(&g_cset) != 0) return 0;
     { float m[4]; if (!atomic_load(&g_edit) && c3_mapkey_is(&OV_LAYOUTS[0][ctl]) && c3_maptap(m)) return 0; }   // (c3hud1) the visor key is on the minimap's corner: shown there although the wheel has it
     if (OV_LAYOUTS[0][ctl].kind == OV_BUTTON && OV_LAYOUTS[0][ctl].btn == DM_C3_BTN_GRENADE && dm_c3_gren_x() >= 0) return 1;   // (c3gren1) X does the grenade (double tap)
@@ -1084,6 +1084,7 @@ static int c3_hit_shape(const ov_ctl *c, const float b[4], float H, float o[4]) 
     const float big = 0.0660f, small = 0.0540f; if (atomic_load(&g_cset) == 4 && ov_c3_car(c) >= 0) { o[0] = o[1] = u * big; o[2] = o[0] * 0.3f; o[3] = fmaxf(o[0] * 0.12f, OV_REACH_MIN * H * dm_overlay_scale() - o[0]); return 1; }   // (c3auto) every key a tile   // the theme's tiles (184 and 150 pixel sprites), half their side
     { int dm_c3_wm_part(uint32_t) __attribute__((weak));   // (c3parti1) the weapon menu's keys with a part's name: wider, as drawn
       if (atomic_load(&g_cset) == 2 && dm_c3_wm_part && c->btn < 0x10000 && dm_c3_wm_part((uint32_t)c->btn)) {
+        int dm_c3_icostyle(void); if (dm_c3_icostyle() == 1) { o[0] = u * big * 1.38f * 0.96f; o[1] = u * big * 1.38f * 0.866f; o[2] = o[1] * 0.5f; o[3] = fmaxf(o[1] * mg, OV_REACH_MIN * H * dm_overlay_scale() - o[1]); return 1; }   // (c3esagoni1) a hexagon, gfx_vk_present.c C3P_HEX
         o[0] = u * big * 1.45f; o[1] = u * big * 0.90f; o[2] = o[1] * 0.3f; o[3] = fmaxf(o[1] * mg, OV_REACH_MIN * H * dm_overlay_scale() - o[1]); return 1; } }
     switch (c->btn) {
     case DM_BTN_B: if (game && dm_c3_jcswipe_on()) { hw = t * 0.94f; hh = t * 1.52f; rad = t * 0.25f; mg = 0.55f; break; }   // (c3unico4: as long as its picture, gfx_vk_present.c C3T_K)

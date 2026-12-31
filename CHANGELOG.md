@@ -25,16 +25,16 @@ Start page: Export APK installs your ported game as an app of its own on this ph
 With a controller connected at the start, the game uses its own HUD, hints and silent kill. (beta)
 Fixed: the first start without a save could stop for good at the language page.
 Fixed: while you hacked, the padlock could go away with the other keys. It is on the fire key now, large, and it stays until the hacking ends.
-The key that skips a film shows its Y, as the game's message asks for it. In play the small Y on the reload key comes only when the game asks for it. In a new port the skip key stands where the reload key is.
-The pad editor shows the weapon menu's keys as they are in the game, with their pictures and names and as wide.
+To skip a film, a scene or a loading screen the game's message and the key show the same sign, go on, in place of the Y. In a new port the skip key stands where the reload key is.
+The pad editor shows the weapon menu's keys as they are in the game.
 Fixed: in the preview of the HUD row the weapon and its ammo were gone after two seconds.
 Use button is back, in the HUD tab: Pop-up (the hand comes when there is something to take) or Fixed (always in its place, dimmed, and it lights up).
 Fixed: the weapon key touched right after the bow key was lost; now it goes in as soon as the bow is ready.
 Fixed: turning the view under the grab hand no longer grabs by itself; slide over the hand, or tap it.
-The weapon menu's keys say what they change, with a picture and a name: sight, barrel, under the barrel, ammo, arrows, the bow's power.
+The weapon menu's keys are hexagons with the picture of the part they change, and the weapon shows the same pictures in place of the letters: sight, barrel, under the barrel, ammo, arrows, the bow's power. With a controller the letters stay.
 Jump and look with one thumb: keep your finger on the jump key and move it to turn the view.
-Fixed: some scenes could not be skipped with the reload key, although the game asked for Y. The small Y goes away as soon as the scene is over.
-In a vehicle: its keys come also when you load a checkpoint already on board. The gun's key is always there, and so is night vision.
+Fixed: some scenes could not be skipped with the reload key, although the game asked for Y.
+In a vehicle: its keys come also when you load a checkpoint already on board. The keys of the two guns, of night vision and to change seat are always there.
 The makers' logos are back at the start of the game, in the middle of the screen.
 The reload key has a new picture: a round arrow with a bullet in it.
 In the pad editor the action cross lights up when you drag a key that can go in it, and it is easier to hit: hold the key over it for a moment and it opens.

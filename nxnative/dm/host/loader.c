@@ -1139,7 +1139,7 @@ int dm_c3_menu_sym(uint32_t btn);   // gfx_vk_present.c: the symbol on a menu's 
 int dm_c3_menu_sym(uint32_t btn) {
     if (c3_ed_suit() ? c3_sym_on() : !g_c3x_ed_on() && g_c3x_ctx == C3X_LEGEND && c3_sym_suit()) return btn == 1u << 0 ? 1 : btn == 1u << 11 ? 2 : btn == 1u << 2 ? 7 : btn == 1u << 3 ? 8 : btn == 1u << 1 ? 9 : 0;   // (c3tuta1)
     int ed = c3_ed_menus() && c3_sym_on();   // (c3editor1) the user: the editor's menu pad still had the letters
-    if (btn == 1u << 3) return ed || c3_sym_go() ? 6 : 0;
+    if (btn == 1u << 3) { int dm_c3_y_skip(void), dm_c3_scene(void); return ed || c3_sym_go() || (g_c3x_ctx == C3X_GAME && !g_c3x_ed_on() && !g_c3x_car && c3_sym_on() && (dm_c3_y_skip() || dm_c3_scene())) ? 6 : 0; }   // (c3avanti4) in a scene of the game's own too
     int k = btn == 1u << 0 ? 1 : btn == 1u << 1 ? 2 : btn == 1u << 8 ? 3 : btn == 1u << 6 ? 4 : btn == 1u << 7 ? 5 : 0;   // (c3simboli3) the user: in every menu
     return k && (ed || c3_sym_pad()) ? k : 0;
 }
@@ -1275,11 +1275,15 @@ static int c3_menu_key(const char *key, int nano) {
 }
 static int c3_icon_for(const char *act, const char *key) {
     { int y = c3_sym_action(act, key); if (y) return y; }   // (c3simboli2)
+    if (!strcmp(key, "nx_y") && (!strncmp(act, "skip_", 5) || !strcmp(act, "respawn")) && c3_sym_on()) return 112;   // (c3avanti4) the user: the Y was the last letter left: the go on sign, as on the key (devtools/c3_go_prompt.py)
     int dm_c3_icostyle(void) __attribute__((weak)); int nano = dm_c3_icostyle && dm_c3_icostyle() > 0, touch = !(dm_c3_touch_ui && !dm_c3_touch_ui());
     int play = strncmp(act, "menu_", 5) && strncmp(act, "skip_", 5) && strcmp(act, "respawn");   // (c3iconx1) an action of play: its hint, asked again while a menu closes (the pad follows 0.3 s later), kept the game's letter (log 223840, 357 s)
     if (!play && dm_c3_ctx_set() == 2 && c3_icon_mode() && !(dm_c3_touch_ui && !dm_c3_touch_ui())) {   // nx2arm-c3 (c3wmhex4): the weapon customisation menu's letters as the touch pad's
         // coloured hexagons (A red, B violet, X blue, Y green): Buttons.gfx frames DM_C3_WM_HEXFRAME.. +3 (default 53, patch4.pak of patch-c3wmhex4); DM_C3_WM_HEX=0: the game's letters
         static int hx = -1, fr = -1; if (hx < 0) { const char *e = getenv("DM_C3_WM_HEX"); hx = !(e && !atoi(e)); e = getenv("DM_C3_WM_HEXFRAME"); fr = e ? atoi(e) : 53; }
+        // (c3esagoni1) the picture of the part, the same as on the touch key (frames 106..111, devtools/c3_part_hexagons.py). The menu asks before it names the weapon: the bow is told by the weapon in hand
+        static int pt = -1; if (pt < 0) pt = c3_wm_opt("DM_C3_WM_PARTS"); int g = c3_wm_grp_of(act), dm_c3_bow_now(void);
+        if (hx && pt && nano && fr == 53 && g) { int bow = dm_c3_bow_now(); return 105 + (g == C3G_SCOPE ? 1 : g == C3G_BARREL ? (bow ? 6 : 2) : g == C3G_BOTTOM ? 3 : bow ? 5 : 4); }
         if (hx && fr > 0 && !strncmp(act, "menu_toggle_", 12)) { static const char *const k4[4] = {"nx_a", "nx_b", "nx_x", "nx_y"}; for (int i = 0; i < 4; i++) if (!strcmp(key, k4[i])) return fr == 53 ? c3_menu_key(key, nano) : fr + i; }
     }
     if (!play && dm_c3_ctx_set() != 0) return 0;   // (patch-c3lettere2) in the menus (pause, suit, weapon, films) the game's own letters; our icons only on the game's pad
