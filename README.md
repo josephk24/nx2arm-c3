@@ -150,7 +150,7 @@ If you update, your own choices stay as they are.
 ## Known limits
 
 - One tested phone. No performance promises on other devices.
-- The vehicles' touch gamepad is tried in one mission only. If you load a save already in a vehicle it does not appear: get out and in again.
+- The vehicles' touch gamepad is tried in one mission only.
 - Some heavy places drop to about 25 fps.
 - Some touch areas are still being tuned.
 - The changes made for controllers in 1.1 have been tried very little.
